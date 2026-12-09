@@ -1,8 +1,20 @@
-# Muskets Old Catvape
+# cakeware
 
-Extracted project files are organized directly at the repository root.
+A place to upload and keep files.
 
-- `GameSelect/` — game-selection client code
-- `default-catsix/` — default CatSix client, assets, games, and libraries
-- `src/` — source modules, assets, profiles, and game integrations
-- `catvape-cracked-loader.lua` and `slop-full.lua` — top-level Lua files
+## Add files
+
+1. Upload or copy your files into this repository.
+2. Put them in a clearly named folder when you have more than one kind of file.
+3. Add a short note below describing what you added, if useful.
+
+```text
+cakeware/
+├── README.md
+└── your-files-go-here
+```
+
+## File notes
+
+- **What’s here:** Add a short description of the uploaded files.
+- **Formats:** Add any useful details, such as file types or versions.
