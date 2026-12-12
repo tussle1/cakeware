@@ -1,12 +1,12 @@
 --!nocheck
--- slop build - Revamped Play UI (bedwars lobby)
+-- cakeware Revamped Play UI (bedwars lobby)
 -- Replaces the native play menu: when the player clicks the game's Play
 -- button, the native menu closes and the liquid-glass "Select a game" menu
 -- opens instead. Modes come straight from the game's QueueMeta, queueing goes
 -- through the game's own QueueController - so it stays working when the game
 -- updates its mode list.
-local vape = shared.vape
-if not vape then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -19,7 +19,7 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] playui error: " .. tostring(Err))
+			warn("[cakeware] playui error: " .. tostring(Err))
 		end
 	end)
 end
@@ -65,7 +65,7 @@ run(function()
 	-- ========== screen ==========
 	local GuiParent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "SlopPlayUI"
+	ScreenGui.Name = "CakewarePlayUI"
 	ScreenGui.IgnoreGuiInset = true
 	ScreenGui.ResetOnSpawn = false
 	ScreenGui.DisplayOrder = 60
@@ -223,10 +223,10 @@ run(function()
 
 	-- ========== open / close ==========
 	local function BlurIn()
-		local Blur = Lighting:FindFirstChild("SlopPlayBlur") :: BlurEffect?
+		local Blur = Lighting:FindFirstChild("CakewarePlayBlur") :: BlurEffect?
 		if not Blur then
 			Blur = Instance.new("BlurEffect")
-			Blur.Name = "SlopPlayBlur"
+			Blur.Name = "CakewarePlayBlur"
 			Blur.Size = 0
 			Blur.Parent = Lighting
 		end
@@ -235,7 +235,7 @@ run(function()
 	end
 
 	local function BlurOut()
-		local Blur = Lighting:FindFirstChild("SlopPlayBlur") :: BlurEffect?
+		local Blur = Lighting:FindFirstChild("CakewarePlayBlur") :: BlurEffect?
 		if Blur then
 			TweenService:Create(Blur, TweenInfo.new(0.3), {Size = 0}):Play()
 		end

@@ -10,9 +10,9 @@ local runService = cloneref(game:GetService('RunService'))
 local httpService = cloneref(game:GetService('HttpService'))
 local virtualUser = cloneref(game:GetService('VirtualUser'))
 local lplr = playersService.LocalPlayer
-local vape = shared.vape
-local entitylib = vape.Libraries.entity
-local sessioninfo = vape.Libraries.sessioninfo
+local cakeware = shared.cakeware
+local entitylib = cakeware.Libraries.entity
+local sessioninfo = cakeware.Libraries.sessioninfo
 local gameapi = {}
 local bridgenet2 = require(replicatedStorage.Packages.bridgenet2)
 local liftingRaw = require(replicatedStorage.Schematics.Lifting)
@@ -46,11 +46,11 @@ local function getControllers()
 end
 
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 
 for _, v in {'PlayerModel','AimAssist', 'Search', 'Waypoints', 'StaffDetector', 'AutoClicker', 'Reach', 'Disabler', 'MurderMystery', 'Killaura', 'TriggerBot', 'SilentAim', 'Gravity', 'Parkour', 'LongJump', 'HitBoxes', 'TargetStrafe' } do
-	vape:Remove(v)
+	cakeware:Remove(v)
 end
 
 local function getStrength()
@@ -123,7 +123,7 @@ local function ensureTrainToolEquipped()
 end
 
 run(function()
-	AutoTrain = vape.Categories.Blatant:CreateModule({
+	AutoTrain = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoTrain',
 		Function = function(callback)
 			if callback then
@@ -150,7 +150,7 @@ run(function()
 end)
 
 run(function()
-	AutoLift = vape.Categories.Blatant:CreateModule({
+	AutoLift = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoLift',
 		Function = function(callback)
 			if callback then
@@ -192,7 +192,7 @@ run(function()
 end)
 
 run(function()
-	AutoBuyArms = vape.Categories.Blatant:CreateModule({
+	AutoBuyArms = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoBuyArms',
 		Function = function(callback)
 			if callback then
@@ -228,7 +228,7 @@ run(function()
 end)
 
 run(function()
-	AutoPops = vape.Categories.Blatant:CreateModule({
+	AutoPops = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoPops',
 		Function = function(callback)
 			if callback then
@@ -268,7 +268,7 @@ run(function()
 		end
 		return best
 	end
-	AutoRoll = vape.Categories.Blatant:CreateModule({
+	AutoRoll = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoRoll',
 		Function = function(callback)
 			if callback then
@@ -306,7 +306,7 @@ run(function()
 end)
 
 run(function()
-	AutoGroupReward = vape.Categories.Blatant:CreateModule({
+	AutoGroupReward = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoGroupReward',
 		Function = function(callback)
 			if callback then
@@ -324,7 +324,7 @@ run(function()
 end)
 
 run(function()
-	AutoRespawn = vape.Categories.Utility:CreateModule({
+	AutoRespawn = cakeware.Categories.Utility:CreateModule({
 		Name = 'AutoRespawn',
 		Function = function(callback)
 			if callback then

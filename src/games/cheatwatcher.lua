@@ -1,9 +1,9 @@
 --!nocheck
--- slop build - CheatWatcher (bedwars)
+-- cakeware CheatWatcher (bedwars)
 -- Passive cheat detection on nearby players: speed, reach, cps, velocity, fly.
 -- Flags get a small billboard tag with confidence, click for details/watch.
-local vape = shared.vape
-if not vape then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,7 +13,7 @@ local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 
 -- raycast params for ground checks
@@ -104,7 +104,7 @@ local function GetTag(Player: Player, Character: Model)
 
 	if not Trackers[Player].Tag then
 		local Billboard = Instance.new("BillboardGui")
-		Billboard.Name = "SlopCheatTag"
+		Billboard.Name = "CakewareCheatTag"
 		Billboard.Size = UDim2.fromOffset(120, 16)
 		Billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
 		Billboard.AlwaysOnTop = true
@@ -130,7 +130,7 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] module error: " .. tostring(Err))
+			warn("[cakeware] module error: " .. tostring(Err))
 		end
 	end)
 end
@@ -171,9 +171,9 @@ run(function()
 		notif("CheatWatcher", "Watching " .. Player.Name, 5)
 	end
 
-	-- details popup (minimal, catvape-adjacent styling)
+	-- cakeware details popup
 	local Popup = Instance.new("ScreenGui")
-	Popup.Name = "SlopWatcherPopup"
+	Popup.Name = "CakewareWatcherPopup"
 	Popup.ResetOnSpawn = false
 	pcall(function()
 		Popup.Parent = game:GetService("CoreGui")
@@ -421,7 +421,7 @@ run(function()
 		end
 	end
 
-	CheatWatcher = vape.Categories.Utility:CreateModule({
+	CheatWatcher = cakeware.Categories.Utility:CreateModule({
 		Name = "CheatWatcher",
 		Function = function(Callback: boolean)
 			if Callback then

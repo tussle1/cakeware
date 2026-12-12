@@ -1,7 +1,7 @@
 --!nocheck
--- slop build - aero ports (combat modules from open-source sources)
-local vape = shared.vape
-if shared.catvapesupported == false then return end
+-- cakeware aero ports (combat modules from open-source sources)
+local cakeware = shared.cakeware
+if shared.cakewaresupported == false then return end
 local playersService = game:GetService("Players")
 local collectionService = game:GetService("CollectionService")
 
@@ -29,14 +29,14 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] aero error: " .. tostring(Err))
+			warn("[cakeware] aero error: " .. tostring(Err))
 		end
 	end)
 end
 
 
 run(function()
-	vape.Categories.Blatant:CreateModule({
+	cakeware.Categories.Blatant:CreateModule({
 		Name = 'KeepSprint',
 		Function = function(callback)
 			debug.setconstant(bedwars.SprintController.startSprinting, 5, callback and 'blockSprinting' or 'blockSprint')
@@ -129,7 +129,7 @@ run(function()
         end
         origGroveDisable = nil
     end
-    NoSlowdown = vape.Categories.Blatant:CreateModule({
+    NoSlowdown = cakeware.Categories.Blatant:CreateModule({
         Name = 'NoSlowdown',
         Function = function(callback)
             if not cachedModifier then
@@ -299,12 +299,12 @@ run(function()
 	local DamageBoost
 	local stack
 	
-	DamageBoost = vape.Categories.Blatant:CreateModule({
+	DamageBoost = cakeware.Categories.Blatant:CreateModule({
 		Name = 'DamageBoost',
 		Function = function(callback)
 			if callback then
-				DamageBoost:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
-					if entitylib.isAlive and tick() > (stack or 0) and damageTable.entityInstance == lplr.Character and not vape.Modules.LongJump.Enabled then
+				DamageBoost:Clean(cakewareEvents.EntityDamageEvent.Event:Connect(function(damageTable)
+					if entitylib.isAlive and tick() > (stack or 0) and damageTable.entityInstance == lplr.Character and not cakeware.Modules.LongJump.Enabled then
 						local horizontal = (damageTable.knockbackMultiplier and damageTable.knockbackMultiplier.horizontal or 0)
 						knockbackSpeed = bedwars.KnockbackUtil.calculateKnockbackVelocity(Vector3.one, 1, {
 							vertical = 0,
@@ -358,7 +358,7 @@ run(function()
 		return true
 	end
 
-	NoFall = vape.Categories.Blatant:CreateModule({
+	NoFall = cakeware.Categories.Blatant:CreateModule({
 		Name = 'NoFall',
 		Function = function(callback)
 			if callback then
@@ -406,7 +406,7 @@ run(function()
 	local PickupRemote = replicatedStorage:WaitForChild('rbxts_include'):WaitForChild('node_modules'):WaitForChild('@rbxts'):WaitForChild('net'):WaitForChild('out'):WaitForChild('_NetManaged'):WaitForChild('PickupItemDrop')
 	local pendingDrops = setmetatable({}, {__mode = 'k'})
 
-	FastPickup = vape.Categories.Blatant:CreateModule({
+	FastPickup = cakeware.Categories.Blatant:CreateModule({
 		Name = 'FastPickup',
 		Tooltip = 'picks up items fast asl',
 		Function = function(callback)
@@ -538,7 +538,7 @@ run(function()
 		return nil
 	end
 	
-	ShopTierBypass = vape.Categories.Utility:CreateModule({
+	ShopTierBypass = cakeware.Categories.Utility:CreateModule({
 		Name = 'ShopTierBypass',
 		Function = function(callback)
 			if callback then
@@ -697,7 +697,7 @@ run(function()
 		Tooltip = 'lets u buy shit without buying the other tiers'
 	})
 
-	vape:Clean(function()
+	cakeware:Clean(function()
 		if originalGetShop then
 			pcall(function() bedwars.Shop.getShop = originalGetShop end)
 			originalGetShop = nil
@@ -714,7 +714,7 @@ end)
 run(function()
 	local AntiMagma
 
-	AntiMagma = vape.Categories.World:CreateModule({
+	AntiMagma = cakeware.Categories.World:CreateModule({
 		Name = "AntiMagma",
 		Tooltip = 'allows you not to be instantly killed by magma',
 		Function = function(callback)
@@ -748,7 +748,7 @@ end)
 
 run(function()
 	local NetworkTP
-	NetworkTP = vape.Categories.Utility:CreateModule({
+	NetworkTP = cakeware.Categories.Utility:CreateModule({
 		Name = 'NetworkTP',
 		Function = function(callback)
 			if callback then

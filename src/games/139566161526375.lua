@@ -13,10 +13,10 @@ local RunService: RunService = cloneref(game:GetService("RunService"))
 
 local Camera: Camera = workspace.CurrentCamera
 local LocalPlayer: Player = Players.LocalPlayer
-local vape = shared.vape
-local Entity = vape.Libraries.entity
-local TargetInfo = vape.Libraries.targetinfo
-local PredictionLib = vape.Libraries.prediction
+local cakeware = shared.cakeware
+local Entity = cakeware.Libraries.entity
+local TargetInfo = cakeware.Libraries.targetinfo
+local PredictionLib = cakeware.Libraries.prediction
 
 local BridgeDuel = {}
 local Store = {
@@ -29,7 +29,7 @@ local function GetTool(): Tool?
 end
 
 local function SendNotification(...)
-    return vape:CreateNotification(...)
+    return cakeware:CreateNotification(...)
 end
 
 local function ParsePositions(Part: Instance, Func: (Vector3) -> ())
@@ -76,13 +76,13 @@ Run(function()
 
     task.spawn(function()
         local Map: Instance? = workspace:WaitForChild("Map", 99999)
-        if Map and vape.Loaded ~= nil then
-            vape:Clean(Map.DescendantAdded:Connect(function(Part: Instance)
+        if Map and cakeware.Loaded ~= nil then
+            cakeware:Clean(Map.DescendantAdded:Connect(function(Part: Instance)
                 ParsePositions(Part, function(Position: Vector3)
                     Store.blocks[Position] = Part
                 end)
             end))
-            vape:Clean(Map.DescendantRemoving:Connect(function(Part: Instance)
+            cakeware:Clean(Map.DescendantRemoving:Connect(function(Part: Instance)
                 ParsePositions(Part, function(Position: Vector3)
                     if Store.blocks[Position] == Part then
                         Store.blocks[Position] = nil
@@ -99,21 +99,21 @@ Run(function()
         end
     end)
 
-    vape:Clean(function()
+    cakeware:Clean(function()
         table.clear(Store.blocks)
         table.clear(Store)
     end)
 end)
 
 for _, v: string in {"Reach", "SilentAim", "Disabler", "HitBoxes", "MurderMystery", "AutoRejoin"} do
-    vape:Remove(v)
+    cakeware:Remove(v)
 end
 
 Run(function()
 	local AutoClicker
 	local CPS
 	
-	AutoClicker = vape.Categories.Combat:CreateModule({
+	AutoClicker = cakeware.Categories.Combat:CreateModule({
 	    Name = "AutoClicker",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -141,7 +141,7 @@ end)
 Run(function()
 	--[[local old
 	
-	vape.Categories.Combat:CreateModule({
+	cakeware.Categories.Combat:CreateModule({
 		Name = 'Reach',
 		Function = function(callback)
 			if callback then
@@ -189,7 +189,7 @@ Run(function()
 	    return Old(KnockbackVelocity, ...)
 	end
 	
-	Velocity = vape.Categories.Combat:CreateModule({
+	Velocity = cakeware.Categories.Combat:CreateModule({
 	    Name = "Velocity",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -237,7 +237,7 @@ end)
 Run(function()
 	local Old
 	
-	vape.Categories.Blatant:CreateModule({
+	cakeware.Categories.Blatant:CreateModule({
 	    Name = "Criticals",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -261,7 +261,7 @@ end)
 Run(function()
 	local Old
 	
-	vape.Categories.Blatant:CreateModule({
+	cakeware.Categories.Blatant:CreateModule({
 	    Name = "InvMove",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -322,7 +322,7 @@ Run(function()
 	    return GetTool()
 	end
 	
-	Killaura = vape.Categories.Blatant:CreateModule({
+	Killaura = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Killaura",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -378,11 +378,11 @@ Run(function()
 	                                SwingDelay = tick() + 0.25
 	                                Entity.character.Humanoid.Animator:LoadAnimation(Tool.Animations.Swing):Play()
 	
-	                                if vape.ThreadFix then
+	                                if cakeware.ThreadFix then
 	                                    setthreadidentity(2)
 	                                end
 	                                BridgeDuel.ViewmodelController:PlayAnimation(Tool.Name)
-	                                if vape.ThreadFix then
+	                                if cakeware.ThreadFix then
 	                                    setthreadidentity(8)
 	                                end
 	                            end
@@ -499,7 +499,7 @@ Run(function()
 	                Box.Size = Vector3.new(3, 5, 3)
 	                Box.CFrame = CFrame.new(0, -0.5, 0)
 	                Box.ZIndex = 0
-	                Box.Parent = vape.gui
+	                Box.Parent = cakeware.gui
 	                Boxes[i] = Box
 	            end
 	        else
@@ -631,7 +631,7 @@ end)
 Run(function()
 	local Old
 	
-	vape.Categories.Blatant:CreateModule({
+	cakeware.Categories.Blatant:CreateModule({
 	    Name = "NoFall",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -648,7 +648,7 @@ end)
 Run(function()
 	local Old
 	
-	vape.Categories.Blatant:CreateModule({
+	cakeware.Categories.Blatant:CreateModule({
 	    Name = "NoSlowdown",
 	    Function = function(Callback: boolean)
 	        local Proto = debug.getproto(BridgeDuel.MovementController.KnitStart, 7)
@@ -700,7 +700,7 @@ Run(function()
 	    return Old(...)
 	end
 	
-	local ProjectileAimbot = vape.Categories.Blatant:CreateModule({
+	local ProjectileAimbot = cakeware.Categories.Blatant:CreateModule({
 	    Name = "ProjectileAimbot",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -730,7 +730,7 @@ Run(function()
 	local AutoPlay
 	local Delay
 	
-	AutoPlay = vape.Categories.Utility:CreateModule({
+	AutoPlay = cakeware.Categories.Utility:CreateModule({
 	    Name = "AutoPlay",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -839,7 +839,7 @@ Run(function()
 	    end
 	end
 	
-	Scaffold = vape.Categories.Utility:CreateModule({
+	Scaffold = cakeware.Categories.Utility:CreateModule({
 	    Name = "Scaffold",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -953,7 +953,7 @@ Run(function()
 	    end
 	end
 	
-	Breaker = vape.Categories.World:CreateModule({
+	Breaker = cakeware.Categories.World:CreateModule({
 	    Name = "Breaker",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -1095,7 +1095,7 @@ Run(function()
 	    return Shop, Items, UpgradeShop
 	end
 	
-	AutoBuy = vape.Categories.Inventory:CreateModule({
+	AutoBuy = cakeware.Categories.Inventory:CreateModule({
 	    Name = "AutoBuy",
 	    Function = function(Callback: boolean)
 	        if Callback then

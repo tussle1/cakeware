@@ -1,11 +1,11 @@
 --!nocheck
--- slop build - staff detector (adapted, catvape style, bedwars)
-local vape = shared.vape
-if not vape then return end
+-- cakeware staff detector for bedwars
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local run = function(func)
 	local ok, err = task.spawn(pcall, func)
-	if not ok then warn("[catvape] detector error: " .. tostring(err)) end
+	if not ok then warn("[cakeware] detector error: " .. tostring(err)) end
 end
 
 local Players = game:GetService("Players")
@@ -15,7 +15,7 @@ local StarterGui = game:GetService("StarterGui")
 local LocalPlayer = Players.LocalPlayer
 
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 
 local function getRole(Player: Player, GroupId: number): number
@@ -100,8 +100,8 @@ run(function()
 	end
 
 	local function PlayerAdded(Player: Player)
-		if not vape.Loaded then
-			repeat task.wait() until vape.Loaded
+		if not cakeware.Loaded then
+			repeat task.wait() until cakeware.Loaded
 		end
 
 		local Blacklisted = table.find(Users.ListEnabled, tostring(Player.UserId))
@@ -115,7 +115,7 @@ run(function()
 
 		if Mode.Value == "Uninject" then
 			task.spawn(function()
-				vape:Uninject()
+				cakeware:Uninject()
 			end)
 			pcall(function()
 				StarterGui:SetCore("SendNotification", {
@@ -127,7 +127,7 @@ run(function()
 		end
 	end
 
-	StaffDetector = vape.Categories.Utility:CreateModule({
+	StaffDetector = cakeware.Categories.Utility:CreateModule({
 		Name = "Staff Detector",
 		Function = function(Callback: boolean)
 			if Callback then

@@ -1,26 +1,26 @@
--- SLOP: init.lua is now a local reloader, update logic removed
+-- reload cakeware from local files
 local License = ...
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
-if shared.vapeloading and coroutine.status(shared.vapeloading) ~= "dead" then
+if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
 	return
 end
-shared.vapeloading = coroutine.running()
-if shared.vape then
-	shared.vape:Uninject()
+shared.cakewareloading = coroutine.running()
+if shared.cakeware then
+	shared.cakeware:Uninject()
 end
 
 local cloneref = cloneref or function(Reference) return Reference end
-local Directory = "catsix"
+local Directory = "cakeware"
 for _, Folder: string in {Directory, `{Directory}/games`, `{Directory}/profiles`, `{Directory}/assets`, `{Directory}/libraries`, `{Directory}/guis`} do
 	if not isfolder(Folder) then
 		makefolder(Folder)
 	end
 end
 
-getgenv().catuser = "Slop"
-getgenv().catrole = "premium"
+getgenv().cakewareuser = "cakeware"
+getgenv().cakewarerole = "premium"
 
 local loadstring = loadstring
 local queue_on_teleport = queue_on_teleport or function() end
@@ -33,11 +33,11 @@ end
 local Players = cloneref(game:GetService("Players"))
 local HttpService = cloneref(game:GetService("HttpService"))
 
-local vape, RunPremium
+local cakeware, RunPremium
 local ls = function(...)
 	local Chunk, Error = loadstring(...)
-	if Error and vape then
-		vape:CreateNotification("Vape", `Failed to load : {Error}`, 30, "alert")
+	if Error and cakeware then
+		cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
 	end
 	return Chunk
 end
@@ -45,16 +45,16 @@ end
 if not isfile(`{Directory}/profiles/gui.txt`) then
 	writefile(`{Directory}/profiles/gui.txt`, "new")
 end
-vape, RunPremium = ls(readfile(`{Directory}/guis/new.lua`), "gui")(License)
-shared.vape = vape
-_G.vape = vape
+cakeware, RunPremium = ls(readfile(`{Directory}/guis/new.lua`), "gui")(License)
+shared.cakeware = cakeware
+_G.cakeware = cakeware
 getgenv().used_init = true
 
 local function FinishLoading()
-	vape.Init = nil
-	vape:Load()
-	shared.vapeloading = nil
-	vape:CreateNotification("Finished Loading", "Authenticated as Slop with premium", 5)
+	cakeware.Init = nil
+	cakeware:Load()
+	shared.cakewareloading = nil
+	cakeware:CreateNotification("cakeware", "loaded", 5)
 end
 
 ls(readfile(`{Directory}/games/universal.lua`), "universal")(License)

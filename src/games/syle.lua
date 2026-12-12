@@ -1,11 +1,11 @@
 --!nocheck
--- slop build - Syle (AutoWin behavior presets)
+-- cakeware Syle (AutoWin behavior presets)
 -- One dropdown configures the whole combat stack per playstyle:
 -- Legit / Semi-Rage / Rage / CC / Use mine. Applies reach, killaura geometry,
 -- hitreg, click delay, fight triage, velocity - and reads back your own
 -- settings in "Use mine" mode.
-local vape = shared.vape
-if not vape then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -16,13 +16,13 @@ run = run or function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] syle error: " .. tostring(Err))
+			warn("[cakeware] syle error: " .. tostring(Err))
 		end
 	end)
 end
 
 local function GetModule(Name: string)
-	local Modules = vape.Modules
+	local Modules = cakeware.Modules
 	return Modules and Modules[Name] or nil
 end
 
@@ -82,7 +82,7 @@ run(function()
 	local function Apply(PresetName: string)
 		local Preset = PRESETS[PresetName]
 		if not Preset then return end
-		if not vape.Loaded then return end
+		if not cakeware.Loaded then return end
 
 		-- reach
 		local Reach = GetModule("Reach")
@@ -150,11 +150,11 @@ run(function()
 		end
 
 		if ShowReadout.Enabled then
-			vape:CreateNotification("Syle", Preset.label .. " applied - reach " .. Preset.reach .. ", hitreg " .. Preset.hitreg .. ", KB " .. Preset.velocity.horizontal .. "%", 6, "info")
+			cakeware:CreateNotification("Syle", Preset.label .. " applied - reach " .. Preset.reach .. ", hitreg " .. Preset.hitreg .. ", KB " .. Preset.velocity.horizontal .. "%", 6, "info")
 		end
 	end
 
-	Syle = vape.Categories.Utility:CreateModule({
+	Syle = cakeware.Categories.Utility:CreateModule({
 		Name = "Syle",
 		Function = function(Callback: boolean)
 			if Callback then

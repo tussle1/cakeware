@@ -1,10 +1,10 @@
 --!nocheck
--- slop build - Fight Triage (bedwars)
+-- cakeware Fight Triage (bedwars)
 -- When you are outnumbered, ranks every nearby attacker by how killable they
 -- are right now (health, gear tier, who is actually swinging) and puts their
 -- name on your screen so your aim follows the one who dies first.
-local vape = shared.vape
-if not vape then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -14,7 +14,7 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] triage error: " .. tostring(Err))
+			warn("[cakeware] triage error: " .. tostring(Err))
 		end
 	end)
 end
@@ -94,9 +94,9 @@ run(function()
 		return Ranked
 	end
 
-	shared.SlopPriorityTarget = nil
+	shared.CakewarePriorityTarget = nil
 
-	FightTriage = vape.Categories.Combat:CreateModule({
+	FightTriage = cakeware.Categories.Combat:CreateModule({
 		Name = "Fight Triage",
 		Function = function(Callback: boolean)
 			if Callback then
@@ -109,13 +109,13 @@ run(function()
 					if Acc < 0.25 then return end
 					Acc = 0
 					local Ranked = RankTargets()
-					shared.SlopPriorityTarget = Ranked[1] and Ranked[1].player or nil
+					shared.CakewarePriorityTarget = Ranked[1] and Ranked[1].player or nil
 
 					if ShowHud.Enabled then
 						if not Hud then
 							local GuiParent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 							local ScreenGui = Instance.new("ScreenGui")
-							ScreenGui.Name = "SlopTriage"
+							ScreenGui.Name = "CakewareTriage"
 							ScreenGui.ResetOnSpawn = false
 							pcall(function()
 								setthreadidentity(8)
@@ -148,16 +148,16 @@ run(function()
 						end
 					end
 
-					if NotifySwitch.Enabled and Ranked[1] and shared.__SlopLastPriority ~= Ranked[1].player then
-						shared.__SlopLastPriority = Ranked[1].player
-						vape:CreateNotification("Fight Triage", "Kill first: " .. Ranked[1].player.Name .. " (" .. math.floor(Ranked[1].health) .. "hp)", 5, "info")
+					if NotifySwitch.Enabled and Ranked[1] and shared.__CakewareLastPriority ~= Ranked[1].player then
+						shared.__CakewareLastPriority = Ranked[1].player
+						cakeware:CreateNotification("Fight Triage", "Kill first: " .. Ranked[1].player.Name .. " (" .. math.floor(Ranked[1].health) .. "hp)", 5, "info")
 					end
 				end)
 				FightTriage:Clean(Loop)
 			else
-				shared.SlopPriorityTarget = nil
+				shared.CakewarePriorityTarget = nil
 				local GuiParent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-				local Hud = GuiParent and GuiParent:FindFirstChild("SlopTriage")
+				local Hud = GuiParent and GuiParent:FindFirstChild("CakewareTriage")
 				if Hud then Hud:Destroy() end
 			end
 		end,

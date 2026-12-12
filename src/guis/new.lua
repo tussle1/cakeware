@@ -1,8 +1,9 @@
 local License = ... or {}
-local vape = {
+local cakeware = {
     ActiveBinds = {},
     Categories = {},
-    Directory = shared.VapeDeveloper and "catprivate" or "catsix",
+    Directory = shared.CakewareDeveloper and "cakeware_dev" or "cakeware",
+    DiscordInvite = nil,
     FavoriteCount = 0,
     GUIColor = {
         Hue = 0.46,
@@ -43,8 +44,8 @@ FontSize.Width = math.huge
 local NotificationCache = {}
 local NotificationList = {}
 local Notifications
-local GetVapeAsset
-local VapeColors
+local GetCakewareAsset
+local CakewareColors
 local Components
 local CreateSignal
 local ClickGUI
@@ -76,7 +77,7 @@ local function YieldBuild(Budget: number?)
     end
 end
 
-vape.YieldBuild = YieldBuild
+cakeware.YieldBuild = YieldBuild
 
 local StagedWindows: {{Object: GuiObject?, Parent: Instance?, Build: (() -> ())?}} = {}
 local WindowsMounted: boolean = false
@@ -105,7 +106,7 @@ local function MountWindows(Budget: number?)
         if Entry.Build then
             local Success, Error = pcall(Entry.Build)
             if not Success then
-                warn(`[catvape] failed to build a staged window: {Error}`)
+                warn(`[cakeware] failed to build a staged window: {Error}`)
             end
         else
             pcall(function()
@@ -147,7 +148,7 @@ local function WriteJSON(FilePath: string, Data)
     return pcall(writefile, FilePath, Encoded)
 end
 
-local NotificationsOff = isfile(`{vape.Directory}/profiles/notifications.txt`) and readfile(`{vape.Directory}/profiles/notifications.txt`) == "false"
+local NotificationsOff = isfile(`{cakeware.Directory}/profiles/notifications.txt`) and readfile(`{cakeware.Directory}/profiles/notifications.txt`) == "false"
 local LoadFailures: number = 0
 local DeferredLoads: number = 0
 local LoadGeneration: number = 0
@@ -158,34 +159,34 @@ local function AttemptLoad(Object, Data, Name: string)
     local Success, Error = pcall(Object.Load, Object, Data)
     if not Success then
         LoadFailures += 1
-        warn(`[catvape] failed to load {Name}: {Error}`)
+        warn(`[cakeware] failed to load {Name}: {Error}`)
     end
 end
 
 local function FinishLoad()
-    if not LoadCalled or DeferredLoads > 0 or vape.Loaded == nil then
+    if not LoadCalled or DeferredLoads > 0 or cakeware.Loaded == nil then
         return
     end
 
-    vape.Loaded = CanSave
+    cakeware.Loaded = CanSave
 
     if SortQueued then
-        vape:SortCategories(true)
+        cakeware:SortCategories(true)
     end
 
-    if vape.Downloader then
-        vape.Downloader:Destroy()
-        vape.Downloader = nil
+    if cakeware.Downloader then
+        cakeware.Downloader:Destroy()
+        cakeware.Downloader = nil
     end
 
     if NeedsSave then
         NeedsSave = false
-        vape:Save()
+        cakeware:Save()
     end
 
     if not WindowsMounted then
         task.spawn(function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
@@ -200,13 +201,13 @@ local function GetFeatureTag(Name: string)
     if not FeatureTags then
         FeatureTags = {}
 
-        if not isfile(`{vape.Directory}/features.json`) then
+        if not isfile(`{cakeware.Directory}/features.json`) then
             pcall(function()
-                writefile(`{vape.Directory}/features.json`, (isfile("src/features.json") and readfile("src/features.json") or readfile(`{vape.Directory}/features.json`)))
+                writefile(`{cakeware.Directory}/features.json`, (isfile("src/features.json") and readfile("src/features.json") or readfile(`{cakeware.Directory}/features.json`)))
             end)
         end
 
-        local Features = LoadJSON(`{vape.Directory}/features.json`)
+        local Features = LoadJSON(`{cakeware.Directory}/features.json`)
         for Tag: string, v: string in {updated = "updated", new = "added"} do
             local List = Features and Features[v]
 
@@ -236,7 +237,7 @@ do
         return Color3.fromHSV(Hue, Sat, math.clamp(select(3, UIPallet.Main:ToHSV()) > 0.5 and Val - Amount or Val + Amount, 0, 1))
     end
 
-    function vape:Color(Hue: number)
+    function cakeware:Color(Hue: number)
         local Sat: number = 0.74 + (0.26 * math.min(Hue / 0.045, 1))
 
         if Hue > 0.577 then
@@ -254,7 +255,7 @@ do
         return Hue, Sat, 1
     end
 
-    function vape:TextColor(Hue: number, Sat: number, Val: number)
+    function cakeware:TextColor(Hue: number, Sat: number, Val: number)
         if Val >= 0.7 and (Sat < 0.6 or Hue > 0.04 and Hue < 0.56) then
             return Color3.new(0.19, 0.19, 0.19)
         end
@@ -330,13 +331,13 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
         if BindColor then Mounted:SetColor(BindColor) end
 
         if Kind == "ColorSlider" then
-            local Rainbow: number? = table.find(vape.RainbowSliders, Component)
-            if Rainbow then table.remove(vape.RainbowSliders, Rainbow) end
+            local Rainbow: number? = table.find(cakeware.RainbowSliders, Component)
+            if Rainbow then table.remove(cakeware.RainbowSliders, Rainbow) end
         end
 
         if Kind == "Bind" then
-            local Active: number? = table.find(vape.ActiveBinds, Component)
-            if Active then table.remove(vape.ActiveBinds, Active) end
+            local Active: number? = table.find(cakeware.ActiveBinds, Component)
+            if Active then table.remove(cakeware.ActiveBinds, Active) end
             if Props.Position then Mounted.Object.Position = Props.Position end
             API.Bind = Component
         else
@@ -357,7 +358,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
         })
 
         if Kind ~= "Bind" and Mounted.Color then
-            Mounted:Color(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value, vape.GUIColor.Rainbow and vape.RainbowMode.Value ~= "Retro")
+            Mounted:Color(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value, cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro")
         end
         for _, Callback: () -> () in Callbacks do Callback() end
         table.clear(Callbacks)
@@ -372,7 +373,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
 
         function Component:Toggle()
             self.Enabled = not self.Enabled
-            vape:QueueSave()
+            cakeware:QueueSave()
             Props.Function(self.Enabled)
         end
 
@@ -397,7 +398,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
             if type(Value) ~= "number" or Value ~= Value or Value == math.huge or Value == -math.huge then return end
             if self.Value ~= Value or WasReleased then
                 self.Value = Value
-                vape:QueueSave()
+                cakeware:QueueSave()
                 Props.Function(Value, WasReleased)
             end
         end
@@ -419,7 +420,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
 
         function Component:SetValue(Value, IsClick: boolean?)
             self.Value = table.find(Props.List, Value) and Value or Props.List[1] or "None"
-            vape:QueueSave()
+            cakeware:QueueSave()
             Props.Function(self.Value, IsClick)
         end
 
@@ -454,7 +455,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
                     table.insert(self.ListEnabled, Value)
                 end
             end
-            vape:QueueSave()
+            cakeware:QueueSave()
             Props.Function(self.List)
         end
 
@@ -478,12 +479,12 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
         function Component:Toggle()
             self.Rainbow = not self.Rainbow
             if self.Rainbow then
-                table.insert(vape.RainbowSliders, self)
+                table.insert(cakeware.RainbowSliders, self)
             else
-                local Index: number? = table.find(vape.RainbowSliders, self)
-                if Index then table.remove(vape.RainbowSliders, Index) end
+                local Index: number? = table.find(cakeware.RainbowSliders, self)
+                if Index then table.remove(cakeware.RainbowSliders, Index) end
             end
-            vape:QueueSave()
+            cakeware:QueueSave()
         end
 
         function Component:SetValue(Hue: number?, Sat: number?, Value: number?, Opacity: number?)
@@ -491,7 +492,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
             self.Sat = Sat or self.Sat
             self.Value = Value or self.Value
             self.Opacity = Opacity or self.Opacity
-            if not self.Rainbow then vape:QueueSave() end
+            if not self.Rainbow then cakeware:QueueSave() end
             Props.Function(self.Hue, self.Sat, self.Value, self.Opacity)
         end
 
@@ -517,7 +518,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
             local Button = {Enabled = Enabled, Type = "TargetsButton"}
             function Button:Toggle()
                 self.Enabled = not self.Enabled
-                vape:QueueSave()
+                cakeware:QueueSave()
                 Callback(self.Enabled)
             end
             return Button
@@ -536,7 +537,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
 
         function Component.Priority:SetValue(Value, IsClick: boolean?)
             self.Value = table.find(self.List, Value) and Value or self.List[1] or "None"
-            vape:QueueSave()
+            cakeware:QueueSave()
             Props.Function(self.Value, IsClick)
         end
 
@@ -579,7 +580,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
         function Component:SetValue(IsMax: boolean, Value: number)
             if type(Value) ~= "number" or Value ~= Value or Value == math.huge or Value == -math.huge then return end
             self[IsMax and "ValueMax" or "ValueMin"] = Value
-            vape:QueueSave()
+            cakeware:QueueSave()
         end
 
         function Component:Load(Data)
@@ -598,7 +599,7 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
 
         function Component:SetValue(Value: string, Enter: boolean?)
             self.Value = Value
-            vape:QueueSave()
+            cakeware:QueueSave()
             Props.Function(Enter)
         end
 
@@ -618,13 +619,13 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
             if Mouse then return Mount():SetBind(Keys, Mouse) end
             self.Binding = nil
             self.Keys = table.clone(Keys)
-            local Index: number? = table.find(vape.ActiveBinds, self)
+            local Index: number? = table.find(cakeware.ActiveBinds, self)
             if #Keys == 0 and Index then
-                table.remove(vape.ActiveBinds, Index)
+                table.remove(cakeware.ActiveBinds, Index)
             elseif #Keys > 0 and not Index then
-                table.insert(vape.ActiveBinds, self)
+                table.insert(cakeware.ActiveBinds, self)
             end
-            vape:QueueSave()
+            cakeware:QueueSave()
         end
 
         function Component:SetVisible(Visible: boolean)
@@ -650,8 +651,8 @@ local function DeferredOption(Kind: string, Props, Children: Instance?, API, Ord
         end
 
         function Component:Destroy()
-            local Index: number? = table.find(vape.ActiveBinds, self)
-            if Index then table.remove(vape.ActiveBinds, Index) end
+            local Index: number? = table.find(cakeware.ActiveBinds, self)
+            if Index then table.remove(cakeware.ActiveBinds, Index) end
             table.clear(self.Triggered.Connections)
         end
     end
@@ -720,142 +721,137 @@ local function GetFontBounds(Text: string, Size: number, FontFace, Width: number
 end
 
 do
-    local VapeAssets: {[string]: string} = {
-        [`{vape.Directory}/assets/new/add.png`] = "rbxassetid://121642387707174",
-        [`{vape.Directory}/assets/new/aim.png`] = "rbxassetid://122207028123421",
-        [`{vape.Directory}/assets/new/allowedicon.png`] = "rbxassetid://112336790299036",
-        [`{vape.Directory}/assets/new/allowediconmini.png`] = "rbxassetid://90142384730147",
-        [`{vape.Directory}/assets/new/back.png`] = "rbxassetid://80523803497740",
-        [`{vape.Directory}/assets/new/backmini.png`] = "rbxassetid://85859225495272",
-        [`{vape.Directory}/assets/new/bind.png`] = "rbxassetid://81399857677684",
-        [`{vape.Directory}/assets/new/bindbkg.png`] = "rbxassetid://101996225428926",
-        [`{vape.Directory}/assets/new/blatant.png`] = "rbxassetid://126929923309265",
-        [`{vape.Directory}/assets/new/blur.png`] = "rbxassetid://79246816170155",
-        [`{vape.Directory}/assets/new/blurnoti.png`] = "rbxassetid://124705876663719",
-        [`{vape.Directory}/assets/new/cheat_switch.png`] = "rbxassetid://99437817306124",
-        [`{vape.Directory}/assets/new/close.png`] = "rbxassetid://121816018671466",
-        [`{vape.Directory}/assets/new/closemini.png`] = "rbxassetid://108320409341289",
-        [`{vape.Directory}/assets/new/closetiny.png`] = "rbxassetid://71393233149714",
-        [`{vape.Directory}/assets/new/colorpreview.png`] = "rbxassetid://140438628568318",
-        [`{vape.Directory}/assets/new/combat.png`] = "rbxassetid://94762732349053",
-        [`{vape.Directory}/assets/new/combo_display.png`] = "rbxassetid://97746985576116",
-        [`{vape.Directory}/assets/new/compassarrow.png`] = "rbxassetid://100463923923900",
-        [`{vape.Directory}/assets/new/customtheme.png`] = "rbxassetid://91756736022800",
-        [`{vape.Directory}/assets/new/discord.png`] = "rbxassetid://99871463341003",
-        [`{vape.Directory}/assets/new/dislike.png`] = "rbxassetid://135092704977606",
-        [`{vape.Directory}/assets/new/downexpand.png`] = "rbxassetid://94197751291504",
-        [`{vape.Directory}/assets/new/downexpandslider.png`] = "rbxassetid://90289944682645",
-        [`{vape.Directory}/assets/new/edit.png`] = "rbxassetid://105801951237137",
-        [`{vape.Directory}/assets/new/editlarge.png`] = "rbxassetid://119233876755282",
-        [`{vape.Directory}/assets/new/empty.png`] = "rbxassetid://89525157373515",
-        [`{vape.Directory}/assets/new/expandarrow.png`] = "rbxassetid://86360332526471",
-        [`{vape.Directory}/assets/new/expandright.png`] = "rbxassetid://14368316544",
-        [`{vape.Directory}/assets/new/expandup.png`] = "rbxassetid://14368317595",
-        [`{vape.Directory}/assets/new/favoritesicon.png`] = "rbxassetid://133471112203189",
-        [`{vape.Directory}/assets/new/friends.png`] = "rbxassetid://92957214042038",
-        [`{vape.Directory}/assets/new/hide.png`] = "rbxassetid://129675456133478",
-        [`{vape.Directory}/assets/new/inventory.png`] = "rbxassetid://93264756888499",
-        [`{vape.Directory}/assets/new/key_down.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_left.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_lmb.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_mmb.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_right.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_rmb.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/key_up.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_atmosphere.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_bedalarm.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_bedbreakeffect.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_breadcrumbs.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_bullettracers.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_cape.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_chinahat.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_cleankit.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_clock.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_compass.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_coords.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_crosshair.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_damageindicator.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_disguise.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fflageditor.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fixguis.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fov.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fps.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fpsboost.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_fpsunlocker.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_hideshield.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_hitcolor.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_hitfix.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_hitsound.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_interface.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_keybinds.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_keystrokes.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_killeffect.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_killsound.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_memory.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_mode_icon.png`] = "rbxassetid://102858626075156",
-        [`{vape.Directory}/assets/new/legit_ping.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_potionstatus.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_reachdisplay.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_songbeats.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_soundchanger.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_speedmeter.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_switch.png`] = "rbxassetid://127508881124779",
-        [`{vape.Directory}/assets/new/legit_timechanger.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_uicleanup.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_viewmodel.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/legit_wineffect.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/like.png`] = "rbxassetid://80039972048538",
-        [`{vape.Directory}/assets/new/min.png`] = "rbxassetid://82175054487146",
-        [`{vape.Directory}/assets/new/newhide.png`] = "rbxassetid://74295679301920",
-        [`{vape.Directory}/assets/new/noti_alert.png`] = "rbxassetid://82356478726846",
-        [`{vape.Directory}/assets/new/noti_info.png`] = "rbxassetid://102614825645099",
-        [`{vape.Directory}/assets/new/noti_warning.png`] = "rbxassetid://119631730212167",
-        [`{vape.Directory}/assets/new/notification.png`] = "rbxassetid://90300780458781",
-        [`{vape.Directory}/assets/new/npcs.png`] = "rbxassetid://104434365485227",
-        [`{vape.Directory}/assets/new/overlaydots.png`] = "rbxassetid://78012624671930",
-        [`{vape.Directory}/assets/new/overlays.png`] = "rbxassetid://136535637407545",
-        [`{vape.Directory}/assets/new/overlayslarge.png`] = "rbxassetid://127574141208160",
-        [`{vape.Directory}/assets/new/pin.png`] = "rbxassetid://92459145800579",
-        [`{vape.Directory}/assets/new/players.png`] = "rbxassetid://105137446428129",
-        [`{vape.Directory}/assets/new/profiles.png`] = "rbxassetid://126051451865127",
-        [`{vape.Directory}/assets/new/profilesicon.png`] = "rbxassetid://14397465323",
-        [`{vape.Directory}/assets/new/profileworld.png`] = "rbxassetid://122650686344133",
-        [`{vape.Directory}/assets/new/radar.png`] = "rbxassetid://97983828696086",
-        [`{vape.Directory}/assets/new/rainbow_1.png`] = "rbxassetid://101329996188554",
-        [`{vape.Directory}/assets/new/rainbow_2.png`] = "rbxassetid://72739074644654",
-        [`{vape.Directory}/assets/new/rainbow_3.png`] = "rbxassetid://100716555253397",
-        [`{vape.Directory}/assets/new/rainbow_4.png`] = "rbxassetid://133424174227092",
-        [`{vape.Directory}/assets/new/range.png`] = "rbxassetid://107794917650053",
-        [`{vape.Directory}/assets/new/rangearrow.png`] = "rbxassetid://14368348640",
-        [`{vape.Directory}/assets/new/rangeindicator.png`] = "rbxassetid://107038094175283",
-        [`{vape.Directory}/assets/new/render.png`] = "rbxassetid://125472576898654",
-        [`{vape.Directory}/assets/new/search.png`] = "rbxassetid://115611852955611",
-        [`{vape.Directory}/assets/new/settingdots.png`] = "rbxassetid://130896840048276",
-        [`{vape.Directory}/assets/new/settings.png`] = "rbxassetid://73820177347303",
-        [`{vape.Directory}/assets/new/settingsmini.png`] = "rbxassetid://115732118290997",
-        [`{vape.Directory}/assets/new/show.png`] = "rbxassetid://85547987939285",
-        [`{vape.Directory}/assets/new/star.png`] = "rbxassetid://96102671351955",
-        [`{vape.Directory}/assets/new/sword_header.png`] = "rbxassetid://121706791793204",
-        [`{vape.Directory}/assets/new/targetinfo.png`] = "rbxassetid://121604266095276",
-        [`{vape.Directory}/assets/new/targetnpc1.png`] = "rbxassetid://14497400332",
-        [`{vape.Directory}/assets/new/targetplayers1.png`] = "rbxassetid://14497396015",
-        [`{vape.Directory}/assets/new/targetstab.png`] = "rbxassetid://14497393895",
-        [`{vape.Directory}/assets/new/textgui.png`] = "rbxassetid://99438663817412",
-        [`{vape.Directory}/assets/new/textguiline.png`] = "rbxassetid://",
-        [`{vape.Directory}/assets/new/theme.png`] = "rbxassetid://111525258317113",
-        [`{vape.Directory}/assets/new/triangle.png`] = "rbxassetid://75441874213844",
-        [`{vape.Directory}/assets/new/utility.png`] = "rbxassetid://108303206513893",
-        [`{vape.Directory}/assets/new/v4.png`] = "rbxassetid://102549752760489",
-        [`{vape.Directory}/assets/new/v4mini.png`] = "rbxassetid://115213099001611",
-        [`{vape.Directory}/assets/new/vape.png`] = "rbxassetid://92153855792786",
-        [`{vape.Directory}/assets/new/vapelogo.png`] = "rbxassetid://126205920310261",
-        [`{vape.Directory}/assets/new/vapelogomini.png`] = "rbxassetid://109041903452149",
-        [`{vape.Directory}/assets/new/world.png`] = "rbxassetid://118917453153459"
+    local CakewareAssets: {[string]: string} = {
+        [`{cakeware.Directory}/assets/new/add.png`] = "rbxassetid://121642387707174",
+        [`{cakeware.Directory}/assets/new/aim.png`] = "rbxassetid://122207028123421",
+        [`{cakeware.Directory}/assets/new/allowedicon.png`] = "rbxassetid://112336790299036",
+        [`{cakeware.Directory}/assets/new/allowediconmini.png`] = "rbxassetid://90142384730147",
+        [`{cakeware.Directory}/assets/new/back.png`] = "rbxassetid://80523803497740",
+        [`{cakeware.Directory}/assets/new/backmini.png`] = "rbxassetid://85859225495272",
+        [`{cakeware.Directory}/assets/new/bind.png`] = "rbxassetid://81399857677684",
+        [`{cakeware.Directory}/assets/new/bindbkg.png`] = "rbxassetid://101996225428926",
+        [`{cakeware.Directory}/assets/new/blatant.png`] = "rbxassetid://126929923309265",
+        [`{cakeware.Directory}/assets/new/blur.png`] = "rbxassetid://79246816170155",
+        [`{cakeware.Directory}/assets/new/blurnoti.png`] = "rbxassetid://124705876663719",
+        [`{cakeware.Directory}/assets/new/cheat_switch.png`] = "rbxassetid://99437817306124",
+        [`{cakeware.Directory}/assets/new/close.png`] = "rbxassetid://121816018671466",
+        [`{cakeware.Directory}/assets/new/closemini.png`] = "rbxassetid://108320409341289",
+        [`{cakeware.Directory}/assets/new/closetiny.png`] = "rbxassetid://71393233149714",
+        [`{cakeware.Directory}/assets/new/colorpreview.png`] = "rbxassetid://140438628568318",
+        [`{cakeware.Directory}/assets/new/combat.png`] = "rbxassetid://94762732349053",
+        [`{cakeware.Directory}/assets/new/combo_display.png`] = "rbxassetid://97746985576116",
+        [`{cakeware.Directory}/assets/new/compassarrow.png`] = "rbxassetid://100463923923900",
+        [`{cakeware.Directory}/assets/new/customtheme.png`] = "rbxassetid://91756736022800",
+        [`{cakeware.Directory}/assets/new/discord.png`] = "rbxassetid://99871463341003",
+        [`{cakeware.Directory}/assets/new/dislike.png`] = "rbxassetid://135092704977606",
+        [`{cakeware.Directory}/assets/new/downexpand.png`] = "rbxassetid://94197751291504",
+        [`{cakeware.Directory}/assets/new/downexpandslider.png`] = "rbxassetid://90289944682645",
+        [`{cakeware.Directory}/assets/new/edit.png`] = "rbxassetid://105801951237137",
+        [`{cakeware.Directory}/assets/new/editlarge.png`] = "rbxassetid://119233876755282",
+        [`{cakeware.Directory}/assets/new/empty.png`] = "rbxassetid://89525157373515",
+        [`{cakeware.Directory}/assets/new/expandarrow.png`] = "rbxassetid://86360332526471",
+        [`{cakeware.Directory}/assets/new/expandright.png`] = "rbxassetid://14368316544",
+        [`{cakeware.Directory}/assets/new/expandup.png`] = "rbxassetid://14368317595",
+        [`{cakeware.Directory}/assets/new/favoritesicon.png`] = "rbxassetid://133471112203189",
+        [`{cakeware.Directory}/assets/new/friends.png`] = "rbxassetid://92957214042038",
+        [`{cakeware.Directory}/assets/new/hide.png`] = "rbxassetid://129675456133478",
+        [`{cakeware.Directory}/assets/new/inventory.png`] = "rbxassetid://93264756888499",
+        [`{cakeware.Directory}/assets/new/key_down.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_left.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_lmb.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_mmb.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_right.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_rmb.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/key_up.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_atmosphere.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_bedalarm.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_bedbreakeffect.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_breadcrumbs.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_bullettracers.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_cape.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_chinahat.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_cleankit.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_clock.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_compass.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_coords.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_crosshair.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_damageindicator.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_disguise.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fflageditor.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fixguis.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fov.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fps.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fpsboost.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_fpsunlocker.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_hideshield.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_hitcolor.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_hitfix.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_hitsound.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_interface.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_keybinds.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_keystrokes.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_killeffect.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_killsound.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_memory.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_mode_icon.png`] = "rbxassetid://102858626075156",
+        [`{cakeware.Directory}/assets/new/legit_ping.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_potionstatus.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_reachdisplay.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_songbeats.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_soundchanger.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_speedmeter.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_switch.png`] = "rbxassetid://127508881124779",
+        [`{cakeware.Directory}/assets/new/legit_timechanger.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_uicleanup.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_viewmodel.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/legit_wineffect.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/like.png`] = "rbxassetid://80039972048538",
+        [`{cakeware.Directory}/assets/new/min.png`] = "rbxassetid://82175054487146",
+        [`{cakeware.Directory}/assets/new/newhide.png`] = "rbxassetid://74295679301920",
+        [`{cakeware.Directory}/assets/new/noti_alert.png`] = "rbxassetid://82356478726846",
+        [`{cakeware.Directory}/assets/new/noti_info.png`] = "rbxassetid://102614825645099",
+        [`{cakeware.Directory}/assets/new/noti_warning.png`] = "rbxassetid://119631730212167",
+        [`{cakeware.Directory}/assets/new/notification.png`] = "rbxassetid://90300780458781",
+        [`{cakeware.Directory}/assets/new/npcs.png`] = "rbxassetid://104434365485227",
+        [`{cakeware.Directory}/assets/new/overlaydots.png`] = "rbxassetid://78012624671930",
+        [`{cakeware.Directory}/assets/new/overlays.png`] = "rbxassetid://136535637407545",
+        [`{cakeware.Directory}/assets/new/overlayslarge.png`] = "rbxassetid://127574141208160",
+        [`{cakeware.Directory}/assets/new/pin.png`] = "rbxassetid://92459145800579",
+        [`{cakeware.Directory}/assets/new/players.png`] = "rbxassetid://105137446428129",
+        [`{cakeware.Directory}/assets/new/profiles.png`] = "rbxassetid://126051451865127",
+        [`{cakeware.Directory}/assets/new/profilesicon.png`] = "rbxassetid://14397465323",
+        [`{cakeware.Directory}/assets/new/profileworld.png`] = "rbxassetid://122650686344133",
+        [`{cakeware.Directory}/assets/new/radar.png`] = "rbxassetid://97983828696086",
+        [`{cakeware.Directory}/assets/new/rainbow_1.png`] = "rbxassetid://101329996188554",
+        [`{cakeware.Directory}/assets/new/rainbow_2.png`] = "rbxassetid://72739074644654",
+        [`{cakeware.Directory}/assets/new/rainbow_3.png`] = "rbxassetid://100716555253397",
+        [`{cakeware.Directory}/assets/new/rainbow_4.png`] = "rbxassetid://133424174227092",
+        [`{cakeware.Directory}/assets/new/range.png`] = "rbxassetid://107794917650053",
+        [`{cakeware.Directory}/assets/new/rangearrow.png`] = "rbxassetid://14368348640",
+        [`{cakeware.Directory}/assets/new/rangeindicator.png`] = "rbxassetid://107038094175283",
+        [`{cakeware.Directory}/assets/new/render.png`] = "rbxassetid://125472576898654",
+        [`{cakeware.Directory}/assets/new/search.png`] = "rbxassetid://115611852955611",
+        [`{cakeware.Directory}/assets/new/settingdots.png`] = "rbxassetid://130896840048276",
+        [`{cakeware.Directory}/assets/new/settings.png`] = "rbxassetid://73820177347303",
+        [`{cakeware.Directory}/assets/new/settingsmini.png`] = "rbxassetid://115732118290997",
+        [`{cakeware.Directory}/assets/new/show.png`] = "rbxassetid://85547987939285",
+        [`{cakeware.Directory}/assets/new/star.png`] = "rbxassetid://96102671351955",
+        [`{cakeware.Directory}/assets/new/sword_header.png`] = "rbxassetid://121706791793204",
+        [`{cakeware.Directory}/assets/new/targetinfo.png`] = "rbxassetid://121604266095276",
+        [`{cakeware.Directory}/assets/new/targetnpc1.png`] = "rbxassetid://14497400332",
+        [`{cakeware.Directory}/assets/new/targetplayers1.png`] = "rbxassetid://14497396015",
+        [`{cakeware.Directory}/assets/new/targetstab.png`] = "rbxassetid://14497393895",
+        [`{cakeware.Directory}/assets/new/textgui.png`] = "rbxassetid://99438663817412",
+        [`{cakeware.Directory}/assets/new/textguiline.png`] = "rbxassetid://",
+        [`{cakeware.Directory}/assets/new/theme.png`] = "rbxassetid://111525258317113",
+        [`{cakeware.Directory}/assets/new/triangle.png`] = "rbxassetid://75441874213844",
+        [`{cakeware.Directory}/assets/new/utility.png`] = "rbxassetid://108303206513893",
+        [`{cakeware.Directory}/assets/new/world.png`] = "rbxassetid://118917453153459"
     }
 
     local function CreateDownloader(Text: string)
-        if vape.Loaded ~= true and vape.gui then
-            local Downloader: TextLabel? = vape.Downloader
+        if cakeware.Loaded ~= true and cakeware.gui then
+            local Downloader: TextLabel? = cakeware.Downloader
             if not Downloader then
                 Downloader = Instance.new("TextLabel")
                 Downloader.BackgroundTransparency = 1
@@ -864,18 +860,18 @@ do
                 Downloader.TextColor3 = Color3.new(1, 1, 1)
                 Downloader.TextSize = 20
                 Downloader.TextStrokeTransparency = 0
-                if vape.ThreadFix then
+                if cakeware.ThreadFix then
                     setthreadidentity(8)
                 end
-                Downloader.Parent = vape.gui
-                vape.Downloader = Downloader
+                Downloader.Parent = cakeware.gui
+                cakeware.Downloader = Downloader
             end
 
             Downloader.Text = `Downloading {Text}`
         end
     end
 
-    local AssetFolder: string = `{vape.Directory}/assets/new/`
+    local AssetFolder: string = `{cakeware.Directory}/assets/new/`
     local AssetFiles: {[string]: boolean}?
 
     local function AssetExists(FilePath: string): boolean
@@ -906,7 +902,7 @@ do
             CreateDownloader(FilePath)
 
             local Success, Data = pcall(function()
-                return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{vape.Directory}/`, ""))}`) end)))
+                return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
             end)
 
             if not Success then
@@ -914,7 +910,7 @@ do
             end
 
             if FilePath:find(".lua", 1, true) then
-                Data = `--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n{Data}`
+                Data = `-- cakeware cache\n{Data}`
             end
 
             writefile(FilePath, Data)
@@ -945,7 +941,7 @@ do
         return Try(0)
     end
 
-    GetVapeAsset = getcustomasset and function(FilePath: string)
+    GetCakewareAsset = getcustomasset and function(FilePath: string)
         local Asset: string? = AssetCache[FilePath]
 
         if Asset == nil then
@@ -959,7 +955,7 @@ do
                         return Probed
                     end
                 elseif not AssetProbeOk then
-                    return VapeAssets[FilePath] or ""
+                    return CakewareAssets[FilePath] or ""
                 end
                 local Success, Result = pcall(getcustomasset, FilePath)
                 if Success and Result ~= nil and Result ~= "" then
@@ -969,20 +965,20 @@ do
                 if not AssetFailed then
                     AssetFailed = true
                     task.spawn(function()
-                        repeat task.wait() until vape.Loaded ~= false
-                        if vape.Loaded then
-                            vape:CreateNotification("Vape", `Your executor could not load custom assets, so icons and fonts use backups ({Result})`, 15, "warning")
+                        repeat task.wait() until cakeware.Loaded ~= false
+                        if cakeware.Loaded then
+                            cakeware:CreateNotification("cakeware", `using backup icons and fonts because the custom ones didnt load ({Result})`, 15, "warning")
                         end
                     end)
                 end
-                return VapeAssets[FilePath] or ""
+                return CakewareAssets[FilePath] or ""
             end)
             AssetCache[FilePath] = Asset
         end
 
         return Asset
     end or function(FilePath: string)
-        return VapeAssets[FilePath] or ""
+        return CakewareAssets[FilePath] or ""
     end
 end
 
@@ -1029,7 +1025,7 @@ do
             Index[Object] = nil
         end
 
-        if vape.Loaded and Object.Parent and (Object:IsA("UIStroke") or Object.Visible) then
+        if cakeware.Loaded and Object.Parent and (Object:IsA("UIStroke") or Object.Visible) then
             Index[Object] = TweenService:Create(Object, Info, Goal)
             Index[Object].Completed:Once(function()
                 if Index then
@@ -1070,11 +1066,11 @@ UIPallet = {
 
 do
     local Success, Family = pcall(function()
-        local Regular: string = GetVapeAsset(`{vape.Directory}/assets/new/proxima.ttf`)
-        local Bold: string = GetVapeAsset(`{vape.Directory}/assets/new/proximabd.ttf`)
+        local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proxima.ttf`)
+        local Bold: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proximabd.ttf`)
         if Regular == "" or Bold == "" then return end
 
-        writefile(`{vape.Directory}/assets/new/proxima.json`, HttpService:JSONEncode({
+        writefile(`{cakeware.Directory}/assets/new/proxima.json`, HttpService:JSONEncode({
             name = "Proxima",
             faces = {
                 {name = "Regular", weight = 400, style = "normal", assetId = Regular},
@@ -1083,7 +1079,7 @@ do
             }
         }))
 
-        return getcustomasset(`{vape.Directory}/assets/new/proxima.json`)
+        return getcustomasset(`{cakeware.Directory}/assets/new/proxima.json`)
     end)
 
     if Success and Family and Family ~= "" then
@@ -1091,17 +1087,17 @@ do
     end
 
     local DisplaySuccess, DisplayFamily = pcall(function()
-        local Regular: string = GetVapeAsset(`{vape.Directory}/assets/new/bahnschrift.ttf`)
+        local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/bahnschrift.ttf`)
         if Regular == "" then return end
 
-        writefile(`{vape.Directory}/assets/new/bahnschrift.json`, HttpService:JSONEncode({
+        writefile(`{cakeware.Directory}/assets/new/bahnschrift.json`, HttpService:JSONEncode({
             name = "Bahnschrift",
             faces = {
                 {name = "Regular", weight = 400, style = "normal", assetId = Regular}
             }
         }))
 
-        return getcustomasset(`{vape.Directory}/assets/new/bahnschrift.json`)
+        return getcustomasset(`{cakeware.Directory}/assets/new/bahnschrift.json`)
     end)
 
     if DisplaySuccess and DisplayFamily and DisplayFamily ~= "" then
@@ -1111,7 +1107,7 @@ do
         UIPallet.DisplayScale = 1
     end
 
-    local Data = isfile(`{vape.Directory}/profiles/color.txt`) and LoadJSON(`{vape.Directory}/profiles/color.txt`)
+    local Data = isfile(`{cakeware.Directory}/profiles/color.txt`) and LoadJSON(`{cakeware.Directory}/profiles/color.txt`)
     if Data then
         UIPallet.Main = Data.Main and Color3.fromRGB(unpack(Data.Main)) or UIPallet.Main
         UIPallet.Text = Data.Text and Color3.fromRGB(unpack(Data.Text)) or UIPallet.Text
@@ -1126,7 +1122,7 @@ do
     FontSize.Font = UIPallet.Font
 end
 
-VapeColors = {
+CakewareColors = {
     Primary = Color3.fromRGB(209, 209, 209),
     Secondary = Color3.fromRGB(163, 163, 163),
     Muted = Color3.fromRGB(89, 88, 89),
@@ -1143,16 +1139,16 @@ VapeColors = {
     Share = Color3.fromRGB(236, 170, 118)
 }
 
-vape.Libraries = {
+cakeware.Libraries = {
 	color = Color,
 	deferredoption = DeferredOption,
 	getfontbounds = GetFontBounds,
-	getvapeasset = GetVapeAsset,
+	getcakewareasset = GetCakewareAsset,
 	addtooltip = AddTooltip,
 	hexcolor = HexColor,
 	tween = Tween,
 	uipallet = UIPallet,
-	vapecolors = VapeColors,
+	cakewarecolors = CakewareColors,
 }
 
 local function AddBlur(Parent: Instance, Notification: boolean?, Old: boolean?)
@@ -1163,7 +1159,7 @@ local function AddBlur(Parent: Instance, Notification: boolean?, Old: boolean?)
         Blur.Size = UDim2.new(1, 89, 1, 52)
         Blur.Position = UDim2.fromOffset(-48, -31)
         Blur.BackgroundTransparency = 1
-        Blur.Image = GetVapeAsset(`{vape.Directory}/assets/new/{Notification and "blurnoti" or "blur"}.png`)
+        Blur.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Notification and "blurnoti" or "blur"}.png`)
         Blur.ScaleType = Enum.ScaleType.Slice
         Blur.SliceCenter = Rect.new(52, 31, 261, 502)
         Blur.Parent = Parent
@@ -1203,7 +1199,7 @@ local function AddCloseButton(Parent: Instance, Mini: boolean?, Offset: UDim2?)
     Close.AutoButtonColor = false
     Close.BackgroundColor3 = Color3.new(1, 1, 1)
     Close.BackgroundTransparency = 1
-    Close.Image = GetVapeAsset(`{vape.Directory}/assets/new/{Mini and "closemini" or "close"}.png`)
+    Close.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Mini and "closemini" or "close"}.png`)
     Close.ImageColor3 = Color.Light(UIPallet.Text, 0.2)
     Close.ImageTransparency = 0.5
     Close.Name = "Close"
@@ -1231,7 +1227,7 @@ end
 
 local function AddDragHandler(Gui: GuiObject, Window)
     Gui.InputBegan:Connect(function(Input: InputObject)
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -1251,7 +1247,7 @@ local function AddDragHandler(Gui: GuiObject, Window)
 
             local ReleaseConnection
             local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-                if vape.ThreadFix then
+                if cakeware.ThreadFix then
                     setthreadidentity(8)
                 end
 
@@ -1270,7 +1266,7 @@ local function AddDragHandler(Gui: GuiObject, Window)
                 if Input.UserInputState == Enum.UserInputState.End then
                     MoveConnection:Disconnect()
                     ReleaseConnection:Disconnect()
-                    vape:QueueSave()
+                    cakeware:QueueSave()
                 end
             end)
         end
@@ -1341,7 +1337,7 @@ local function AddTooltip(Gui: GuiObject, Text: string?, CustomText: (() -> stri
         TooltipMoved(X, Y)
 
         if CustomText then
-            vape.CurrentTooltip = Callback
+            cakeware.CurrentTooltip = Callback
             Callback()
         end
     end)
@@ -1352,7 +1348,7 @@ local function AddTooltip(Gui: GuiObject, Text: string?, CustomText: (() -> stri
         end
 
         Tooltip.Visible = false
-        vape.CurrentTooltip = nil
+        cakeware.CurrentTooltip = nil
     end)
 end
 
@@ -1371,7 +1367,7 @@ local function BuildOptionsView(Module, Parent: Instance, Order: number)
     Layout.Parent = Frame
 
     Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -1412,7 +1408,7 @@ local function StripLegacyMax(Container)
 end
 
 local function ReadProfile(Profile: string)
-    local FilePath: string = `{vape.Directory}/profiles/{Profile}{vape.Place}.txt`
+    local FilePath: string = `{cakeware.Directory}/profiles/{Profile}{cakeware.Place}.txt`
     if not isfile(FilePath) then
         return nil
     end
@@ -1454,7 +1450,7 @@ local function LoadNew(Container, List, Existing)
         local Component = Container[Name] or FindLegacy(Container, Name)
 
         if Component and not Existing[Component] then
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
@@ -1470,7 +1466,7 @@ CreateSignal = function()
 
     function Signal:Connect(Callback)
         local Wrapped = function(...)
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
             Callback(...)
@@ -1525,10 +1521,32 @@ local function GetTableSize(Dictionary: {[any]: any})
     return Size
 end
 
-local function ListenProperty(Source: Instance, Destination, Property: string, Object: Instance)
-    Destination[Property] = Source[Property]
-    local Connection: RBXScriptConnection = Source:GetPropertyChangedSignal(Property):Connect(function()
-        Destination[Property] = Source[Property]
+local function CreateWordmark(Size: number): (TextLabel, TextLabel)
+    local function Part(Text: string): TextLabel
+        local Label = Instance.new("TextLabel")
+        Label.BackgroundTransparency = 1
+        Label.FontFace = UIPallet.FontBold
+        Label.Text = Text
+        Label.TextColor3 = Color3.new(1, 1, 1)
+        Label.TextSize = Size
+        Label.Size = UDim2.fromOffset(math.ceil(GetFontBounds(Text, Size, Label.FontFace).X), Size)
+        return Label
+    end
+
+    local Logo = Part("cake")
+    Logo.Name = "CakewareLogo"
+    local Accent = Part("ware")
+    Accent.Name = "Accent"
+    Accent.Position = UDim2.fromScale(1, 0)
+    Accent.Parent = Logo
+    return Logo, Accent
+end
+
+local function ListenProperty(Source: Instance, Destination, Property: string, Object: Instance, SourceProperty: string?)
+    local Watched = SourceProperty or Property
+    Destination[Property] = Source[Watched]
+    local Connection: RBXScriptConnection = Source:GetPropertyChangedSignal(Watched):Connect(function()
+        Destination[Property] = Source[Watched]
     end)
 
     Object.Destroying:Once(function()
@@ -1572,7 +1590,7 @@ local function IsRendered(Object: Instance?)
 end
 
 local function RefreshGlass()
-    if vape.HUDBlur and not vape.HUDBlur.Enabled then
+    if cakeware.HUDBlur and not cakeware.HUDBlur.Enabled then
         if GlassShown then
             GlassShown = false
             for _, v: {Frame: GuiObject, Mesh: SpecialMesh, Part: Part} in GlassParts do
@@ -1642,7 +1660,7 @@ local function AddGlass(Frame: GuiObject)
 
     if #GlassParts == 0 then
         GlassConnection = RunService.RenderStepped:Connect(function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
@@ -1697,15 +1715,15 @@ local function ApplyAvatar(Image: ImageLabel, Url: string?)
     end
 
     task.spawn(function()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
-        if not isfolder(`{vape.Directory}/assets/pfp`) then
-            makefolder(`{vape.Directory}/assets/pfp`)
+        if not isfolder(`{cakeware.Directory}/assets/pfp`) then
+            makefolder(`{cakeware.Directory}/assets/pfp`)
         end
 
-        local FilePath: string = `{vape.Directory}/assets/pfp/{Url:gsub("%W", ""):sub(-48)}.png`
+        local FilePath: string = `{cakeware.Directory}/assets/pfp/{Url:gsub("%W", ""):sub(-48)}.png`
         if not isfile(FilePath) then
             local Success, Response = pcall(request, {Url = Url, Method = "GET"})
             if not Success or not Response or not Response.Body or Response.Body == "" then return end
@@ -1729,7 +1747,7 @@ local function RelativeDays(Uploaded)
 end
 
 local function HideTopBarButton(Button: Instance)
-    if TopBarHidden and Button:IsA("GuiObject") and Button ~= vape.VapeButton then
+    if TopBarHidden and Button:IsA("GuiObject") and Button ~= cakeware.CakewareButton then
         if TopBarButtons[Button] == nil then
             TopBarButtons[Button] = Button.Visible
         end
@@ -1759,24 +1777,25 @@ local function UpdateTopBar(Enabled: boolean)
     end
 end
 
-function vape:UpdateVapeButton()
-    local Button: TextButton? = self.VapeButton
+function cakeware:UpdateCakewareButton()
+    local Button: TextButton? = self.CakewareButton
     if not Button or not Button.Parent then return end
 
     local MenuOpen: boolean = ClickGUI.Visible or (self.Legit and self.Legit.Window.Visible) or (self.PublicProfiles and self.PublicProfiles.Window.Visible) or false
-    local Hide: boolean = not MenuOpen and self.Settings.GUI.Options["Hide CatVape Button"].Enabled
+    local Hide: boolean = not MenuOpen and self.Settings.GUI.Options["hide cakeware button"].Enabled
     Button.BackgroundTransparency = Hide and 1 or 0.08
+    Button.TextTransparency = Hide and 1 or 0
     Button.Icon.ImageTransparency = Hide and 1 or 0
 end
 
-function vape:BlurCheck()
+function cakeware:BlurCheck()
     if self.ThreadFix then
         setthreadidentity(8)
     end
 
     local Enabled: boolean = (ClickGUI.Visible or (self.Legit and self.Legit.Window.Visible) or GuiService:GetErrorType() ~= Enum.ConnectionError.OK) and self.Blur.Enabled or false
     UpdateTopBar(Enabled)
-    self:UpdateVapeButton()
+    self:UpdateCakewareButton()
 
     if self.ThreadFix then
         RunService:SetRobloxGuiFocused(Enabled)
@@ -1823,14 +1842,14 @@ function vape:BlurCheck()
     end
 end
 
-function vape:CreateCategory(Properties)
+function cakeware:CreateCategory(Properties)
     local Category = Components.Category(Properties)
     YieldBuild()
 
     return Category
 end
 
-function vape:CreateCategoryList(Properties)
+function cakeware:CreateCategoryList(Properties)
     local List = Components.CategoryList(Properties)
     YieldBuild()
 
@@ -1856,7 +1875,7 @@ end
 local function BuildNotification()
     local Notification: ImageLabel = Instance.new("ImageLabel")
     Notification.BackgroundTransparency = 1
-    Notification.Image = GetVapeAsset(`{vape.Directory}/assets/new/notification.png`)
+    Notification.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/notification.png`)
     Notification.Position = UDim2.new(1, 0, 1, 0)
     Notification.ScaleType = Enum.ScaleType.Slice
     Notification.SliceCenter = Rect.new(7, 7, 9, 9)
@@ -1936,7 +1955,7 @@ local function StartNotification(Entry, Title: string, Text: string, Duration: n
         Entry.Text.Size = UDim2.fromOffset(200, Count * 16.8 + 2)
     end
     Entry.Height = 75 + ((Count - 1) * 16.8)
-    Entry.Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/noti_{Type or "info"}.png`)
+    Entry.Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/noti_{Type or "info"}.png`)
     Entry.IconShadow.Image = Entry.Icon.Image
     Entry.Object.Size = UDim2.fromOffset(math.max(Bounds.X + 80, GetFontBounds(RemoveTags(Title), 14, UIPallet.FontSemiBold).X + 66, 266), Entry.Height)
     Entry.Progress.BackgroundColor3 = Accent
@@ -1960,7 +1979,7 @@ local function StartNotification(Entry, Title: string, Text: string, Duration: n
     end
 
     return task.delay(Duration, function()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -1986,7 +2005,7 @@ local function StartNotification(Entry, Title: string, Text: string, Duration: n
     end)
 end
 
-function vape:CreateNotification(Title: string, Text: string, Duration: number, Type: string?, Reuse)
+function cakeware:CreateNotification(Title: string, Text: string, Duration: number, Type: string?, Reuse)
     if not self.Notifications.Enabled or (NotificationsOff and not LoadCalled) then
         return
     end
@@ -2015,14 +2034,14 @@ function vape:CreateNotification(Title: string, Text: string, Duration: number, 
     end)
 end
 
-function vape:CreateOverlay(Properties)
+function cakeware:CreateOverlay(Properties)
     return Components.Overlay(Properties)
 end
 
 local DefaultGUI, DefaultMain
 
 local function CollectConfig(GuiData, MainData, Skip)
-    for _, Category: any in vape.Categories do
+    for _, Category: any in cakeware.Categories do
         local Target = Category.Type == "Overlay" and MainData or GuiData
 
         if Target and (not Skip or not Skip[Category]) then
@@ -2032,13 +2051,13 @@ local function CollectConfig(GuiData, MainData, Skip)
 
     if not MainData then return end
 
-    for _, Module: any in vape.Modules do
+    for _, Module: any in cakeware.Modules do
         if not Skip or not Skip[Module] then
             Module:Save(MainData.Modules)
         end
     end
 
-    for _, Module: any in vape.Legit.Modules do
+    for _, Module: any in cakeware.Legit.Modules do
         if not Skip or not Skip[Module] then
             Module:Save(MainData.Legit)
         end
@@ -2068,23 +2087,23 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
     local ToggleCount: number = 0
     local ResolvedCount, MissingCount = 0, 0
 
-    if isfile(`{vape.Directory}/profiles/{game.GameId}.gui.txt`) then
-        GuiData = LoadJSON(`{vape.Directory}/profiles/{game.GameId}.gui.txt`)
+    if isfile(`{cakeware.Directory}/profiles/{game.GameId}.gui.txt`) then
+        GuiData = LoadJSON(`{cakeware.Directory}/profiles/{game.GameId}.gui.txt`)
         if not GuiData then
             local Profiles = {}
-            for _, v: string in listfiles(`{vape.Directory}/profiles`) do
-                local Name: string? = v:match(`([^/\\]+){vape.Place}%.txt$`)
+            for _, v: string in listfiles(`{cakeware.Directory}/profiles`) do
+                local Name: string? = v:match(`([^/\\]+){cakeware.Place}%.txt$`)
                 if Name then
                     table.insert(Profiles, {Name = Name, Bind = {Keys = {}}})
                 end
             end
 
-            local Success, Raw = pcall(readfile, `{vape.Directory}/profiles/{game.GameId}.gui.txt`)
+            local Success, Raw = pcall(readfile, `{cakeware.Directory}/profiles/{game.GameId}.gui.txt`)
             if Success then
-                writefile(`{vape.Directory}/profiles/{game.GameId}.gui.corrupt.txt`, Raw)
+                writefile(`{cakeware.Directory}/profiles/{game.GameId}.gui.corrupt.txt`, Raw)
             end
             GuiData = {Categories = {Profiles = {List = Profiles}}, v = 1}
-            self:CreateNotification("Vape", `Your GUI settings were corrupted and got reset, the old file was saved as {game.GameId}.gui.corrupt.txt`, 15, "alert")
+            self:CreateNotification("cakeware", `the menu settings wouldnt load so i reset them and saved the old file as {game.GameId}.gui.corrupt.txt`, 15, "alert")
         end
 
         GuiData.Categories = GuiData.Categories or {}
@@ -2141,7 +2160,7 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
     local MainData = ReadProfile(self.Profile)
     if MainData == false then
         MainData = {Categories = {}, Modules = {}, Legit = {}}
-        self:CreateNotification("Vape", `Failed to load {self.Profile} profile, saving is off until you fix or delete it`, 15, "alert")
+        self:CreateNotification("cakeware", `couldnt load {self.Profile} so saving is off to keep your settings safe`, 15, "alert")
         CanSave = false
     end
 
@@ -2180,7 +2199,7 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
 
         if MissingCount > ResolvedCount then
             CanSave = false
-            self:CreateNotification("Vape", `{MissingCount} of your saved modules are missing, the script did not fully load. Saving is off so your config is not overwritten, rejoin to fix it`, 20, "alert")
+            self:CreateNotification("cakeware", `{MissingCount} saved modules are missing so saving is off to keep your settings safe`, 20, "alert")
         end
 
         for Name: string, Data: any in MainData.Legit do
@@ -2207,11 +2226,11 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
     end
 
     if LoadFailures > 0 then
-        self:CreateNotification("Vape", `{LoadFailures} settings failed to load, check the developer console (F9) for the errors`, 15, "alert")
+        self:CreateNotification("cakeware", `{LoadFailures} settings didnt load. press f9 to see why`, 15, "alert")
     end
 end
 
-function vape:Load(SkipGui: boolean?, Profile: string?)
+function cakeware:Load(SkipGui: boolean?, Profile: string?)
     if self.ThreadFix then
         setthreadidentity(8)
     end
@@ -2229,8 +2248,8 @@ function vape:Load(SkipGui: boolean?, Profile: string?)
 
     if not Success then
         CanSave = false
-        warn(`[catvape] failed to load the {self.Profile} profile: {Error}`)
-        self:CreateNotification("Vape", `Failed to load {self.Profile} profile, saving is off until you fix or delete it`, 15, "alert")
+        warn(`[cakeware] failed to load the {self.Profile} profile: {Error}`)
+        self:CreateNotification("cakeware", `couldnt load {self.Profile} so saving is off to keep your settings safe`, 15, "alert")
     end
 
     self:SortCategories(true)
@@ -2238,7 +2257,7 @@ function vape:Load(SkipGui: boolean?, Profile: string?)
     FinishLoad()
     GUI.Enabled = true
 
-    if (not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.VapeDeveloper) and not SkipGui and not self.VapeButton then
+    if (not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper) and not SkipGui and not self.CakewareButton then
         local PlayerGui: PlayerGui = cloneref(game:GetService("Players")).LocalPlayer.PlayerGui
 
         local function GetButtonParent(): Instance
@@ -2252,28 +2271,34 @@ function vape:Load(SkipGui: boolean?, Profile: string?)
         end
 
         local function CreateButton(Parent: Instance)
-            if self.VapeButton then
-                if self.VapeButton.Parent == Parent then return end
-                self.VapeButton:Destroy()
+            if self.CakewareButton then
+                if self.CakewareButton.Parent == Parent then return end
+                self.CakewareButton:Destroy()
             end
 
             local Button: TextButton = Instance.new("TextButton")
             Button.BackgroundColor3 = Color3.fromRGB(18, 18, 21)
             Button.BackgroundTransparency = 0.08
             Button.LayoutOrder = -9999999
-            Button.Name = "VapeButton"
+            Button.Name = "CakewareButton"
             Button.Position = UDim2.new(1, -90, 0, 4)
             Button.Size = UDim2.fromOffset(44, 44)
             Button.Text = ""
             Button.ZIndex = 10
             Button.Parent = Parent
-            self.VapeButton = Button
+            self.CakewareButton = Button
             AddCorner(Button, UDim.new(1, 0))
 
             local Image: ImageLabel = Instance.new("ImageLabel")
             Image.AnchorPoint = Vector2.new(0.5, 0.5)
             Image.BackgroundTransparency = 1
-            Image.Image = GetVapeAsset(`{vape.Directory}/assets/new/vape.png`)
+            Image.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`) or ""
+            if Image.Image == "" then
+                Button.FontFace = UIPallet.FontBold
+                Button.Text = "cw"
+                Button.TextColor3 = Color3.new(1, 1, 1)
+                Button.TextSize = 18
+            end
             Image.ImageTransparency = 0
             Image.Name = "Icon"
             Image.Position = UDim2.fromScale(0.5, 0.5)
@@ -2281,7 +2306,7 @@ function vape:Load(SkipGui: boolean?, Profile: string?)
             Image.ZIndex = 11
             Image.Parent = Button
 
-            self:UpdateVapeButton()
+            self:UpdateCakewareButton()
 
             Button.MouseButton1Click:Connect(function()
                 self.GUIBind.Triggered:Fire(true)
@@ -2348,7 +2373,7 @@ function vape:Load(SkipGui: boolean?, Profile: string?)
             UpdateTopBar(false)
             TopBarContainer = nil
             TopBarStats = nil
-            self.VapeButton:Destroy()
+            self.CakewareButton:Destroy()
         end)
         self:Clean(PlayerGui.ChildAdded:Connect(Added))
         self:Clean(PlayerGui.ChildRemoved:Connect(Removed))
@@ -2366,12 +2391,12 @@ local function DeferLoad(Callback: () -> ())
     DeferredLoads += 1
 
     task.spawn(function()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
         local Existing: {[any]: boolean} = {}
-        for _, Container: any in {vape.Modules, vape.Legit.Modules, vape.Categories} do
+        for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules, cakeware.Categories} do
             for _, Component: any in Container do
                 Existing[Component] = true
             end
@@ -2380,35 +2405,35 @@ local function DeferLoad(Callback: () -> ())
         local Failures: number = LoadFailures
         local Success, Error = pcall(Callback)
         if not Success then
-            warn(`[catvape] failed to run deferred load: {Error}`)
+            warn(`[cakeware] failed to run deferred load: {Error}`)
         end
 
         SaveDefaults(true, Existing)
 
         Success, Error = pcall(function()
-            for _, Container: any in {vape.Modules, vape.Legit.Modules} do
+            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
                 for _, Module: any in Container do
                     if not Existing[Module] then
-                        vape:AddOptionBinds(Module)
+                        cakeware:AddOptionBinds(Module)
                     end
                 end
             end
 
-            local MainData = vape.Loaded ~= nil and ReadProfile(vape.Profile)
+            local MainData = cakeware.Loaded ~= nil and ReadProfile(cakeware.Profile)
             if type(MainData) == "table" then
-                LoadNew(vape.Modules, MainData.Modules, Existing)
-                LoadNew(vape.Legit.Modules, MainData.Legit, Existing)
-                LoadNew(vape.Categories, MainData.Categories, Existing)
-                vape:UpdateTextGUI(true)
+                LoadNew(cakeware.Modules, MainData.Modules, Existing)
+                LoadNew(cakeware.Legit.Modules, MainData.Legit, Existing)
+                LoadNew(cakeware.Categories, MainData.Categories, Existing)
+                cakeware:UpdateTextGUI(true)
             end
         end)
 
         if not Success then
-            warn(`[catvape] failed to load deferred settings: {Error}`)
+            warn(`[cakeware] failed to load deferred settings: {Error}`)
         end
 
         if LoadFailures > Failures then
-            vape:CreateNotification("Vape", `{LoadFailures - Failures} settings failed to load, check the developer console (F9) for the errors`, 15, "alert")
+            cakeware:CreateNotification("cakeware", `{LoadFailures - Failures} settings didnt load. press f9 to see why`, 15, "alert")
         end
 
         DeferredLoads -= 1
@@ -2416,7 +2441,7 @@ local function DeferLoad(Callback: () -> ())
     end)
 end
 
-function vape:LoadOptions(Object, Data)
+function cakeware:LoadOptions(Object, Data)
     for Name: string, v: any in Data or {} do
         local Component = Object.Options[Name]
 
@@ -2430,8 +2455,8 @@ function vape:LoadOptions(Object, Data)
     end
 end
 
-function vape:LoadGUI()
-	AddMaid(vape)
+function cakeware:LoadGUI()
+	AddMaid(cakeware)
 	GUI = Instance.new("ScreenGui")
 	GUI.Enabled = false
 	GUI.Name = RandomString()
@@ -2439,19 +2464,19 @@ function vape:LoadGUI()
 	GUI.ZIndexBehavior = Enum.ZIndexBehavior.Global
 	GUI.IgnoreGuiInset = true
 	
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    local Holder: Folder = Instance.new("Folder")
 	    Holder.Parent = cloneref(game:GetService("CoreGui"))
 	    GUI.OnTopOfCoreBlur = true
 	    GUI.Parent = (gethui and gethui()) or cloneref(game:GetService("CoreGui"))
-	    vape.holder = Holder
+	    cakeware.holder = Holder
 	else
 	    pcall(function() GUI.OnTopOfCoreBlur = true; end)
 	    GUI.Parent = cloneref(game:GetService("Players")).LocalPlayer.PlayerGui
 	    GUI.ResetOnSpawn = false
-	    vape.holder = GUI
+	    cakeware.holder = GUI
 	end
-	vape.gui = GUI
+	cakeware.gui = GUI
 	
 	ScaledGUI = Instance.new("Frame")
 	ScaledGUI.BackgroundTransparency = 1
@@ -2469,7 +2494,7 @@ function vape:LoadGUI()
 	ScarcityBanner.FontFace = UIPallet.Font
 	ScarcityBanner.Position = UDim2.fromScale(0, 0.8)
 	ScarcityBanner.Size = UDim2.fromScale(1, 0.022)
-	ScarcityBanner.Text = "slop build build"
+	ScarcityBanner.Text = "cakeware"
 	ScarcityBanner.TextColor3 = Color3.new(1, 1, 1)
 	ScarcityBanner.TextScaled = true
 	ScarcityBanner.TextStrokeTransparency = 0.5
@@ -2504,46 +2529,46 @@ function vape:LoadGUI()
 	Scale = Instance.new("UIScale")
 	Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
 	Scale.Parent = ScaledGUI
-	vape.guiscale = Scale
+	cakeware.guiscale = Scale
 	ScaledGUI.Size = UDim2.fromScale(1 / Scale.Scale, 1 / Scale.Scale)
 	Components.GUI({})
 	
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Combat",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/combat.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/combat.png`),
 	    Size = UDim2.fromOffset(13, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Blatant",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/blatant.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/blatant.png`),
 	    Size = UDim2.fromOffset(14, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Render",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/render.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/render.png`),
 	    Size = UDim2.fromOffset(15, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Utility",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/utility.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/utility.png`),
 	    Size = UDim2.fromOffset(15, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "World",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/world.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/world.png`),
 	    Size = UDim2.fromOffset(14, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Inventory",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/inventory.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/inventory.png`),
 	    Size = UDim2.fromOffset(15, 14)
 	})
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Kits",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/friends.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/friends.png`),
 	    Size = UDim2.fromOffset(17, 16)
 	})
-	vape.Categories.Main:CreateDivider({
+	cakeware.Categories.Main:CreateDivider({
 	    Text = "misc"
 	})
 	
@@ -2555,9 +2580,9 @@ function vape:LoadGUI()
 	        Value = 1
 	    }
 	
-	    Friends = vape:CreateCategoryList({
+	    Friends = cakeware:CreateCategoryList({
 	        Name = "Friends",
-	        Icon = GetVapeAsset(`{vape.Directory}/assets/new/friends.png`),
+	        Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/friends.png`),
 	        Size = UDim2.fromOffset(17, 16),
 	        Placeholder = "Roblox username",
 	        Color = Color3.fromRGB(5, 134, 105),
@@ -2601,14 +2626,14 @@ function vape:LoadGUI()
 	            Friends.ColorUpdate:Fire(FriendsColor.Hue, FriendsColor.Sat, FriendsColor.Value)
 	        end
 	    })
-	    vape:Clean(Friends.Update)
-	    vape:Clean(Friends.ColorUpdate)
+	    cakeware:Clean(Friends.Update)
+	    cakeware:Clean(Friends.ColorUpdate)
 	end
 	
 	local ImportConfig
-	local Profiles = vape:CreateCategoryList({
+	local Profiles = cakeware:CreateCategoryList({
 	    Name = "Profiles",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/profiles.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/profiles.png`),
 	    Size = UDim2.fromOffset(17, 10),
 	    Position = UDim2.fromOffset(12, 16),
 	    Placeholder = "Type name",
@@ -2617,41 +2642,41 @@ function vape:LoadGUI()
 	Profiles:CreateButton({
 	    Name = "Sync to current profile",
 	    Function = function()
-	        vape:Save()
-	        vape:CreateNotification(`Synced to <font color="#FFAA00">{vape.Profile}</font>`, "Every module and option was written to the profile", 3)
+	        cakeware:Save()
+	        cakeware:CreateNotification(`Synced to <font color="#FFAA00">{cakeware.Profile}</font>`, "Every module and option was written to the profile", 3)
 	    end,
 	    Tooltip = "Writes every module and option you currently have set into the profile you are on"
 	})
 	Profiles:CreateButton({
 	    Name = "Reset current profile",
 	    Function = function()
-	        vape.Save = function() end
-	        if isfile(`{vape.Directory}/profiles/{vape.Profile}{vape.Place}.txt`) and delfile then
-	            delfile(`{vape.Directory}/profiles/{vape.Profile}{vape.Place}.txt`)
+	        cakeware.Save = function() end
+	        if isfile(`{cakeware.Directory}/profiles/{cakeware.Profile}{cakeware.Place}.txt`) and delfile then
+	            delfile(`{cakeware.Directory}/profiles/{cakeware.Profile}{cakeware.Place}.txt`)
 	        end
 	
-	        shared.vapereload = true
-	        loadstring(readfile(`{vape.Directory}/init.lua`), "init")(License)
+	        shared.cakewarereload = true
+	        loadstring(readfile(`{cakeware.Directory}/init.lua`), "init")(License)
 	    end,
-	    Tooltip = "This will set your profile to the default settings of Vape"
+	    Tooltip = "reset this profile to the cakeware defaults"
 	})
 	Profiles:CreateButton({
 	    Name = "Export config",
 	    Function = function()
-	        local Text, Error = vape:ExportConfig()
+	        local Text, Error = cakeware:ExportConfig()
 	
 	        if not Text then
-	            vape:CreateNotification("Vape", `Could not export your config, {Error}`, 10, "alert")
+	            cakeware:CreateNotification("cakeware", `couldnt export your config {Error}`, 10, "alert")
 	            return
 	        end
 	
-	        writefile(`{vape.Directory}/profiles/export.txt`, Text)
+	        writefile(`{cakeware.Directory}/profiles/export.txt`, Text)
 	
 	        if setclipboard then
 	            setclipboard(Text)
 	        end
 	
-	        vape:CreateNotification("Config exported", `{#Text} characters copied to your clipboard and saved to {vape.Directory}/profiles/export.txt`, 6)
+	        cakeware:CreateNotification("Config exported", `{#Text} characters copied to your clipboard and saved to {cakeware.Directory}/profiles/export.txt`, 6)
 	    end,
 	    Tooltip = "Packs every module, option and gui setting for this game into one line of text and copies it to your clipboard"
 	})
@@ -2663,12 +2688,12 @@ function vape:LoadGUI()
 	        local Text: string = ImportConfig.Value
 	        ImportConfig:SetValue("")
 	
-	        local Success, Result = vape:ImportConfig(Text)
+	        local Success, Result = cakeware:ImportConfig(Text)
 	
 	        if Success then
-	            vape:CreateNotification("Config imported", `Loaded {Result and Result ~= "" and `<font color="#FFAA00">{Result}</font>` or "the config"} into <font color="#FFAA00">{vape.Profile}</font>`, 5)
+	            cakeware:CreateNotification("Config imported", `Loaded {Result and Result ~= "" and `<font color="#FFAA00">{Result}</font>` or "the config"} into <font color="#FFAA00">{cakeware.Profile}</font>`, 5)
 	        else
-	            vape:CreateNotification("Vape", `Could not import that config, {Result}`, 10, "alert")
+	            cakeware:CreateNotification("cakeware", `couldnt import that config {Result}`, 10, "alert")
 	        end
 	    end,
 	    Placeholder = "Paste config here",
@@ -2676,9 +2701,9 @@ function vape:LoadGUI()
 	})
 	
 	local Targets
-	Targets = vape:CreateCategoryList({
+	Targets = cakeware:CreateCategoryList({
 	    Name = "Targets",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/friends.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/friends.png`),
 	    Size = UDim2.fromOffset(17, 16),
 	    Placeholder = "Roblox username",
 	    Function = function()
@@ -2686,20 +2711,20 @@ function vape:LoadGUI()
 	    end
 	})
 	Targets.Update = Instance.new("BindableEvent")
-	vape:Clean(Targets.Update)
+	cakeware:Clean(Targets.Update)
 	
 	Components.LegitWindow()
-	vape.SearchBar = Components.SearchBar()
-	vape.Categories.Main:CreateOverlayBar()
+	cakeware.SearchBar = Components.SearchBar()
+	cakeware.Categories.Main:CreateOverlayBar()
 	
-	vape:CreateCategory({
+	cakeware:CreateCategory({
 	    Name = "Favorites",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/favoritesicon.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/favoritesicon.png`),
 	    Size = UDim2.fromOffset(14, 14),
 	    Position = UDim2.fromOffset(850, 465),
 	    NoButton = true
 	})
-	vape.Categories.Favorites.Paint = vape.PaintFavorites
+	cakeware.Categories.Favorites.Paint = cakeware.PaintFavorites
 	
 	local PublicHolder: Frame = Instance.new("Frame")
 	PublicHolder.BackgroundTransparency = 1
@@ -2707,16 +2732,16 @@ function vape:LoadGUI()
 	PublicHolder.Size = UDim2.fromScale(1, 1)
 	PublicHolder.Parent = ScaledGUI
 	StageBuild(function()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
 	    Components.PublicProfiles(nil, PublicHolder)
 	end)
 	
-	local General = vape.Categories.Main.Settings:CreateSettingsPane({Name = "General"})
+	local General = cakeware.Categories.Main.Settings:CreateSettingsPane({Name = "General"})
 	local SettingConnections = {}
-	vape.MultiKeybind = General:CreateToggle({
+	cakeware.MultiKeybind = General:CreateToggle({
 	    Name = "Enable Multi-Keybinding",
 	    Tooltip = "Allows multiple keys to be bound to a module (eg. G + H)"
 	})
@@ -2732,15 +2757,15 @@ function vape:LoadGUI()
 	            table.insert(SettingConnections, Bind.Triggered:Connect(function(IsDown: boolean)
 	                if Bind.Hold then
 	                    if Component.Enabled ~= IsDown then
-	                        if vape.SettingToggleNotifications.Enabled then
-	                            vape:CreateNotification(Module.Name, `{Component.Name} {not Component.Enabled and "<font color='#00AA00'>ON</font>" or "<font color='#FF5A5A'>OFF</font>"}`, 1.5)
+	                        if cakeware.SettingToggleNotifications.Enabled then
+	                            cakeware:CreateNotification(Module.Name, `{Component.Name} {not Component.Enabled and "<font color='#00AA00'>ON</font>" or "<font color='#FF5A5A'>OFF</font>"}`, 1.5)
 	                        end
 	
 	                        Component:Toggle()
 	                    end
 	                else
-	                    if vape.SettingToggleNotifications.Enabled then
-	                        vape:CreateNotification(Module.Name, `{Component.Name} {not Component.Enabled and "<font color='#00AA00'>ON</font>" or "<font color='#FF5A5A'>OFF</font>"}`, 1.5)
+	                    if cakeware.SettingToggleNotifications.Enabled then
+	                        cakeware:CreateNotification(Module.Name, `{Component.Name} {not Component.Enabled and "<font color='#00AA00'>ON</font>" or "<font color='#FF5A5A'>OFF</font>"}`, 1.5)
 	                    end
 	
 	                    Component:Toggle()
@@ -2769,7 +2794,7 @@ function vape:LoadGUI()
 	    end
 	end
 	
-	function vape:AddOptionBinds(Module)
+	function cakeware:AddOptionBinds(Module)
 	    if not OptionKeybinds or not OptionKeybinds.Enabled then
 	        return
 	    end
@@ -2781,13 +2806,13 @@ function vape:LoadGUI()
 	    Name = "Allow setting keybinds",
 	    Function = function(Callback: boolean)
 	        if Callback then
-	            for _, Container: any in {vape.Modules, vape.Legit.Modules} do
+	            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
 	                for _, Module: any in Container do
 	                    AddOptionBinds(Module)
 	                end
 	            end
 	        else
-	            for _, Container: any in {vape.Modules, vape.Legit.Modules} do
+	            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
 	                for _, Module: any in Container do
 	                    for _, Component: any in Module.Options do
 	                        if Component.Bind then
@@ -2810,28 +2835,28 @@ function vape:LoadGUI()
 	General:CreateButton({
 	    Name = "Self destruct",
 	    Function = function()
-	        vape:Uninject()
+	        cakeware:Uninject()
 	    end,
-	    Tooltip = "Removes vape from the current game"
+	    Tooltip = "close cakeware for this game"
 	})
 	
 	General:CreateButton({
 	    Name = "Reinject",
 	    Function = function()
-	        shared.vapereload = true
-	        loadstring(readfile(`{vape.Directory}/init.lua`), "init")(License)
+	        shared.cakewarereload = true
+	        loadstring(readfile(`{cakeware.Directory}/init.lua`), "init")(License)
 	    end,
-	    Tooltip = "Reloads vape for debugging purposes"
+	    Tooltip = "reload cakeware"
 	})
 	
-	local Modules = vape.Categories.Main.Settings:CreateSettingsPane({Name = "Modules"})
+	local Modules = cakeware.Categories.Main.Settings:CreateSettingsPane({Name = "Modules"})
 	Modules:CreateToggle({
 	    Name = "Teams by server",
 	    Tooltip = "Ignore players on your team designated by the server",
 	    Default = true,
 	    Function = function()
-	        if vape.Libraries.entity and vape.Libraries.entity.Running then
-	            vape.Libraries.entity.refresh()
+	        if cakeware.Libraries.entity and cakeware.Libraries.entity.Running then
+	            cakeware.Libraries.entity.refresh()
 	        end
 	    end
 	})
@@ -2841,39 +2866,39 @@ function vape:LoadGUI()
 	    Tooltip = "Uses the TeamColor property on players for render modules",
 	    Default = true,
 	    Function = function()
-	        if vape.Libraries.entity and vape.Libraries.entity.Running then
-	            vape.Libraries.entity.refresh()
+	        if cakeware.Libraries.entity and cakeware.Libraries.entity.Running then
+	            cakeware.Libraries.entity.refresh()
 	        end
 	    end
 	})
 	
-	local GUIPane = vape.Categories.Main.Settings:CreateSettingsPane({Name = "GUI"})
-	vape.Blur = GUIPane:CreateToggle({
+	local GUIPane = cakeware.Categories.Main.Settings:CreateSettingsPane({Name = "GUI"})
+	cakeware.Blur = GUIPane:CreateToggle({
 	    Name = "Blur background",
 	    Function = function(Callback: boolean)
-	        if vape.BlurIntensity then
-	            vape.BlurIntensity.Object.Visible = Callback
+	        if cakeware.BlurIntensity then
+	            cakeware.BlurIntensity.Object.Visible = Callback
 	        end
 	
-	        vape:BlurCheck()
+	        cakeware:BlurCheck()
 	    end,
 	    Default = true,
 	    Tooltip = "Blur the background of the GUI"
 	})
 	
-	vape.BlurIntensity = GUIPane:CreateSlider({
+	cakeware.BlurIntensity = GUIPane:CreateSlider({
 	    Name = "Blur intensity",
 	    Min = 1,
 	    Max = 56,
 	    Default = 24,
 	    Function = function()
-	        vape:BlurCheck()
+	        cakeware:BlurCheck()
 	    end,
 	    Darker = true,
 	    Tooltip = "How strongly the world behind the GUI is blurred"
 	})
 	
-	vape.HUDBlur = GUIPane:CreateToggle({
+	cakeware.HUDBlur = GUIPane:CreateToggle({
 	    Name = "HUD blur",
 	    Default = true,
 	    Tooltip = "Frosted backdrop behind HUD panels, turn it off for more fps"
@@ -2898,7 +2923,7 @@ function vape:LoadGUI()
 	GUIPane:CreateToggle({
 	    Name = "Show legit mode",
 	    Function = function(Enabled: boolean)
-	        local Search: Frame = vape.SearchBar.Object
+	        local Search: Frame = cakeware.SearchBar.Object
 	        Search.Legit.Visible = Enabled
 	        Search.LegitDivider.Visible = Enabled
 	        Search.TextBox.Size = UDim2.new(1, Enabled and -50 or -10, 0, 37)
@@ -2909,7 +2934,7 @@ function vape:LoadGUI()
 	})
 	
 	local ScaleSlider = {Object = {}, Value = 1}
-	vape.Scale = GUIPane:CreateToggle({
+	cakeware.Scale = GUIPane:CreateToggle({
 	    Name = "Auto rescale",
 	    Default = true,
 	    Function = function(Callback: boolean)
@@ -2929,7 +2954,7 @@ function vape:LoadGUI()
 	    Max = 2,
 	    Decimal = 10,
 	    Function = function(Val: number, Final: boolean?)
-	        if Final and not vape.Scale.Enabled then
+	        if Final and not cakeware.Scale.Enabled then
 	            Scale.Scale = Val
 	        end
 	    end,
@@ -2938,7 +2963,7 @@ function vape:LoadGUI()
 	    Visible = false
 	})
 	
-	vape.RainbowSpeed = GUIPane:CreateSlider({
+	cakeware.RainbowSpeed = GUIPane:CreateSlider({
 	    Name = "Rainbow speed",
 	    Min = 0.1,
 	    Max = 10,
@@ -2947,7 +2972,7 @@ function vape:LoadGUI()
 	    Tooltip = "Adjusts the speed of rainbow values"
 	})
 	
-	vape.RainbowUpdateSpeed = GUIPane:CreateSlider({
+	cakeware.RainbowUpdateSpeed = GUIPane:CreateSlider({
 	    Name = "Rainbow update rate",
 	    Min = 1,
 	    Max = 144,
@@ -2956,16 +2981,16 @@ function vape:LoadGUI()
 	    Suffix = "hz"
 	})
 	
-	if not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.VapeDeveloper then
+	if not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper then
 	    local HideButton = GUIPane:CreateToggle({
-	        Name = "Hide CatVape Button",
-	        Default = isfile(`{vape.Directory}/profiles/hidebuttonv3.txt`) and readfile(`{vape.Directory}/profiles/hidebuttonv3.txt`) == "true",
+	        Name = "hide cakeware button",
+	        Default = isfile(`{cakeware.Directory}/profiles/hidebuttonv3.txt`) and readfile(`{cakeware.Directory}/profiles/hidebuttonv3.txt`) == "true",
 	        Function = function(Enabled: boolean)
-	            vape:UpdateVapeButton()
+	            cakeware:UpdateCakewareButton()
 	
-	            writefile(`{vape.Directory}/profiles/hidebuttonv3.txt`, tostring(Enabled))
+	            writefile(`{cakeware.Directory}/profiles/hidebuttonv3.txt`, tostring(Enabled))
 	        end,
-	        Tooltip = "Hides the button while the menu is closed"
+	        Tooltip = "hide the button when the menu is closed"
 	    })
 	
 	    function HideButton:Load(Data)
@@ -2987,12 +3012,12 @@ function vape:LoadGUI()
 	    List = {"Floating", "None"},
 	    Default = "Floating",
 	    Function = function(Value: string)
-	        vape.SearchBar.Object.Visible = Value == "Floating"
+	        cakeware.SearchBar.Object.Visible = Value == "Floating"
 	    end,
 	    Tooltip = "Switch between search bar styles"
 	})
 	
-	vape.RainbowMode = GUIPane:CreateDropdown({
+	cakeware.RainbowMode = GUIPane:CreateDropdown({
 	    Name = "Rainbow Mode",
 	    List = {"Normal", "Gradient", "Retro"},
 	    Tooltip = "Normal - Smooth color fade\nGradient - Gradient color fade\nRetro - Static color"
@@ -3001,7 +3026,7 @@ function vape:LoadGUI()
 	GUIPane:CreateButton({
 	    Name = "Reset GUI positions",
 	    Function = function()
-	        for _, Category: any in vape.Categories do
+	        for _, Category: any in cakeware.Categories do
 	            Category.Object.Position = Category.Default or UDim2.fromOffset(6, 42)
 	        end
 	    end,
@@ -3024,7 +3049,7 @@ function vape:LoadGUI()
 	        }
 	
 	        local Categories = {}
-	        for _, Category: any in vape.Categories do
+	        for _, Category: any in cakeware.Categories do
 	            if Category.Type ~= "Overlay" and Category.Type ~= "Assistant" then
 	                table.insert(Categories, Category)
 	            end
@@ -3045,45 +3070,45 @@ function vape:LoadGUI()
 	    Tooltip = "Sorts GUI by category order"
 	})
 	
-	local NotificationPane = vape.Categories.Main.Settings:CreateSettingsPane({Name = "Notifications"})
-	vape.Notifications = NotificationPane:CreateToggle({
+	local NotificationPane = cakeware.Categories.Main.Settings:CreateSettingsPane({Name = "Notifications"})
+	cakeware.Notifications = NotificationPane:CreateToggle({
 	    Name = "Notifications",
 	    Function = function(Enabled: boolean)
-	        pcall(writefile, `{vape.Directory}/profiles/notifications.txt`, tostring(Enabled))
+	        pcall(writefile, `{cakeware.Directory}/profiles/notifications.txt`, tostring(Enabled))
 	
-	        if vape.ToggleNotifications.Object then
-	            vape.ToggleNotifications.Object.Visible = Enabled
+	        if cakeware.ToggleNotifications.Object then
+	            cakeware.ToggleNotifications.Object.Visible = Enabled
 	        end
 	
-	        if vape.SettingToggleNotifications.Object then
-	            vape.SettingToggleNotifications.Object.Visible = Enabled
+	        if cakeware.SettingToggleNotifications.Object then
+	            cakeware.SettingToggleNotifications.Object.Visible = Enabled
 	        end
 	    end,
 	    Tooltip = "Shows notifications",
 	    Default = true
 	})
 	
-	vape.ToggleNotifications = NotificationPane:CreateToggle({
+	cakeware.ToggleNotifications = NotificationPane:CreateToggle({
 	    Name = "Toggle alert",
 	    Tooltip = "Notifies you if a module is enabled/disabled.",
 	    Default = true,
 	    Darker = true
 	})
-	vape.SettingToggleNotifications = NotificationPane:CreateToggle({
+	cakeware.SettingToggleNotifications = NotificationPane:CreateToggle({
 	    Name = "Setting toggle alert",
 	    Tooltip = "Notifies you when a bound setting is toggled.",
 	    Default = true,
 	    Darker = true
 	})
 	
-	vape.GUIColor = vape.Categories.Main.Settings:CreateGUISlider({
+	cakeware.GUIColor = cakeware.Categories.Main.Settings:CreateGUISlider({
 	    Name = "GUI Theme",
 	    Function = function(Hue: number, Sat: number, Val: number)
-	        vape:UpdateGUI(Hue, Sat, Val, true)
+	        cakeware:UpdateGUI(Hue, Sat, Val, true)
 	    end
 	})
 	
-	vape.GUIBind = vape.Categories.Main.Settings:CreateBind({
+	cakeware.GUIBind = cakeware.Categories.Main.Settings:CreateBind({
 	    Name = "Rebind GUI",
 	    Default = {"RightShift"},
 	    NoRemove = true,
@@ -3098,7 +3123,7 @@ function vape:LoadGUI()
 		local Scale
 		local Shadow
 		local Gradient
-		local GradientV4
+		local AccentGradient
 		local Animations
 		local Watermark
 		local Background
@@ -3116,27 +3141,27 @@ function vape:LoadGUI()
 		local Rows, RowStyle = {}, nil
 		local Info: TweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Exponential)
 		
-		TextGUI = vape:CreateOverlay({
+		TextGUI = cakeware:CreateOverlay({
 		    Name = "Text GUI",
-		    Icon = GetVapeAsset(`{vape.Directory}/assets/new/textgui.png`),
+		    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/textgui.png`),
 		    Size = UDim2.fromOffset(16, 12),
 		    Position = UDim2.fromOffset(12, 14),
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		Sort = TextGUI:CreateDropdown({
 		    Name = "Sort",
 		    List = {"Alphabetical", "Length"},
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		FontOption = TextGUI:CreateFont({
 		    Name = "Font",
-		    Default = "Vape",
+		    Default = "cakeware",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		ColorMode = TextGUI:CreateDropdown({
@@ -3144,13 +3169,13 @@ function vape:LoadGUI()
 		    List = {"Match GUI color", "Custom color"},
 		    Function = function(Value: string)
 		        ColorSlider.Object.Visible = Value == "Custom color"
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		ColorSlider = TextGUI:CreateColorSlider({
 		    Name = "Text GUI color",
 		    Function = function()
-		        vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3163,28 +3188,28 @@ function vape:LoadGUI()
 		    Default = 1,
 		    Function = function(Val: number)
 		        Scale.Scale = Val
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		Shadow = TextGUI:CreateToggle({
 		    Name = "Shadow",
 		    Tooltip = "Renders shadowed text.",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		Gradient = TextGUI:CreateToggle({
 		    Name = "Gradient",
 		    Tooltip = "Renders a gradient",
 		    Function = function(Callback: boolean)
-		        GradientV4.Object.Visible = Callback
-		        vape:UpdateTextGUI()
+		        AccentGradient.Object.Visible = Callback
+		        cakeware:UpdateTextGUI()
 		    end
 		})
-		GradientV4 = TextGUI:CreateToggle({
-		    Name = "V4 Gradient",
+		AccentGradient = TextGUI:CreateToggle({
+		    Name = "full logo gradient",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3193,14 +3218,14 @@ function vape:LoadGUI()
 		    Name = "Animations",
 		    Tooltip = "Use animations on text gui",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		Watermark = TextGUI:CreateToggle({
 		    Name = "Watermark",
-		    Tooltip = "Renders a vape watermark",
+		    Tooltip = "show the cakeware logo",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		Background = TextGUI:CreateToggle({
@@ -3208,7 +3233,7 @@ function vape:LoadGUI()
 		    Function = function(Callback: boolean)
 		        BackgroundTransparency.Object.Visible = Callback
 		        BackgroundTint.Object.Visible = Callback
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		BackgroundTransparency = TextGUI:CreateSlider({
@@ -3218,7 +3243,7 @@ function vape:LoadGUI()
 		    Default = 0.5,
 		    Decimal = 10,
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3226,7 +3251,7 @@ function vape:LoadGUI()
 		BackgroundTint = TextGUI:CreateToggle({
 		    Name = "Tint",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3236,7 +3261,7 @@ function vape:LoadGUI()
 		    Tooltip = "Allows you to blacklist certain modules from being shown.",
 		    Function = function(Enabled: boolean)
 		        HideModulesList.Object.Visible = Enabled
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		HideModulesList = TextGUI:CreateTextList({
@@ -3244,7 +3269,7 @@ function vape:LoadGUI()
 		    Tooltip = "Name of module to hide.",
 		    Color = Color3.fromRGB(250, 50, 56),
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Visible = false,
 		    Darker = true
@@ -3252,7 +3277,7 @@ function vape:LoadGUI()
 		HideRender = TextGUI:CreateToggle({
 		    Name = "Hide render",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		CustomText = TextGUI:CreateToggle({
@@ -3262,22 +3287,22 @@ function vape:LoadGUI()
 		        CustomTextFont.Object.Visible = Enabled
 		        CustomTextColor.Object.Visible = Enabled
 		        CustomTextColorSlider.Object.Visible = CustomTextColor.Enabled and Enabled
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end
 		})
 		CustomTextBox = TextGUI:CreateTextBox({
 		    Name = "Custom text",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Darker = true,
 		    Visible = false
 		})
 		CustomTextFont = TextGUI:CreateFont({
 		    Name = "Custom Font",
-		    Default = "Vape",
+		    Default = "cakeware",
 		    Function = function()
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3286,7 +3311,7 @@ function vape:LoadGUI()
 		    Name = "Set custom text color",
 		    Function = function(Enabled: boolean)
 		        CustomTextColorSlider.Object.Visible = Enabled
-		        vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3294,7 +3319,7 @@ function vape:LoadGUI()
 		CustomTextColorSlider = TextGUI:CreateColorSlider({
 		    Name = "Color of custom text",
 		    Function = function(AfterLoad)
-		        vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end,
 		    Darker = true,
 		    Visible = false
@@ -3302,41 +3327,23 @@ function vape:LoadGUI()
 		
 		Scale = Instance.new("UIScale")
 		Scale.Parent = TextGUI.Children
-		local Logo: ImageLabel = Instance.new("ImageLabel")
-		Logo.BackgroundColor3 = Color3.new()
-		Logo.BackgroundTransparency = 1
-		Logo.BorderSizePixel = 0
-		Logo.Image = GetVapeAsset(`{vape.Directory}/assets/new/vapelogo.png`)
-		Logo.Name = "Logo"
-		Logo.Position = UDim2.new(1, -142, 0, 3)
-		Logo.Size = UDim2.fromOffset(81, 24)
+		local Logo, LogoAccent = CreateWordmark(24)
 		Logo.Visible = false
 		Logo.Parent = TextGUI.Children
-		local LogoV4: ImageLabel = Instance.new("ImageLabel")
-		LogoV4.BackgroundColor3 = Color3.new()
-		LogoV4.BackgroundTransparency = 1
-		LogoV4.BorderSizePixel = 0
-		LogoV4.Image = GetVapeAsset(`{vape.Directory}/assets/new/v4.png`)
-		LogoV4.Name = "Logo2"
-		LogoV4.Position = UDim2.new(1, -1, 0, 0)
-		LogoV4.Size = UDim2.fromOffset(35, 24)
-		LogoV4.Parent = Logo
-		local LogoShadow: ImageLabel = Logo:Clone()
-		LogoShadow.ImageColor3 = Color3.new()
-		LogoShadow.ImageTransparency = 0.333
+		local LogoShadow = Logo:Clone()
 		LogoShadow.Position = UDim2.fromOffset(1, 1)
-		LogoShadow.Visible = true
-		LogoShadow.ZIndex = 0
+		for _, Part in {LogoShadow, LogoShadow.Accent} do
+		    Part.TextColor3 = Color3.new()
+		    Part.TextTransparency = 0.333
+		    Part.ZIndex = 0
+		end
 		LogoShadow.Parent = Logo
-		LogoShadow.Logo2.ImageColor3 = Color3.new()
-		LogoShadow.Logo2.ImageTransparency = 0.333
-		LogoShadow.Logo2.ZIndex = 0
 		local LogoGradient: UIGradient = Instance.new("UIGradient")
 		LogoGradient.Rotation = 90
 		LogoGradient.Parent = Logo
 		local LogoGradient2: UIGradient = Instance.new("UIGradient")
 		LogoGradient2.Rotation = 90
-		LogoGradient2.Parent = LogoV4
+		LogoGradient2.Parent = LogoAccent
 		local LabelCustom: TextLabel = Instance.new("TextLabel")
 		LabelCustom.BackgroundTransparency = 1
 		LabelCustom.BorderSizePixel = 0
@@ -3385,14 +3392,14 @@ function vape:LoadGUI()
 		end)
 		
 		local OldRight: boolean = TextGUI.Children.AbsolutePosition.X > (GUI.AbsoluteSize.X / 2)
-		vape:Clean(TextGUI.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-		    if vape.ThreadFix then
+		cakeware:Clean(TextGUI.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    local IsRight: boolean = TextGUI.Children.AbsolutePosition.X > (GUI.AbsoluteSize.X / 2)
 		    if OldRight ~= IsRight then
-		        vape:UpdateTextGUI()
+		        cakeware:UpdateTextGUI()
 		        OldRight = IsRight
 		    end
 		end))
@@ -3437,7 +3444,7 @@ function vape:LoadGUI()
 		        ColorLine = Instance.new("ImageLabel")
 		        ColorLine.BackgroundTransparency = 1
 		        ColorLine.BorderSizePixel = 0
-		        ColorLine.Image = GetVapeAsset(`{vape.Directory}/assets/new/textguiline.png`)
+		        ColorLine.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/textguiline.png`)
 		        ColorLine.Position = UDim2.fromOffset(IsRight and -4 or 0, 0)
 		        ColorLine.ScaleType = Enum.ScaleType.Slice
 		        ColorLine.SliceCenter = Rect.new(0, 4, 8, 5)
@@ -3473,13 +3480,13 @@ function vape:LoadGUI()
 		    return {Object = Holder, Background = BackgroundFrame, Color = ColorLine, Text = Label, Shadow = ShadowLabel}
 		end
 		
-		function vape:UpdateTextGUI(AfterLoad: boolean?)
-		    if not AfterLoad and not vape.Loaded then return end
+		function cakeware:UpdateTextGUI(AfterLoad: boolean?)
+		    if not AfterLoad and not cakeware.Loaded then return end
 		    if TextGUI.Button.Enabled then
 		        local IsRight: boolean = TextGUI.Children.AbsolutePosition.X > (GUI.AbsoluteSize.X / 2)
 		
 		        Logo.Visible = Watermark.Enabled
-		        Logo.Position = IsRight and UDim2.new(1 / Scale.Scale, -113, 0, 6) or UDim2.fromOffset(0, 6)
+		        Logo.Position = IsRight and UDim2.new(1 / Scale.Scale, -Logo.Size.X.Offset - LogoAccent.Size.X.Offset, 0, 6) or UDim2.fromOffset(0, 6)
 		        LogoShadow.Visible = Shadow.Enabled
 		        LabelCustom.Text = CustomTextBox.Value
 		        LabelCustom.FontFace = Font.new(CustomTextFont.Value.Family, Enum.FontWeight.Bold)
@@ -3513,7 +3520,7 @@ function vape:LoadGUI()
 		        table.clear(Labels)
 		
 		        local Shown: {[string]: boolean} = {}
-		        for Name: string, Module: any in vape.Modules do
+		        for Name: string, Module: any in cakeware.Modules do
 		            if HideModules.Enabled and table.find(HideModulesList.ListEnabled, Name) then
 		                continue
 		            end
@@ -3616,9 +3623,9 @@ function vape:LoadGUI()
 		function TextGUI:UpdateColor(Hue: number, Sat: number, Val: number, Default: boolean?)
 		    LogoGradient.Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(Hue, Sat, Val)),
-		        ColorSequenceKeypoint.new(1, Gradient.Enabled and Color3.fromHSV(vape:Color((Hue - 0.075) % 1)) or Color3.fromHSV(Hue, Sat, Val))
+		        ColorSequenceKeypoint.new(1, Gradient.Enabled and Color3.fromHSV(cakeware:Color((Hue - 0.075) % 1)) or Color3.fromHSV(Hue, Sat, Val))
 		    })
-		    LogoGradient2.Color = Gradient.Enabled and GradientV4.Enabled and LogoGradient.Color or ColorSequence.new({
+		    LogoGradient2.Color = Gradient.Enabled and AccentGradient.Enabled and LogoGradient.Color or ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
 		        ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
 		    })
@@ -3626,7 +3633,7 @@ function vape:LoadGUI()
 		
 		    local CustomColor: Color3? = ColorMode.Value == "Custom color" and Color3.fromHSV(ColorSlider.Hue, ColorSlider.Sat, ColorSlider.Value) or nil
 		    for i: number, Label: any in Labels do
-		        Label.Text.TextColor3 = CustomColor or (vape.GUIColor.Rainbow and Color3.fromHSV(vape:Color((Hue - ((Gradient.Enabled and i + 2 or i) * 0.025)) % 1)) or LogoGradient.Color.Keypoints[2].Value)
+		        Label.Text.TextColor3 = CustomColor or (cakeware.GUIColor.Rainbow and Color3.fromHSV(cakeware:Color((Hue - ((Gradient.Enabled and i + 2 or i) * 0.025)) % 1)) or LogoGradient.Color.Keypoints[2].Value)
 		
 		        if Label.Color then
 		            Label.Color.ImageColor3 = Label.Text.TextColor3
@@ -3658,16 +3665,16 @@ function vape:LoadGUI()
 		local CustomColor
 		local DisplayName
 		
-		TargetInfoOverlay = vape:CreateOverlay({
+		TargetInfoOverlay = cakeware:CreateOverlay({
 		    Name = "Target Info",
-		    Icon = GetVapeAsset(`{vape.Directory}/assets/new/targetinfo.png`),
+		    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/targetinfo.png`),
 		    Size = UDim2.fromOffset(14, 14),
 		    Position = UDim2.fromOffset(12, 14),
 		    CategorySize = 240,
 		    Function = function(Callback: boolean)
 		        if Callback then
 		            TargetInfoOverlay:Clean(RunService.RenderStepped:Connect(function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -3835,7 +3842,7 @@ function vape:LoadGUI()
 		
 		function TargetInfo:CreateStat(Properties)
 		    local Pill: Frame = Instance.new("Frame")
-		    Pill.BackgroundColor3 = VapeColors.Input
+		    Pill.BackgroundColor3 = CakewareColors.Input
 		    Pill.Name = Properties.Name
 		    Pill.Position = UDim2.fromOffset(176, 8)
 		    Pill.Size = UDim2.fromOffset(Properties.Icon and 44 or 28, 20)
@@ -3849,7 +3856,7 @@ function vape:LoadGUI()
 		    Label.Position = UDim2.fromOffset(Properties.Icon and 20 or 2, 0)
 		    Label.Size = UDim2.fromOffset(Properties.Icon and 16 or 18, 20)
 		    Label.Text = Properties.Signed and "+0" or "0"
-		    Label.TextColor3 = Properties.Tint and Color3.new(1, 1, 1) or VapeColors.Primary
+		    Label.TextColor3 = Properties.Tint and Color3.new(1, 1, 1) or CakewareColors.Primary
 		    Label.TextSize = 14
 		    Label.TextTransparency = Properties.Tint and 0.294 or 0
 		    Label.TextXAlignment = Enum.TextXAlignment.Right
@@ -3868,7 +3875,7 @@ function vape:LoadGUI()
 		        Icon.AnchorPoint = Vector2.new(0, 0.5)
 		        Icon.BackgroundTransparency = 1
 		        Icon.Image = Properties.Icon
-		        Icon.ImageColor3 = VapeColors.Primary
+		        Icon.ImageColor3 = CakewareColors.Primary
 		        Icon.Name = "Icon"
 		        Icon.Position = UDim2.new(0, 6, 0.5, 0)
 		        Icon.Size = Properties.IconSize
@@ -3916,12 +3923,12 @@ function vape:LoadGUI()
 		end
 		
 		function TargetInfo:SetStat(Stat, Value: number)
-		    local Shade: Color3 = Value > 0 and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or (Value < 0 and VapeColors.Danger or VapeColors.Primary)
+		    local Shade: Color3 = Value > 0 and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or (Value < 0 and CakewareColors.Danger or CakewareColors.Primary)
 		    Stat.Value = Value
 		    Stat.Label.Text = Stat.Signed and string.format("%+d", math.clamp(Value, -9, 9)) or tostring(math.abs(Value))
 		
 		    if Stat.Tint then
-		        Stat.Object.BackgroundColor3 = Value ~= 0 and Shade or VapeColors.Input
+		        Stat.Object.BackgroundColor3 = Value ~= 0 and Shade or CakewareColors.Input
 		        return
 		    end
 		
@@ -3930,10 +3937,10 @@ function vape:LoadGUI()
 		end
 		
 		function TargetInfo:Update()
-		    local Libraries = vape.Libraries
+		    local Libraries = cakeware.Libraries
 		    if not Libraries then return end
 		
-		    local Accent: Color3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		    local Accent: Color3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		
 		    if self.StatColor ~= Accent then
 		        self.StatColor = Accent
@@ -4008,11 +4015,11 @@ function vape:LoadGUI()
 		    end
 		end
 		
-		vape.Libraries.targetinfo = TargetInfo
+		cakeware.Libraries.targetinfo = TargetInfo
 	end)
 	
 	Run(function()
-		local LibraryPath: string = `{vape.Directory}/libraries/assistant.lua`
+		local LibraryPath: string = `{cakeware.Directory}/libraries/assistant.lua`
 		local Saved
 		local ChatVisible: boolean = true
 		local Placeholder = {
@@ -4035,25 +4042,25 @@ function vape:LoadGUI()
 		    Data.Assistant = Saved
 		end
 		
-		vape.Categories.Assistant = Placeholder
+		cakeware.Categories.Assistant = Placeholder
 		
-		vape.Settings.GUI:CreateToggle({
+		cakeware.Settings.GUI:CreateToggle({
 		    Name = "Assistant chat",
 		    Default = true,
 		    Function = function(Enabled: boolean)
 		        ChatVisible = Enabled
 		
-		        local Assistant = vape.Categories.Assistant
+		        local Assistant = cakeware.Categories.Assistant
 		        if Assistant ~= Placeholder then
 		            Assistant.Object.Visible = Enabled
 		        end
 		    end,
 		    Tooltip = "Shows the assistant chat box whenever you open the GUI"
 		})
-		vape.Settings.GUI:CreateButton({
+		cakeware.Settings.GUI:CreateButton({
 		    Name = "Forget assistant choices",
 		    Function = function()
-		        local Assistant = vape.Categories.Assistant
+		        local Assistant = cakeware.Categories.Assistant
 		        if Assistant ~= Placeholder then
 		            Assistant:Forget()
 		        end
@@ -4062,13 +4069,13 @@ function vape:LoadGUI()
 		})
 		
 		StageBuild(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    if not isfile(LibraryPath) then
 		        local Success, Response = pcall(function()
-		            return (isfile("src/libraries/assistant.lua") and readfile("src/libraries/assistant.lua") or readfile(`{vape.Directory}/libraries/assistant.lua`))
+		            return (isfile("src/libraries/assistant.lua") and readfile("src/libraries/assistant.lua") or readfile(`{cakeware.Directory}/libraries/assistant.lua`))
 		        end)
 		
 		        if not Success or Response == "404: Not Found" then
@@ -4076,7 +4083,7 @@ function vape:LoadGUI()
 		            return
 		        end
 		
-		        writefile(LibraryPath, `--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n{Response}`)
+		        writefile(LibraryPath, `-- cakeware cache\n{Response}`)
 		    end
 		
 		    local Callback, Error = loadstring(readfile(LibraryPath), "assistant")
@@ -4086,7 +4093,7 @@ function vape:LoadGUI()
 		    end
 		
 		    local Success, Result = pcall(Callback, {
-		        vape = vape,
+		        cakeware = cakeware,
 		        AddBlur = AddBlur,
 		        AddCorner = AddCorner,
 		        AddDragHandler = AddDragHandler,
@@ -4096,7 +4103,7 @@ function vape:LoadGUI()
 		        GetFeatureTag = GetFeatureTag,
 		        GetFontBounds = GetFontBounds,
 		        GetTableSize = GetTableSize,
-		        GetVapeAsset = GetVapeAsset,
+		        GetCakewareAsset = GetCakewareAsset,
 		        GUI = GUI,
 		        IsRendered = IsRendered,
 		        LoadJSON = LoadJSON,
@@ -4114,7 +4121,7 @@ function vape:LoadGUI()
 		        task.spawn(error, `Assistant failed to start: {Result}`)
 		    end
 		
-		    local Assistant = vape.Categories.Assistant
+		    local Assistant = cakeware.Categories.Assistant
 		    if Assistant == Placeholder then return end
 		
 		    Assistant.Object.Visible = ChatVisible
@@ -4124,34 +4131,34 @@ function vape:LoadGUI()
 		end)
 	end)
 	
-	vape:Clean(task.spawn(function()
-	    if vape.ThreadFix then
+	cakeware:Clean(task.spawn(function()
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
 	    local Hue: number = 0
 	    repeat
-	        for _, Component: any in vape.RainbowSliders do
+	        for _, Component: any in cakeware.RainbowSliders do
 	            if Component.Type == "GUISlider" then
-	                pcall(Component.SetValue, Component, vape:Color(Hue))
+	                pcall(Component.SetValue, Component, cakeware:Color(Hue))
 	            else
 	                pcall(Component.SetValue, Component, Hue)
 	            end
 	        end
 	
-	        local Delta: number = task.wait(1 / vape.RainbowUpdateSpeed.Value)
-	        Hue = (Hue + (Delta * (0.2 * vape.RainbowSpeed.Value))) % 1
+	        local Delta: number = task.wait(1 / cakeware.RainbowUpdateSpeed.Value)
+	        Hue = (Hue + (Delta * (0.2 * cakeware.RainbowSpeed.Value))) % 1
 	    until false
 	end))
 	
 	local CursorConnection
-	vape:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
+	cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
 	    if ClickGUI.Visible then
 	        MountWindows()
 	    end
 	
-	    vape:UpdateVapeButton()
-	    vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value, true)
+	    cakeware:UpdateCakewareButton()
+	    cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value, true)
 	
 	    if ClickGUI.Visible and UserInputService.MouseEnabled then
 	        if CursorConnection then
@@ -4159,12 +4166,12 @@ function vape:LoadGUI()
 	        end
 	
 	        CursorConnection = RunService.RenderStepped:Connect(function()
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	
 	            local IsVisible: boolean = ClickGUI.Visible
-	            for _, Window: Frame in vape.Windows do
+	            for _, Window: Frame in cakeware.Windows do
 	                IsVisible = IsVisible or Window.Visible
 	            end
 	
@@ -4184,23 +4191,23 @@ function vape:LoadGUI()
 	    end
 	end))
 	
-	vape:Clean(function()
+	cakeware:Clean(function()
 	    if CursorConnection then
 	        CursorConnection:Disconnect()
 	    end
 	end)
 	
-	vape:Clean(GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-	    if vape.ThreadFix then
+	cakeware:Clean(GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    if vape.Scale.Enabled then
+	    if cakeware.Scale.Enabled then
 	        Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
 	    end
 	end))
 	
-	vape:Clean(Scale:GetPropertyChangedSignal("Scale"):Connect(function()
+	cakeware:Clean(Scale:GetPropertyChangedSignal("Scale"):Connect(function()
 	    ScaledGUI.Size = UDim2.fromScale(1 / Scale.Scale, 1 / Scale.Scale)
 	
 	    for _, v: GuiObject in ScaledGUI:QueryDescendants("GuiObject >> [Visible = true]") do
@@ -4209,8 +4216,8 @@ function vape:LoadGUI()
 	    end
 	end))
 	
-	vape:Clean(vape.GUIBind.Triggered:Connect(function()
-	    if vape.ThreadFix then
+	cakeware:Clean(cakeware.GUIBind.Triggered:Connect(function()
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -4225,65 +4232,65 @@ function vape:LoadGUI()
 	    end
 	
 	    ClickGUI.Visible = not ClickGUI.Visible
-	    vape:BlurCheck()
+	    cakeware:BlurCheck()
 	end))
 	
-	vape:Clean(UserInputService.InputBegan:Connect(function(Input: InputObject)
-	    if vape.ThreadFix then
+	cakeware:Clean(UserInputService.InputBegan:Connect(function(Input: InputObject)
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    if vape.CurrentTooltip and Input.KeyCode == Enum.KeyCode.LeftShift then
-	        vape.CurrentTooltip()
+	    if cakeware.CurrentTooltip and Input.KeyCode == Enum.KeyCode.LeftShift then
+	        cakeware.CurrentTooltip()
 	    end
 	
 	    if not UserInputService:GetFocusedTextBox() and Input.KeyCode ~= Enum.KeyCode.Unknown then
-	        table.insert(vape.HeldKeybinds, Input.KeyCode.Name)
-	        if vape.Binding then return end
+	        table.insert(cakeware.HeldKeybinds, Input.KeyCode.Name)
+	        if cakeware.Binding then return end
 	
-	        for _, Bind: any in vape.ActiveBinds do
-	            if CheckKeybinds(vape.HeldKeybinds, Bind.Keys, Input.KeyCode.Name) then
+	        for _, Bind: any in cakeware.ActiveBinds do
+	            if CheckKeybinds(cakeware.HeldKeybinds, Bind.Keys, Input.KeyCode.Name) then
 	                Bind.Triggered:Fire(true)
 	            end
 	        end
 	    end
 	end))
 	
-	vape:Clean(UserInputService.InputEnded:Connect(function(Input: InputObject)
-	    if vape.ThreadFix then
+	cakeware:Clean(UserInputService.InputEnded:Connect(function(Input: InputObject)
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    if vape.CurrentTooltip and Input.KeyCode == Enum.KeyCode.LeftShift then
-	        vape.CurrentTooltip()
+	    if cakeware.CurrentTooltip and Input.KeyCode == Enum.KeyCode.LeftShift then
+	        cakeware.CurrentTooltip()
 	    end
 	
 	    if not UserInputService:GetFocusedTextBox() and Input.KeyCode ~= Enum.KeyCode.Unknown then
-	        if vape.Binding then
-	            if not vape.MultiKeybind.Enabled then
-	                vape.HeldKeybinds = {Input.KeyCode.Name}
+	        if cakeware.Binding then
+	            if not cakeware.MultiKeybind.Enabled then
+	                cakeware.HeldKeybinds = {Input.KeyCode.Name}
 	            end
 	
-	            vape.Binding:SetBind(vape.HeldKeybinds, true)
-	            vape.Binding = nil
+	            cakeware.Binding:SetBind(cakeware.HeldKeybinds, true)
+	            cakeware.Binding = nil
 	        else
-	            for _, Bind: any in vape.ActiveBinds do
-	                if Bind.Hold and CheckKeybinds(vape.HeldKeybinds, Bind.Keys, Input.KeyCode.Name) then
+	            for _, Bind: any in cakeware.ActiveBinds do
+	                if Bind.Hold and CheckKeybinds(cakeware.HeldKeybinds, Bind.Keys, Input.KeyCode.Name) then
 	                    Bind.Triggered:Fire(false)
 	                end
 	            end
 	        end
 	    end
 	
-	    local Index: number? = table.find(vape.HeldKeybinds, Input.KeyCode.Name)
+	    local Index: number? = table.find(cakeware.HeldKeybinds, Input.KeyCode.Name)
 	    if Index then
-	        table.remove(vape.HeldKeybinds, Index)
+	        table.remove(cakeware.HeldKeybinds, Index)
 	    end
 	end))
 	
 end
 
-function vape:Remove(Name: string)
+function cakeware:Remove(Name: string)
     local Container = (self.Modules[Name] and self.Modules or self.Legit.Modules[Name] and self.Legit.Modules or self.Categories)
     if Container and Container[Name] then
         local Component = Container[Name]
@@ -4314,7 +4321,7 @@ function vape:Remove(Name: string)
     end
 end
 
-function vape:Save(NewProfile: string?)
+function cakeware:Save(NewProfile: string?)
     if not self.Loaded then
         return
     end
@@ -4341,20 +4348,20 @@ function vape:Save(NewProfile: string?)
     if not Success then
         if not self.SaveFailed then
             self.SaveFailed = true
-            self:CreateNotification("Vape", `Failed to save your config, {Error}`, 10, "alert")
+            self:CreateNotification("cakeware", `couldnt save your config {Error}`, 10, "alert")
         end
 
         return
     end
 
-    local GuiSuccess, GuiError = WriteJSON(`{vape.Directory}/profiles/{game.GameId}.gui.txt`, GuiData)
-    local MainSuccess, MainError = WriteJSON(`{vape.Directory}/profiles/{self.Profile}{self.Place}.txt`, MainData)
+    local GuiSuccess, GuiError = WriteJSON(`{cakeware.Directory}/profiles/{game.GameId}.gui.txt`, GuiData)
+    local MainSuccess, MainError = WriteJSON(`{cakeware.Directory}/profiles/{self.Profile}{self.Place}.txt`, MainData)
 
     if GuiSuccess and MainSuccess then
         self.SaveFailed = nil
     elseif not self.SaveFailed then
         self.SaveFailed = true
-        self:CreateNotification("Vape", `Failed to save your config, {GuiError or MainError}`, 10, "alert")
+        self:CreateNotification("cakeware", `couldnt save your config {GuiError or MainError}`, 10, "alert")
     end
 end
 
@@ -4406,7 +4413,7 @@ local function MergeConfig(Defaults, Patch)
     return Out
 end
 
-function vape:ExportConfig()
+function cakeware:ExportConfig()
     if not DefaultMain then
         return nil, "your config has not finished loading yet"
     end
@@ -4444,7 +4451,7 @@ function vape:ExportConfig()
     return (Verified and RoundTrip == Text) and Packed or Text
 end
 
-function vape:ImportConfig(Text: string)
+function cakeware:ImportConfig(Text: string)
     if not DefaultMain then
         return false, "your config has not finished loading yet"
     end
@@ -4458,7 +4465,7 @@ function vape:ImportConfig(Text: string)
         end)
 
         if not Success or not Unpacked then
-            return false, "that text is not a catvape config"
+            return false, "thats not a cakeware config"
         end
 
         Text = Unpacked
@@ -4466,7 +4473,7 @@ function vape:ImportConfig(Text: string)
 
     local Success, Blob = pcall(HttpService.JSONDecode, HttpService, Text)
     if not Success or typeof(Blob) ~= "table" or typeof(Blob.Main) ~= "table" then
-        return false, "that text is not a catvape config"
+        return false, "thats not a cakeware config"
     end
 
     if Blob.Place and Blob.Place ~= self.Place then
@@ -4480,14 +4487,14 @@ function vape:ImportConfig(Text: string)
     GuiData.Profile = self.Profile
     GuiData.Categories.Profiles = nil
 
-    local GuiExisting = LoadJSON(`{vape.Directory}/profiles/{game.GameId}.gui.txt`)
+    local GuiExisting = LoadJSON(`{cakeware.Directory}/profiles/{game.GameId}.gui.txt`)
     if GuiExisting and GuiExisting.Categories then
         GuiData.Categories.Profiles = GuiExisting.Categories.Profiles
     end
 
     self.Loaded = false
-    local MainSuccess: boolean = WriteJSON(`{vape.Directory}/profiles/{self.Profile}{self.Place}.txt`, MainData)
-    local GuiSuccess: boolean = WriteJSON(`{vape.Directory}/profiles/{game.GameId}.gui.txt`, GuiData)
+    local MainSuccess: boolean = WriteJSON(`{cakeware.Directory}/profiles/{self.Profile}{self.Place}.txt`, MainData)
+    local GuiSuccess: boolean = WriteJSON(`{cakeware.Directory}/profiles/{game.GameId}.gui.txt`, GuiData)
 
     if not MainSuccess or not GuiSuccess then
         self.Loaded = CanSave
@@ -4499,7 +4506,7 @@ function vape:ImportConfig(Text: string)
     return true, Blob.Profile
 end
 
-function vape:QueueSave()
+function cakeware:QueueSave()
     if not self.Loaded then
         if LoadCalled and DeferredLoads > 0 then
             NeedsSave = true
@@ -4517,7 +4524,7 @@ function vape:QueueSave()
     self.SaveQueued = true
 
     local function Flush()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -4543,7 +4550,7 @@ function vape:QueueSave()
     task.delay(2, Flush)
 end
 
-function vape:SaveOptions(Object)
+function cakeware:SaveOptions(Object)
     local Data = {}
     for _, Component: any in Object.Options do
         if not Component.Save then
@@ -4556,7 +4563,7 @@ function vape:SaveOptions(Object)
     return Data
 end
 
-function vape:SortCategories(Immediate: boolean?)
+function cakeware:SortCategories(Immediate: boolean?)
     if not Immediate and not self.Loaded then
         SortQueued = true
         return
@@ -4591,7 +4598,7 @@ function vape:SortCategories(Immediate: boolean?)
     end
 end
 
-function vape:Uninject()
+function cakeware:Uninject()
     self:Save()
     self.Loaded = nil
 
@@ -4656,14 +4663,14 @@ function vape:Uninject()
     end
     LoopClean(self)
 
-    shared.vape = nil
-    shared.vapereload = nil
-    shared.VapeIndependent = nil
+    shared.cakeware = nil
+    shared.cakewarereload = nil
+    shared.CakewareIndependent = nil
 end
 
-function vape:UpdateGUI(Hue: number, Sat: number, Val: number, Default: boolean?)
-    if vape.Loaded == nil then return end
-    if not Default and vape.GUIColor.Rainbow then return end
+function cakeware:UpdateGUI(Hue: number, Sat: number, Val: number, Default: boolean?)
+    if cakeware.Loaded == nil then return end
+    if not Default and cakeware.GUIColor.Rainbow then return end
 
     if TextGUI.Button.Enabled then
         TextGUI:UpdateColor(Hue, Sat, Val, Default)
@@ -4681,24 +4688,24 @@ function vape:UpdateGUI(Hue: number, Sat: number, Val: number, Default: boolean?
         end
     end
 
-    if not ClickGUI.Visible and not vape.Legit.Window.Visible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
-    local IsRainbow: boolean? = vape.GUIColor.Rainbow and vape.RainbowMode.Value ~= "Retro"
+    if not ClickGUI.Visible and not cakeware.Legit.Window.Visible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
+    local IsRainbow: boolean? = cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro"
 
-    for _, Component: any in vape.Categories do
+    for _, Component: any in cakeware.Categories do
         Component:Color(Hue, Sat, Val, IsRainbow)
     end
 
-    for _, Component: any in vape.Modules do
+    for _, Component: any in cakeware.Modules do
         Component:Color(Hue, Sat, Val, IsRainbow)
     end
 
-    for _, Component: any in vape.Overlays.Options do
+    for _, Component: any in cakeware.Overlays.Options do
         if Component.Color then
             Component:Color(Hue, Sat, Val, IsRainbow)
         end
     end
 
-    for _, Pane: any in vape.Settings do
+    for _, Pane: any in cakeware.Settings do
         for _, Component: any in Pane.Options do
             if Component.Color then
                 Component:Color(Hue, Sat, Val, IsRainbow)
@@ -4706,8 +4713,8 @@ function vape:UpdateGUI(Hue: number, Sat: number, Val: number, Default: boolean?
         end
     end
 
-    if vape.Legit.Window.Visible then
-        for _, Component: any in vape.Legit.Modules do
+    if cakeware.Legit.Window.Visible then
+        for _, Component: any in cakeware.Legit.Modules do
             Component:Color(Hue, Sat, Val, IsRainbow)
         end
     end
@@ -4743,7 +4750,7 @@ Components = {
 		end)
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/bind.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/bind.png`)
 		Icon.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
 		Icon.Name = "Icon"
 		Icon.Position = UDim2.new(0.5, -5, 0, 5)
@@ -4766,7 +4773,7 @@ Components = {
 		    if Props.Cover then
 		        Cover = Instance.new("ImageLabel")
 		        Cover.BackgroundTransparency = 1
-		        Cover.Image = GetVapeAsset(`{vape.Directory}/assets/new/bindbkg.png`)
+		        Cover.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/bindbkg.png`)
 		        Cover.Name = "Cover"
 		        Cover.ScaleType = Enum.ScaleType.Slice
 		        Cover.SliceCenter = Rect.new(0, 0, 141, 40)
@@ -4852,7 +4859,7 @@ Components = {
 		    end)
 		
 		    self.Mobile = Button
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:Destroy()
@@ -4869,9 +4876,9 @@ Components = {
 		        self.Mobile = nil
 		    end
 		
-		    local Index: number? = table.find(vape.ActiveBinds, self)
+		    local Index: number? = table.find(cakeware.ActiveBinds, self)
 		    if Index then
-		        table.remove(vape.ActiveBinds, Index)
+		        table.remove(cakeware.ActiveBinds, Index)
 		    end
 		end
 		
@@ -4879,12 +4886,12 @@ Components = {
 		    if self.Mobile then
 		        self.Mobile:Destroy()
 		        self.Mobile = nil
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		    end
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -4916,14 +4923,14 @@ Components = {
 		    self.Keys = table.clone(Keys)
 		
 		    if Mouse then
-		        Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/edit.png`)
+		        Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/edit.png`)
 		
 		        if Cover then
 		            CoverLabel.Text = #Keys <= 0 and "BIND REMOVED" or "BOUND TO"
 		            Cover.Size = UDim2.fromOffset(GetFontBounds(CoverLabel.Text, CoverLabel.TextSize, CoverLabel.FontFace).X + 20, 40)
 		
 		            task.delay(1, function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -4937,9 +4944,9 @@ Components = {
 		        Icon.Visible = true
 		        Bind.Size = UDim2.fromOffset(20, 20)
 		
-		        local Index: number? = table.find(vape.ActiveBinds, Component)
+		        local Index: number? = table.find(cakeware.ActiveBinds, Component)
 		        if Index then
-		            table.remove(vape.ActiveBinds, Index)
+		            table.remove(cakeware.ActiveBinds, Index)
 		        end
 		    else
 		        Bind.Visible = true
@@ -4948,12 +4955,12 @@ Components = {
 		        Label.Text = table.concat(Keys, " + "):upper()
 		        Bind.Size = UDim2.fromOffset(math.max(GetFontBounds(Label.Text, Label.TextSize, Label.FontFace).X + 10, 20), 20)
 		
-		        if not table.find(vape.ActiveBinds, Component) then
-		            table.insert(vape.ActiveBinds, Component)
+		        if not table.find(cakeware.ActiveBinds, Component) then
+		            table.insert(cakeware.ActiveBinds, Component)
 		        end
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:SetColor(NewColor: Color3)
@@ -4976,7 +4983,7 @@ Components = {
 		Bind.MouseEnter:Connect(function()
 		    Label.Visible = false
 		    Icon.Visible = not Label.Visible
-		    Icon.Image = GetVapeAsset(Component.Binding and `{vape.Directory}/assets/new/close.png` or `{vape.Directory}/assets/new/edit.png`)
+		    Icon.Image = GetCakewareAsset(Component.Binding and `{cakeware.Directory}/assets/new/close.png` or `{cakeware.Directory}/assets/new/edit.png`)
 		
 		    if not Props.Cover or not API.Enabled then
 		        Icon.ImageColor3 = Color.Dark(UIPallet.Text, 0.16)
@@ -4986,7 +4993,7 @@ Components = {
 		Bind.MouseLeave:Connect(function()
 		    Label.Visible = #Component.Keys > 0
 		    Icon.Visible = not Label.Visible
-		    Icon.Image = GetVapeAsset(Component.Binding and `{vape.Directory}/assets/new/close.png` or `{vape.Directory}/assets/new/bind.png`)
+		    Icon.Image = GetCakewareAsset(Component.Binding and `{cakeware.Directory}/assets/new/close.png` or `{cakeware.Directory}/assets/new/bind.png`)
 		
 		    if not Props.Cover or not API.Enabled then
 		        Icon.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
@@ -4994,10 +5001,10 @@ Components = {
 		end)
 		
 		Bind.MouseButton1Click:Connect(function()
-		    if vape.Binding then
-		        if vape.Binding == Component then
+		    if cakeware.Binding then
+		        if cakeware.Binding == Component then
 		            Component:SetBind({}, true)
-		            vape.Binding = nil
+		            cakeware.Binding = nil
 		        end
 		
 		        return
@@ -5005,11 +5012,11 @@ Components = {
 		
 		    if Props.Module and UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
 		        Component.Hold = not Component.Hold
-		        if vape.CurrentTooltip then
-		            vape.CurrentTooltip()
+		        if cakeware.CurrentTooltip then
+		            cakeware.CurrentTooltip()
 		        end
 		
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		
 		        return
 		    end
@@ -5021,8 +5028,8 @@ Components = {
 		    end
 		
 		    Component.Binding = true
-		    Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/close.png`)
-		    vape.Binding = Component
+		    Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/close.png`)
+		    cakeware.Binding = Component
 		end)
 		
 		if Props.Module then
@@ -5128,7 +5135,7 @@ Components = {
 		AddTooltip(PencilButton, "Edit hidden modules")
 		local Pencil: ImageLabel = Instance.new("ImageLabel")
 		Pencil.BackgroundTransparency = 1
-		Pencil.Image = GetVapeAsset(`{vape.Directory}/assets/new/editlarge.png`)
+		Pencil.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/editlarge.png`)
 		Pencil.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		Pencil.Size = UDim2.fromOffset(12, 12)
 		Pencil.Position = UDim2.fromOffset(4, 14)
@@ -5140,7 +5147,7 @@ Components = {
 		HiddenCount.Position = UDim2.new(1, -73, 0, 0)
 		HiddenCount.Size = UDim2.fromOffset(24, 41)
 		HiddenCount.Text = ""
-		HiddenCount.TextColor3 = VapeColors.Secondary
+		HiddenCount.TextColor3 = CakewareColors.Secondary
 		HiddenCount.TextSize = 13
 		HiddenCount.TextXAlignment = Enum.TextXAlignment.Right
 		HiddenCount.Visible = false
@@ -5153,7 +5160,7 @@ Components = {
 		ArrowButton.Parent = Window
 		local Arrow: ImageLabel = Instance.new("ImageLabel")
 		Arrow.BackgroundTransparency = 1
-		Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/downexpand.png`)
+		Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/downexpand.png`)
 		Arrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		Arrow.Size = UDim2.fromOffset(9, 4)
 		Arrow.Position = UDim2.fromOffset(9, 18)
@@ -5211,11 +5218,11 @@ Components = {
 		    Arrow.Rotation = self.Expanded and 0 or 180
 		    Window.Size = UDim2.fromOffset(220, self.Expanded and math.min(41 + WindowList.AbsoluteContentSize.Y / Scale.Scale, 601) or 41)
 		    Divider.Visible = Children.CanvasPosition.Y > 10 and Children.Visible
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -5328,7 +5335,7 @@ Components = {
 		    end)
 		
 		    Row.MouseButton1Click:Connect(function()
-		        if vape.EditGUI then
+		        if cakeware.EditGUI then
 		            return
 		        end
 		
@@ -5374,18 +5381,18 @@ Components = {
 		function Component:UpdateHidden()
 		    local Count: number = 0
 		
-		    for _, Module: any in vape.Modules do
+		    for _, Module: any in cakeware.Modules do
 		        if Module.Category == Props.Name and not Module.Visible then
 		            Count += 1
 		        end
 		    end
 		
 		    if Count > 0 then
-		        Pencil.Image = GetVapeAsset(`{vape.Directory}/assets/new/newhide.png`)
+		        Pencil.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/newhide.png`)
 		        Pencil.Position = UDim2.fromOffset(3, 14)
 		        Pencil.Size = UDim2.fromOffset(14, 12)
 		    else
-		        Pencil.Image = GetVapeAsset(`{vape.Directory}/assets/new/editlarge.png`)
+		        Pencil.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/editlarge.png`)
 		        Pencil.Position = UDim2.fromOffset(4, 14)
 		        Pencil.Size = UDim2.fromOffset(12, 12)
 		    end
@@ -5417,17 +5424,17 @@ Components = {
 		end)
 		
 		Done.MouseButton1Click:Connect(function()
-		    vape.EditGUI = false
+		    cakeware.EditGUI = false
 		    PencilButton.Visible = true
 		
-		    for _, Category: any in vape.Categories do
+		    for _, Category: any in cakeware.Categories do
 		        if Category.Type == "Category" then
 		            Category.Done.Visible = false
 		            Category:UpdateHidden()
 		        end
 		    end
 		
-		    for _, Module: any in vape.Modules do
+		    for _, Module: any in cakeware.Modules do
 		        Module.Object.Visible = Module.Visible
 		        Module.Object.Text = `{string.rep(" ", 12)}{Module.Name}`
 		        Module.Edit.Visible = false
@@ -5443,16 +5450,16 @@ Components = {
 		end)
 		
 		PencilButton.MouseButton1Click:Connect(function()
-		    vape.EditGUI = true
+		    cakeware.EditGUI = true
 		    PencilButton.Visible = false
 		
-		    for _, Category: any in vape.Categories do
+		    for _, Category: any in cakeware.Categories do
 		        if Category.Type == "Category" then
 		            Category.Done.Visible = true
 		        end
 		    end
 		
-		    for _, Module: any in vape.Modules do
+		    for _, Module: any in cakeware.Modules do
 		        Module.Object.Visible = true
 		        Module.Object.Text = `{string.rep(" ", 50)}{Module.Name}`
 		        Module.Edit.Visible = true
@@ -5472,7 +5479,7 @@ Components = {
 		end)
 		
 		Window.MouseEnter:Connect(function()
-		    PencilButton.Visible = not vape.EditGUI
+		    PencilButton.Visible = not cakeware.EditGUI
 		    Component:UpdateHidden()
 		end)
 		
@@ -5482,7 +5489,7 @@ Components = {
 		end)
 		
 		Window.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -5492,7 +5499,7 @@ Components = {
 		end)
 		
 		Children:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -5500,7 +5507,7 @@ Components = {
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -5515,7 +5522,7 @@ Components = {
 		end
 		
 		if not Props.NoButton then
-		    Component.Button = vape.Categories.Main:CreateGUIButton({
+		    Component.Button = cakeware.Categories.Main:CreateGUIButton({
 		        Name = Props.Name,
 		        Icon = Props.Icon,
 		        Size = Props.Size,
@@ -5524,7 +5531,7 @@ Components = {
 		end
 		
 		Component.Object = Window
-		vape.Categories[Props.Name] = Component
+		cakeware.Categories[Props.Name] = Component
 		
 		return Component
 		
@@ -5583,7 +5590,7 @@ Components = {
 		Arrow.Size = UDim2.fromOffset(9, 4)
 		Arrow.Position = UDim2.fromOffset(15, 20)
 		Arrow.BackgroundTransparency = 1
-		Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/downexpand.png`)
+		Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/downexpand.png`)
 		Arrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		Arrow.Rotation = 180
 		Arrow.Parent = ArrowButton
@@ -5606,7 +5613,7 @@ Components = {
 		local Settings: ImageButton = Instance.new("ImageButton")
 		Settings.AutoButtonColor = false
 		Settings.BackgroundTransparency = 1
-		Settings.Image = GetVapeAsset(`{vape.Directory}/assets/new/settings.png`)
+		Settings.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settings.png`)
 		Settings.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
 		Settings.Name = "Settings"
 		Settings.Position = UDim2.new(1, -56, 0, 15)
@@ -5662,7 +5669,7 @@ Components = {
 		local AddButton: ImageButton = Instance.new("ImageButton")
 		AddButton.AnchorPoint = Vector2.new(0, 0.5)
 		AddButton.BackgroundTransparency = 1
-		AddButton.Image = GetVapeAsset(`{vape.Directory}/assets/new/add.png`)
+		AddButton.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/add.png`)
 		AddButton.ImageColor3 = Props.Color
 		AddButton.ImageTransparency = 0.3
 		AddButton.Name = "AddButton"
@@ -5687,11 +5694,11 @@ Components = {
 		    AddValue.TextSize = 15
 		
 		    local function AccentColor()
-		        return Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        return Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end
 		
 		    local function AccentTextColor()
-		        return vape:TextColor(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        return cakeware:TextColor(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end
 		
 		    local function AddRowButton(Name: string, Asset: string, Text: string, AccentIcon: boolean, Tooltip: string, IconOffset: number)
@@ -5711,15 +5718,15 @@ Components = {
 		        AddTooltip(Button, Tooltip)
 		        local Stroke: UIStroke = Instance.new("UIStroke")
 		        Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		        Stroke.Color = VapeColors.Outline
+		        Stroke.Color = CakewareColors.Outline
 		        Stroke.Thickness = 1
 		        Stroke.Transparency = 0.624
 		        Stroke.Parent = Button
 		        local Icon: ImageLabel = Instance.new("ImageLabel")
 		        Icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		        Icon.BackgroundTransparency = 1
-		        Icon.Image = GetVapeAsset(Asset)
-		        Icon.ImageColor3 = AccentIcon and AccentColor() or VapeColors.Icon
+		        Icon.Image = GetCakewareAsset(Asset)
+		        Icon.ImageColor3 = AccentIcon and AccentColor() or CakewareColors.Icon
 		        Icon.Name = "Icon"
 		        Icon.Position = UDim2.new(0, IconX, 0.5, 0)
 		        Icon.Size = UDim2.fromOffset(13, 13)
@@ -5730,7 +5737,7 @@ Components = {
 		        Label.Position = UDim2.fromOffset(LabelX, 0)
 		        Label.Size = UDim2.new(1, -LabelX, 1, 0)
 		        Label.Text = Text
-		        Label.TextColor3 = VapeColors.Secondary
+		        Label.TextColor3 = CakewareColors.Secondary
 		        Label.TextSize = 11
 		        Label.TextXAlignment = Enum.TextXAlignment.Left
 		        Label.Parent = Button
@@ -5741,8 +5748,8 @@ Components = {
 		            Accent = Accent or AccentColor()
 		            Contrast = Contrast or AccentTextColor()
 		            Button.BackgroundColor3 = Accent
-		            Label.TextColor3 = Hovered and Contrast or VapeColors.Secondary
-		            Icon.ImageColor3 = Hovered and Contrast or (AccentIcon and Accent or VapeColors.Icon)
+		            Label.TextColor3 = Hovered and Contrast or CakewareColors.Secondary
+		            Icon.ImageColor3 = Hovered and Contrast or (AccentIcon and Accent or CakewareColors.Icon)
 		        end
 		
 		        table.insert(RowPaints, Paint)
@@ -5767,7 +5774,7 @@ Components = {
 		        return Button
 		    end
 		
-		    local CreateButton: TextButton = AddRowButton("CreateNew", `{vape.Directory}/assets/new/add.png`, "CREATE NEW", true, "Create a new profile", 2)
+		    local CreateButton: TextButton = AddRowButton("CreateNew", `{cakeware.Directory}/assets/new/add.png`, "CREATE NEW", true, "Create a new profile", 2)
 		
 		    local NewProfile: Frame = Instance.new("Frame")
 		    NewProfile.BackgroundColor3 = UIPallet.Main
@@ -5791,7 +5798,7 @@ Components = {
 		    local BackIcon: ImageLabel = Instance.new("ImageLabel")
 		    BackIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		    BackIcon.BackgroundTransparency = 1
-		    BackIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/back.png`)
+		    BackIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/back.png`)
 		    BackIcon.ImageColor3 = UIPallet.Text
 		    BackIcon.Position = UDim2.fromScale(0.5, 0.5)
 		    BackIcon.Size = UDim2.fromScale(1, 1)
@@ -5820,7 +5827,7 @@ Components = {
 		    NewArrowButton.Parent = NewProfile
 		    local NewArrow: ImageLabel = Instance.new("ImageLabel")
 		    NewArrow.BackgroundTransparency = 1
-		    NewArrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/expandup.png`)
+		    NewArrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandup.png`)
 		    NewArrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		    NewArrow.Name = "Arrow"
 		    NewArrow.Position = UDim2.fromOffset(20, 19)
@@ -5852,7 +5859,7 @@ Components = {
 		    CountLabel.RichText = true
 		    CountLabel.Size = UDim2.fromOffset(150, 16)
 		    CountLabel.Text = ""
-		    CountLabel.TextColor3 = VapeColors.Muted
+		    CountLabel.TextColor3 = CakewareColors.Muted
 		    CountLabel.TextSize = 12
 		    CountLabel.TextXAlignment = Enum.TextXAlignment.Left
 		    CountLabel.ZIndex = 4
@@ -5866,7 +5873,7 @@ Components = {
 		    EditAll.Position = UDim2.new(1, -60, 0, 94)
 		    EditAll.Size = UDim2.fromOffset(50, 16)
 		    EditAll.Text = "edit all"
-		    EditAll.TextColor3 = VapeColors.Secondary
+		    EditAll.TextColor3 = CakewareColors.Secondary
 		    EditAll.TextSize = 12
 		    EditAll.TextXAlignment = Enum.TextXAlignment.Right
 		    EditAll.ZIndex = 4
@@ -5896,7 +5903,7 @@ Components = {
 		
 		    local function ListModules(Query: string, AffectedOnly: boolean)
 		        local List = {}
-		        for Name: string, v: any in vape.Modules do
+		        for Name: string, v: any in cakeware.Modules do
 		            local Rank: number = v.Bind.Keys[1] and 1 or (v.Enabled and 2 or 3)
 		            if (Rank < 3 or not AffectedOnly) and (Query == "" or tostring(Name):lower():find(Query, 1, true)) then
 		                table.insert(List, {Name = tostring(Name), Module = v, Rank = Rank})
@@ -5916,7 +5923,7 @@ Components = {
 		    local function AddModuleChip(Row, Text, Width, Offset, Accent)
 		        local Chip: Frame = Instance.new("Frame")
 		        Chip.AnchorPoint = Vector2.new(1, 0.5)
-		        Chip.BackgroundColor3 = Accent and AccentColor() or VapeColors.Outline
+		        Chip.BackgroundColor3 = Accent and AccentColor() or CakewareColors.Outline
 		        Chip.BackgroundTransparency = Accent and 0 or 0.5
 		        Chip.BorderSizePixel = 0
 		        Chip.Name = "Chip"
@@ -5931,7 +5938,7 @@ Components = {
 		        ChipText.Name = "Text"
 		        ChipText.Size = UDim2.fromScale(1, 1)
 		        ChipText.Text = Text
-		        ChipText.TextColor3 = Accent and AccentTextColor() or VapeColors.Secondary
+		        ChipText.TextColor3 = Accent and AccentTextColor() or CakewareColors.Secondary
 		        ChipText.TextSize = 10
 		        ChipText.ZIndex = 6
 		        ChipText.Parent = Chip
@@ -5942,7 +5949,7 @@ Components = {
 		    local RefreshId: number = 0
 		
 		    local function RefreshModules()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -5966,7 +5973,7 @@ Components = {
 		            local Offset: number = 12
 		            local Row: TextButton = Instance.new("TextButton")
 		            Row.AutoButtonColor = false
-		            Row.BackgroundColor3 = VapeColors.Panel
+		            Row.BackgroundColor3 = CakewareColors.Panel
 		            Row.BorderSizePixel = 0
 		            Row.LayoutOrder = i
 		            Row.Name = v.Name
@@ -5978,7 +5985,7 @@ Components = {
 		            AddCorner(Row, UDim.new(0, 3))
 		            local RowStroke: UIStroke = Instance.new("UIStroke")
 		            RowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		            RowStroke.Color = VapeColors.Outline
+		            RowStroke.Color = CakewareColors.Outline
 		            RowStroke.Enabled = false
 		            RowStroke.Thickness = 2
 		            RowStroke.Transparency = 0.2
@@ -5990,7 +5997,7 @@ Components = {
 		            Label.Position = UDim2.fromOffset(10, 0)
 		            Label.Size = UDim2.new(1, -50, 1, 0)
 		            Label.Text = v.Name
-		            Label.TextColor3 = VapeColors.Primary
+		            Label.TextColor3 = CakewareColors.Primary
 		            Label.TextSize = 14
 		            Label.TextTruncate = Enum.TextTruncate.AtEnd
 		            Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -6035,7 +6042,7 @@ Components = {
 		    AddShadow(Editor)
 		    AddCorner(Editor)
 		    AddDragHandler(Editor)
-		    table.insert(vape.Windows, Editor)
+		    table.insert(cakeware.Windows, Editor)
 		
 		    local EditorSide: Frame = Instance.new("Frame")
 		    EditorSide.BackgroundColor3 = Color.Light(UIPallet.Main, 0.02)
@@ -6079,7 +6086,7 @@ Components = {
 		    SearchStroke.Parent = SearchBackground
 		    local SearchIcon: ImageLabel = Instance.new("ImageLabel")
 		    SearchIcon.BackgroundTransparency = 1
-		    SearchIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/search.png`)
+		    SearchIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/search.png`)
 		    SearchIcon.ImageColor3 = Color3.fromRGB(122, 122, 122)
 		    SearchIcon.Name = "Icon"
 		    SearchIcon.Position = UDim2.fromOffset(12, 9)
@@ -6139,7 +6146,7 @@ Components = {
 		    EditorCount.RichText = true
 		    EditorCount.Size = UDim2.fromOffset(160, 24)
 		    EditorCount.Text = ""
-		    EditorCount.TextColor3 = VapeColors.Muted
+		    EditorCount.TextColor3 = CakewareColors.Muted
 		    EditorCount.TextSize = 13
 		    EditorCount.TextXAlignment = Enum.TextXAlignment.Left
 		    EditorCount.Parent = EditorSide
@@ -6152,7 +6159,7 @@ Components = {
 		    ResetAll.Position = UDim2.fromOffset(158, 101)
 		    ResetAll.Size = UDim2.fromOffset(70, 24)
 		    ResetAll.Text = "Reset all"
-		    ResetAll.TextColor3 = VapeColors.Secondary
+		    ResetAll.TextColor3 = CakewareColors.Secondary
 		    ResetAll.TextSize = 12
 		    ResetAll.TextXAlignment = Enum.TextXAlignment.Right
 		    ResetAll.Parent = EditorSide
@@ -6239,7 +6246,7 @@ Components = {
 		    SettingsCaption.Position = UDim2.fromOffset(260, 56)
 		    SettingsCaption.Size = UDim2.fromOffset(200, 14)
 		    SettingsCaption.Text = "SETTINGS"
-		    SettingsCaption.TextColor3 = VapeColors.Muted
+		    SettingsCaption.TextColor3 = CakewareColors.Muted
 		    SettingsCaption.TextSize = 12
 		    SettingsCaption.TextXAlignment = Enum.TextXAlignment.Left
 		    SettingsCaption.Visible = false
@@ -6313,7 +6320,7 @@ Components = {
 		        Gap.Parent = Ring
 		        local Head: ImageLabel = Instance.new("ImageLabel")
 		        Head.BackgroundTransparency = 1
-		        Head.Image = GetVapeAsset(`{vape.Directory}/assets/new/range.png`)
+		        Head.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/range.png`)
 		        Head.ImageColor3 = RingStroke.Color
 		        Head.Name = "Head"
 		        Head.Position = UDim2.fromOffset(7, -1)
@@ -6410,7 +6417,7 @@ Components = {
 		
 		    local function AddDragInput(Row, Track, Callback)
 		        Row.InputBegan:Connect(function(Input: InputObject)
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -6423,7 +6430,7 @@ Components = {
 		
 		            Callback(math.clamp((Input.Position.X - Track.AbsolutePosition.X) / Track.AbsoluteSize.X, 0, 1), true)
 		            local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -6506,7 +6513,7 @@ Components = {
 		        elseif Option.Type == "Targets" then
 		            Option:Load(Option.Default)
 		        end
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		    end
 		
 		    local SelectedModule
@@ -6545,7 +6552,7 @@ Components = {
 		
 		        Pill.MouseButton1Click:Connect(function()
 		            Option:Toggle()
-		            vape:QueueSave()
+		            cakeware:QueueSave()
 		
 		            Tween:Tween(Pill, UIPallet.Tween, {
 		                BackgroundColor3 = Option.Enabled and AccentColor() or Color.Light(UIPallet.Main, 0.14)
@@ -6614,7 +6621,7 @@ Components = {
 		        AddDragInput(Row, Track, function(Ratio: number?, _, Final: boolean?)
 		            if Final then
 		                Option:SetValue(Option.Value, nil, true)
-		                vape:QueueSave()
+		                cakeware:QueueSave()
 		                if HadReset == IsDefault(Option) then
 		                    RefreshSettings()
 		                end
@@ -6649,7 +6656,7 @@ Components = {
 		        Arrow.Name = "Arrow"
 		        Arrow.Position = UDim2.fromOffset(339 - MaxWidth, 12)
 		        Arrow.Size = UDim2.fromOffset(12, 6)
-		        Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/rangearrow.png`)
+		        Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rangearrow.png`)
 		        Arrow.ImageColor3 = Color.Light(UIPallet.Main, 0.2)
 		        Arrow.Parent = Row
 		        local MinValue: TextLabel = AddValueLabel(Row, Option.ValueMin, 4)
@@ -6666,7 +6673,7 @@ Components = {
 		            local Knob: ImageLabel = Instance.new("ImageLabel")
 		            Knob.AnchorPoint = Vector2.new(0.5, 0.5)
 		            Knob.BackgroundTransparency = 1
-		            Knob.Image = GetVapeAsset(`{vape.Directory}/assets/new/range.png`)
+		            Knob.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/range.png`)
 		            Knob.ImageColor3 = AccentColor()
 		            Knob.Name = Name
 		            Knob.Position = UDim2.fromScale(Edge, 0.5)
@@ -6703,7 +6710,7 @@ Components = {
 		        local EditingMax: boolean = false
 		        AddDragInput(Row, Track, function(Ratio: number?, Began: boolean?, Final: boolean?)
 		            if Final then
-		                vape:QueueSave()
+		                cakeware:QueueSave()
 		                if HadReset == IsDefault(Option) then
 		                    RefreshSettings()
 		                end
@@ -6767,7 +6774,7 @@ Components = {
 		        Title.Parent = Button
 		        local Arrow: ImageLabel = Instance.new("ImageLabel")
 		        Arrow.BackgroundTransparency = 1
-		        Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/expandright.png`)
+		        Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandright.png`)
 		        Arrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		        Arrow.Name = "Arrow"
 		        Arrow.Position = UDim2.new(1, -17, 0, 11)
@@ -6835,7 +6842,7 @@ Components = {
 		            end)
 		            Choice.MouseButton1Click:Connect(function()
 		                Option:SetValue(v, true)
-		                vape:QueueSave()
+		                cakeware:QueueSave()
 		                ExpandedOption = nil
 		                RefreshSettings()
 		            end)
@@ -6863,7 +6870,7 @@ Components = {
 		            local Icon: ImageLabel = Instance.new("ImageLabel")
 		            Icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		            Icon.BackgroundTransparency = 1
-		            Icon.Image = GetVapeAsset(Asset)
+		            Icon.Image = GetCakewareAsset(Asset)
 		            Icon.ImageColor3 = Toggle.Enabled and AccentTextColor() or Color3.fromRGB(171, 171, 171)
 		            Icon.Name = "Icon"
 		            Icon.Position = UDim2.fromScale(0.5, 0.5)
@@ -6873,13 +6880,13 @@ Components = {
 		
 		            Tab.MouseButton1Click:Connect(function()
 		                Toggle:Toggle()
-		                vape:QueueSave()
+		                cakeware:QueueSave()
 		                RefreshSettings()
 		            end)
 		        end
 		
-		        AddTargetTab("Players", Option.Players, `{vape.Directory}/assets/new/targetplayers1.png`, UDim2.fromOffset(15, 16), 12)
-		        AddTargetTab("NPCs", Option.NPCs, `{vape.Directory}/assets/new/targetnpc1.png`, UDim2.fromOffset(12, 16), 79)
+		        AddTargetTab("Players", Option.Players, `{cakeware.Directory}/assets/new/targetplayers1.png`, UDim2.fromOffset(15, 16), 12)
+		        AddTargetTab("NPCs", Option.NPCs, `{cakeware.Directory}/assets/new/targetnpc1.png`, UDim2.fromOffset(12, 16), 79)
 		
 		        local function AddTargetToggle(Name: string, Toggle, Y: number)
 		            local Label: TextLabel = Instance.new("TextLabel")
@@ -6900,7 +6907,7 @@ Components = {
 		            Knob.ZIndex = 11
 		            Pill.MouseButton1Click:Connect(function()
 		                Toggle:Toggle()
-		                vape:QueueSave()
+		                cakeware:QueueSave()
 		                RefreshSettings()
 		            end)
 		        end
@@ -6948,7 +6955,7 @@ Components = {
 		        AddCorner(Tag, UDim.new(0, 6))
 		        local TagIcon: ImageLabel = Instance.new("ImageLabel")
 		        TagIcon.BackgroundTransparency = 1
-		        TagIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/targetstab.png`)
+		        TagIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/targetstab.png`)
 		        TagIcon.ImageColor3 = Color3.fromRGB(171, 171, 171)
 		        TagIcon.Name = "Icon"
 		        TagIcon.Position = UDim2.fromOffset(14, 9)
@@ -7034,7 +7041,7 @@ Components = {
 		        Icon.Name = "Icon"
 		        Icon.Position = UDim2.fromOffset(14, 14)
 		        Icon.Size = UDim2.fromOffset(14, 12)
-		        Icon.Image = Option.Icon or GetVapeAsset(`{vape.Directory}/assets/new/allowedicon.png`)
+		        Icon.Image = Option.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/allowedicon.png`)
 		        Icon.Parent = Card
 		        local Title: TextLabel = Instance.new("TextLabel")
 		        Title.BackgroundTransparency = 1
@@ -7150,7 +7157,7 @@ Components = {
 		            local Option = v.Option
 		            if Option.Type == "Toggle" then
 		                local SubList = Following and Following.Option.Type == "TextList"
-		                AddToggleRow(v, i, SubList and (Following.Option.Icon or GetVapeAsset(`{vape.Directory}/assets/new/allowedicon.png`)) or nil)
+		                AddToggleRow(v, i, SubList and (Following.Option.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/allowedicon.png`)) or nil)
 		                Y += 30
 		            elseif Option.Type == "Slider" then
 		                AddSliderRow(v, i)
@@ -7211,7 +7218,7 @@ Components = {
 		        local Chevron: ImageLabel = Instance.new("ImageLabel")
 		        Chevron.AnchorPoint = Vector2.new(1, 0.5)
 		        Chevron.BackgroundTransparency = 1
-		        Chevron.Image = GetVapeAsset(`{vape.Directory}/assets/new/expandright.png`)
+		        Chevron.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandright.png`)
 		        Chevron.ImageColor3 = Color3.fromRGB(122, 122, 122)
 		        Chevron.Name = "Chevron"
 		        Chevron.Position = UDim2.new(1, -12, 0.5, 0)
@@ -7270,7 +7277,7 @@ Components = {
 		        local Active = GetModules()
 		        EditorCount.Text = `<font color="rgb(209,209,209)">{#ListModules("", true)}</font> AFFECTED MODULES`
 		
-		        if SelectedName and not vape.Modules[SelectedName] then
+		        if SelectedName and not cakeware.Modules[SelectedName] then
 		            SelectedName = nil
 		            SelectedModule = nil
 		        end
@@ -7284,13 +7291,13 @@ Components = {
 		    end
 		
 		    function OpenEditor(Target)
-		        EditorTitle.Text = vape.Profile or "Profile"
+		        EditorTitle.Text = cakeware.Profile or "Profile"
 		        SearchBox.Text = ""
 		        ExpandedOption = nil
 		
 		        local Active = GetModules()
 		        SelectedName = typeof(Target) == "string" and Target or (Active[1] and Active[1].Name)
-		        SelectedModule = SelectedName and vape.Modules[SelectedName]
+		        SelectedModule = SelectedName and cakeware.Modules[SelectedName]
 		
 		        RefreshEditor()
 		        Editor.Position = UDim2.new(0.5, -336, 0.5, -190)
@@ -7373,11 +7380,11 @@ Components = {
 		        NewProfile.Visible = false
 		    end)
 		
-		    local PublicButton: TextButton = AddRowButton("Public", `{vape.Directory}/assets/new/profileworld.png`, "PUBLIC", false, "Browse public profiles", 1)
+		    local PublicButton: TextButton = AddRowButton("Public", `{cakeware.Directory}/assets/new/profileworld.png`, "PUBLIC", false, "Browse public profiles", 1)
 		    PublicButton.Position = UDim2.new(1, -PublicButton.Size.X.Offset, 0, PublicButton.Position.Y.Offset)
 		
 		    PublicButton.MouseButton1Click:Connect(function()
-		        local Public = vape.PublicProfiles
+		        local Public = cakeware.PublicProfiles
 		        if not Public then return end
 		        Public.Window.Position = UDim2.new(0.5, -356, 0.5, -214)
 		        Public.Window.Visible = true
@@ -7406,9 +7413,9 @@ Components = {
 		    }, nil, Profile)
 		    Profile.Bind.Object.Position = UDim2.new(1, -30, 0, 7)
 		    Profile.Bind.Triggered:Connect(function(IsPressed: boolean)
-		        if IsPressed and vape.Profile ~= Value then
-		            vape:Save(Value)
-		            vape:Load(true)
+		        if IsPressed and cakeware.Profile ~= Value then
+		            cakeware:Save(Value)
+		            cakeware:Load(true)
 		            self:ChangeValue()
 		        end
 		    end)
@@ -7429,8 +7436,8 @@ Components = {
 		                    Profile.Bind:Destroy()
 		                    table.remove(self.List, Index)
 		
-		                    if isfile(`{vape.Directory}/profiles/{Value}{vape.Place}.txt`) and delfile then
-		                        delfile(`{vape.Directory}/profiles/{Value}{vape.Place}.txt`)
+		                    if isfile(`{cakeware.Directory}/profiles/{Value}{cakeware.Place}.txt`) and delfile then
+		                        delfile(`{cakeware.Directory}/profiles/{Value}{cakeware.Place}.txt`)
 		                    end
 		                end
 		            else
@@ -7459,7 +7466,7 @@ Components = {
 		    table.clear(self.Objects)
 		    self.Selected = nil
 		
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -7498,14 +7505,14 @@ Components = {
 		            DotsButton.Parent = Object
 		            local Dots: ImageLabel = Instance.new("ImageLabel")
 		            Dots.BackgroundTransparency = 1
-		            Dots.Image = GetVapeAsset(`{vape.Directory}/assets/new/settingdots.png`)
+		            Dots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		            Dots.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		            Dots.Name = "Dots"
 		            Dots.Position = UDim2.fromOffset(11, 9)
 		            Dots.Size = UDim2.fromOffset(3, 16)
 		            Dots.Parent = DotsButton
 		            Entry.Bind:SetParent(Object)
-		            Entry.Enabled = Entry.Name == vape.Profile
+		            Entry.Enabled = Entry.Name == cakeware.Profile
 		
 		            DotsButton.MouseButton1Click:Connect(function()
 		                if not Entry.Enabled then
@@ -7526,8 +7533,8 @@ Components = {
 		            end)
 		
 		            Object.MouseButton1Click:Connect(function()
-		                vape:Save(Entry.Name)
-		                vape:Load(true)
+		                cakeware:Save(Entry.Name)
+		                cakeware:Load(true)
 		                self:ChangeValue()
 		            end)
 		
@@ -7593,7 +7600,7 @@ Components = {
 		            Close.AutoButtonColor = false
 		            Close.BackgroundColor3 = Color3.new(1, 1, 1)
 		            Close.BackgroundTransparency = 1
-		            Close.Image = GetVapeAsset(`{vape.Directory}/assets/new/closetiny.png`)
+		            Close.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closetiny.png`)
 		            Close.ImageColor3 = Color.Light(UIPallet.Text, 0.2)
 		            Close.ImageTransparency = 0.5
 		            Close.Position = UDim2.new(1, -27, 0, 8)
@@ -7649,7 +7656,7 @@ Components = {
 		    end
 		
 		    if not SkipGUI then
-		        vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		        cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		    end
 		end
 		
@@ -7660,15 +7667,15 @@ Components = {
 		        end
 		    end
 		
-		    AddButton.ImageColor3 = IsRainbow and Color3.fromHSV(vape:Color(Hue % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		    AddButton.ImageColor3 = IsRainbow and Color3.fromHSV(cakeware:Color(Hue % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		
 		    for _, v: (Color3?, Color3?) -> () in RowPaints do
-		        v(AddButton.ImageColor3, vape.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or vape:TextColor(Hue, Sat, Val))
+		        v(AddButton.ImageColor3, cakeware.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or cakeware:TextColor(Hue, Sat, Val))
 		    end
 		
 		    if self.Selected then
-		        self.Selected.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color(Hue % 1)) or Color3.fromHSV(Hue, Sat, Val)
-		        self.Selected.Title.TextColor3 = vape.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or vape:TextColor(Hue, Sat, Val)
+		        self.Selected.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color(Hue % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        self.Selected.Title.TextColor3 = cakeware.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or cakeware:TextColor(Hue, Sat, Val)
 		        self.Selected.Dots.Dots.ImageColor3 = self.Selected.Title.TextColor3
 		        self.Selected.Bind.Icon.ImageColor3 = self.Selected.Title.TextColor3
 		        self.Selected.Bind.TextLabel.TextColor3 = self.Selected.Title.TextColor3
@@ -7681,7 +7688,7 @@ Components = {
 		    Arrow.Rotation = self.Expanded and 0 or 180
 		    Window.Size = UDim2.fromOffset(220, self.Expanded and math.min(51 + WindowList.AbsoluteContentSize.Y / Scale.Scale, 611) or 45)
 		    Divider.Visible = Children.CanvasPosition.Y > 10 and Children.Visible
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:ShowSettings(State: boolean?)
@@ -7697,11 +7704,11 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    vape:LoadOptions(self, Data.Options)
+		    cakeware:LoadOptions(self, Data.Options)
 		
 		    if Data.Enabled then
 		        self.Button:Toggle()
@@ -7738,7 +7745,7 @@ Components = {
 		        Expanded = self.Expanded,
 		        List = self.List,
 		        ListEnabled = self.ListEnabled,
-		        Options = vape:SaveOptions(self),
+		        Options = cakeware:SaveOptions(self),
 		        Position = {
 		            X = Window.Position.X.Offset,
 		            Y = Window.Position.Y.Offset
@@ -7818,7 +7825,7 @@ Components = {
 		end)
 		
 		Children:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -7838,7 +7845,7 @@ Components = {
 		end)
 		
 		Window.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -7848,7 +7855,7 @@ Components = {
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -7859,14 +7866,14 @@ Components = {
 		end)
 		
 		WindowListTwo:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    ChildrenTwo.Size = UDim2.fromOffset(220, WindowListTwo.AbsoluteContentSize.Y / Scale.Scale)
 		end)
 		
-		Component.Button = vape.Categories.Main:CreateGUIButton({
+		Component.Button = cakeware.Categories.Main:CreateGUIButton({
 		    Name = Props.Name,
 		    Icon = Props.CategoryIcon,
 		    Size = Props.CategorySize,
@@ -7874,7 +7881,7 @@ Components = {
 		})
 		
 		Component.Object = Window
-		vape.Categories[Props.Name] = Component
+		cakeware.Categories[Props.Name] = Component
 		
 		return Component
 	end,
@@ -7939,7 +7946,7 @@ Components = {
 		    AddCorner(Knob, UDim.new(1, 0))
 		
 		    ColorSliderCustom.InputBegan:Connect(function(Input: InputObject)
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -7949,7 +7956,7 @@ Components = {
 		        then
 		            local ReleaseConnection
 		            local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -8061,7 +8068,7 @@ Components = {
 		AddCorner(Knob, UDim.new(1, 0))
 		local Preview: ImageButton = Instance.new("ImageButton")
 		Preview.BackgroundTransparency = 1
-		Preview.Image = GetVapeAsset(`{vape.Directory}/assets/new/colorpreview.png`)
+		Preview.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/colorpreview.png`)
 		Preview.ImageColor3 = Color3.fromHSV(Component.Hue, Component.Sat, Component.Value)
 		Preview.ImageTransparency = 1 - Component.Opacity
 		Preview.Position = UDim2.new(1, -22, 0, 10)
@@ -8075,7 +8082,7 @@ Components = {
 		Expand.Parent = ColorSlider
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/downexpandslider.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/downexpandslider.png`)
 		Icon.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
 		Icon.Position = UDim2.fromOffset(4, 4)
 		Icon.Size = UDim2.fromOffset(10, 5)
@@ -8088,18 +8095,18 @@ Components = {
 		Rainbow.Parent = ColorSlider
 		local Ring1: ImageLabel = Instance.new("ImageLabel")
 		Ring1.BackgroundTransparency = 1
-		Ring1.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_1.png`)
+		Ring1.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_1.png`)
 		Ring1.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Ring1.Size = UDim2.fromOffset(12, 12)
 		Ring1.Parent = Rainbow
 		local Ring2: ImageLabel = Instance.fromExisting(Ring1)
-		Ring2.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_2.png`)
+		Ring2.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_2.png`)
 		Ring2.Parent = Rainbow
 		local Ring3: ImageLabel = Instance.fromExisting(Ring1)
-		Ring3.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_3.png`)
+		Ring3.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_3.png`)
 		Ring3.Parent = Rainbow
 		local Ring4: ImageLabel = Instance.fromExisting(Ring1)
-		Ring4.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_4.png`)
+		Ring4.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_4.png`)
 		Ring4.Parent = Rainbow
 		Props.Function = Props.Function or function() end
 		
@@ -8119,7 +8126,7 @@ Components = {
 		}))
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8148,7 +8155,7 @@ Components = {
 		end
 		
 		function Component:SetValue(Hue: number?, Sat: number?, Val: number?, Opacity: number?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8205,14 +8212,14 @@ Components = {
 		    end
 		
 		    if not self.Rainbow then
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		    end
 		
 		    Props.Function(self.Hue, self.Sat, self.Value, self.Opacity)
 		end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8220,18 +8227,18 @@ Components = {
 		    HexLabel.Text = self.Rainbow and "RAINBOW" or HexColor.Format(Color3.fromHSV(self.Hue, self.Sat, self.Value))
 		
 		    if self.Rainbow then
-		        table.insert(vape.RainbowSliders, self)
+		        table.insert(cakeware.RainbowSliders, self)
 		
 		        Ring1.ImageColor3 = Color3.fromRGB(5, 127, 100)
 		        task.delay(0.1, function()
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
 		            if not self.Rainbow then return end
 		            Ring2.ImageColor3 = Color3.fromRGB(228, 125, 43)
 		            task.delay(0.1, function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -8240,21 +8247,21 @@ Components = {
 		            end)
 		        end)
 		    else
-		        local Index: number? = table.find(vape.RainbowSliders, self)
+		        local Index: number? = table.find(cakeware.RainbowSliders, self)
 		        if Index then
-		            table.remove(vape.RainbowSliders, Index)
+		            table.remove(cakeware.RainbowSliders, Index)
 		        end
 		
 		        Ring3.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		        task.delay(0.1, function()
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
 		            if self.Rainbow then return end
 		            Ring2.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		            task.delay(0.1, function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -8264,7 +8271,7 @@ Components = {
 		        end)
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		Preview.MouseButton1Click:Connect(function()
@@ -8278,7 +8285,7 @@ Components = {
 		
 		local DoubleClick: number = os.clock()
 		ColorSlider.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8288,7 +8295,7 @@ Components = {
 		    then
 		        local ReleaseConnection
 		        local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -8441,7 +8448,7 @@ Components = {
 		AddCorner(Button, UDim.new(0, 6))
 		local Arrow: ImageLabel = Instance.new("ImageLabel")
 		Arrow.BackgroundTransparency = 1
-		Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/expandarrow.png`)
+		Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
 		Arrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
 		Arrow.Position = UDim2.new(1, -17, 0, 11)
 		Arrow.Rotation = 90
@@ -8451,7 +8458,7 @@ Components = {
 		local DropdownChildren: Frame?
 		
 		function Component:Change(List: {string}?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8462,7 +8469,7 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8478,7 +8485,7 @@ Components = {
 		end
 		
 		function Component:SetValue(Value, IsClick: boolean?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8492,7 +8499,7 @@ Components = {
 		        Dropdown.Size = UDim2.new(1, 0, 0, 40)
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(self.Value, IsClick)
 		end
 		
@@ -8562,7 +8569,7 @@ Components = {
 	end,
 	Font = function(Props, Children, API)
 		local Fonts: {string} = {
-		    Props.Default or "Vape",
+		    Props.Default or "cakeware",
 		    "Custom"
 		}
 		
@@ -8573,7 +8580,7 @@ Components = {
 		end
 		
 		local Component = {
-		    Value = Fonts[1] == "Vape" and UIPallet.Font or Font.fromEnum(Enum.Font[Fonts[1]])
+		    Value = Fonts[1] == "cakeware" and UIPallet.Font or Font.fromEnum(Enum.Font[Fonts[1]])
 		}
 		local FontDropdown
 		local FontBox
@@ -8584,7 +8591,7 @@ Components = {
 		    List = Fonts,
 		    Function = function(Val: string)
 		        FontBox.Object.Visible = Val == "Custom" and FontDropdown.Object.Visible
-		        if Val == "Vape" then
+		        if Val == "cakeware" then
 		            Component.Value = UIPallet.Font
 		            Props.Function(Component.Value)
 		        elseif Val ~= "Custom" then
@@ -8642,21 +8649,17 @@ Components = {
 		AddBlur(Window)
 		AddCorner(Window)
 		AddDragHandler(Window)
-		local Logo: ImageLabel = Instance.new("ImageLabel")
-		Logo.BackgroundTransparency = 1
-		Logo.Image = GetVapeAsset(`{vape.Directory}/assets/new/vapelogomini.png`)
-		Logo.ImageColor3 = select(3, UIPallet.Main:ToHSV()) > 0.5 and UIPallet.Text or Color3.new(1, 1, 1)
-		Logo.Name = "VapeLogo"
-		Logo.Position = UDim2.fromOffset(12, 11)
-		Logo.Size = UDim2.fromOffset(55, 16)
+		local Icon: ImageLabel = Instance.new("ImageLabel")
+		Icon.BackgroundTransparency = 1
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`) or ""
+		Icon.Position = UDim2.fromOffset(8, 4)
+		Icon.Size = UDim2.fromOffset(30, 30)
+		Icon.Visible = Icon.Image ~= ""
+		Icon.Parent = Window
+		local Logo, LogoAccent = CreateWordmark(18)
+		Logo.TextColor3 = select(3, UIPallet.Main:ToHSV()) > 0.5 and UIPallet.Text or Color3.new(1, 1, 1)
+		Logo.Position = UDim2.fromOffset(Icon.Visible and 41 or 12, 10)
 		Logo.Parent = Window
-		local V4Logo: ImageLabel = Instance.new("ImageLabel")
-		V4Logo.BackgroundTransparency = 1
-		V4Logo.Image = GetVapeAsset(`{vape.Directory}/assets/new/v4mini.png`)
-		V4Logo.Name = "V4Logo"
-		V4Logo.Position = UDim2.new(1, -1, 0, 0)
-		V4Logo.Size = UDim2.fromOffset(23, 16)
-		V4Logo.Parent = Logo
 		local Children: Frame = Instance.new("Frame")
 		Children.BackgroundTransparency = 1
 		Children.Position = UDim2.fromOffset(0, 37)
@@ -8676,19 +8679,26 @@ Components = {
 		AddTooltip(SettingsButton, "Open settings")
 		local SettingsIcon: ImageLabel = Instance.new("ImageLabel")
 		SettingsIcon.BackgroundTransparency = 1
-		SettingsIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/settings.png`)
+		SettingsIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settings.png`)
 		SettingsIcon.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		SettingsIcon.Position = UDim2.fromOffset(15, 12)
 		SettingsIcon.Size = UDim2.fromOffset(14, 14)
 		SettingsIcon.Parent = SettingsButton
-		local Discord: ImageButton = Instance.new("ImageButton")
-		Discord.BackgroundTransparency = 1
-		Discord.Image = GetVapeAsset(`{vape.Directory}/assets/new/discord.png`)
-		Discord.Name = "Discord"
-		Discord.Position = UDim2.new(1, -56, 0, 11)
-		Discord.Size = UDim2.fromOffset(16, 16)
-		Discord.Parent = Window
-		AddTooltip(Discord, "Join discord")
+		local Invite = cakeware.DiscordInvite
+		if Invite and Invite ~= "" and setclipboard then
+		    local Discord: ImageButton = Instance.new("ImageButton")
+		    Discord.BackgroundTransparency = 1
+		    Discord.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/discord.png`)
+		    Discord.Name = "Discord"
+		    Discord.Position = UDim2.new(1, -56, 0, 11)
+		    Discord.Size = UDim2.fromOffset(16, 16)
+		    Discord.Parent = Window
+		    AddTooltip(Discord, "copy discord invite")
+		    Discord.MouseButton1Click:Connect(function()
+		        setclipboard(Invite)
+		        Tooltip.Text = "copied"
+		    end)
+		end
 		local Stroke: UIStroke = Instance.new("UIStroke")
 		Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		Stroke.Color = Color3.fromRGB(85, 85, 85)
@@ -8701,11 +8711,11 @@ Components = {
 		Component.Settings = SettingsPane
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
-		    V4Logo.ImageColor3 = Color3.fromHSV(Hue, Sat, Val)
+		    LogoAccent.TextColor3 = Color3.fromHSV(Hue, Sat, Val)
 		
 		    for _, Button: any in self.Buttons do
 		        if Button.Enabled then
-		            Button.Object.TextColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (Button.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		            Button.Object.TextColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (Button.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		
 		            if Button.Icon then
 		                Button.Icon.ImageColor3 = Button.Object.TextColor3
@@ -8715,12 +8725,12 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    for Name: string, PaneData: any in Data.Settings do
-		        local Pane = vape.Settings[Name]
+		        local Pane = cakeware.Settings[Name]
 		        if Pane then
 		            Pane:Load(PaneData)
 		        end
@@ -8740,7 +8750,7 @@ Components = {
 		        Settings = {}
 		    }
 		
-		    for Name: string, Pane: any in vape.Settings do
+		    for Name: string, Pane: any in cakeware.Settings do
 		        Pane:Save(Data.Main.Settings)
 		    end
 		end
@@ -8750,44 +8760,6 @@ Components = {
 		        return Constructor(Properties, Children, Component)
 		    end
 		end
-		
-		Discord.MouseButton1Click:Connect(function()
-		    task.spawn(function()
-		        local Body: string = HttpService:JSONEncode({
-		            nonce = HttpService:GenerateGUID(false),
-		            args = {
-		                invite = {code = "catvape"},
-		                code = "catvape"
-		            },
-		            cmd = "INVITE_BROWSER"
-		        })
-		
-		        for i: number = 1, 14 do
-		            task.spawn(function()
-		                pcall(function()
-		                    request({
-		                        Method = "POST",
-		                        Url = `http://127.0.0.1:64{53 + i}/rpc?v=1`,
-		                        Headers = {
-		                            ["Content-Type"] = "application/json",
-		                            Origin = "https://discord.com"
-		                        },
-		                        Body = Body
-		                    })
-		                end)
-		            end)
-		        end
-		    end)
-		
-		    task.spawn(function()
-		        if vape.ThreadFix then
-		            setthreadidentity(8)
-		        end
-		
-		        Tooltip.Text = "Copied!"
-		        setclipboard("https://discord.gg/catvape")
-		    end)
-		end)
 		
 		SettingsButton.MouseEnter:Connect(function()
 		    SettingsIcon.ImageColor3 = UIPallet.Text
@@ -8802,7 +8774,7 @@ Components = {
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -8814,7 +8786,7 @@ Components = {
 		    end
 		end)
 		
-		vape.Categories.Main = Component
+		cakeware.Categories.Main = Component
 		
 		return Component
 	end,
@@ -8863,12 +8835,12 @@ Components = {
 		    Label.TextSize = 12
 		    Label.Parent = Button
 		    AddCorner(Label)
-		    vape.ProfileLabel = Label
+		    cakeware.ProfileLabel = Label
 		end
 		
 		local Arrow: ImageLabel = Instance.new("ImageLabel")
 		Arrow.BackgroundTransparency = 1
-		Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/expandarrow.png`)
+		Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
 		Arrow.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Arrow.Name = "Arrow"
 		Arrow.Position = UDim2.new(1, -20, 0, 16)
@@ -8887,14 +8859,14 @@ Components = {
 		            Position = UDim2.new(1, self.Enabled and -14 or -20, 0, 16)
 		        })
 		
-		        Button.TextColor3 = self.Enabled and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or UIPallet.Text
+		        Button.TextColor3 = self.Enabled and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or UIPallet.Text
 		        if Icon then
 		            Icon.ImageColor3 = Button.TextColor3
 		        end
 		
 		        Button.BackgroundColor3 = Color.Light(UIPallet.Main, 0.02)
 		        Props.Window.Visible = self.Enabled
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		    else
 		        Props.Function()
 		    end
@@ -9026,7 +8998,7 @@ Components = {
 		    end
 		
 		    Slider.InputBegan:Connect(function(Input: InputObject)
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -9036,7 +9008,7 @@ Components = {
 		        then
 		            local ReleaseConnection
 		            local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -9113,7 +9085,7 @@ Components = {
 		end
 		local Preview: ImageButton = Instance.new("ImageButton")
 		Preview.BackgroundTransparency = 1
-		Preview.Image = GetVapeAsset(`{vape.Directory}/assets/new/colorpreview.png`)
+		Preview.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/colorpreview.png`)
 		Preview.ImageColor3 = Color3.fromHSV(Component.Hue, Component.Sat, Component.Value)
 		Preview.Position = UDim2.new(1, -22, 0, 10)
 		Preview.Size = UDim2.fromOffset(12, 12)
@@ -9137,7 +9109,7 @@ Components = {
 		Expand.Parent = Slider
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/downexpandslider.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/downexpandslider.png`)
 		Icon.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
 		Icon.Position = UDim2.fromOffset(4, 4)
 		Icon.Size = UDim2.fromOffset(10, 5)
@@ -9150,22 +9122,22 @@ Components = {
 		Rainbow.Parent = Slider
 		local Ring1: ImageLabel = Instance.new("ImageLabel")
 		Ring1.BackgroundTransparency = 1
-		Ring1.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_1.png`)
+		Ring1.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_1.png`)
 		Ring1.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Ring1.Size = UDim2.fromOffset(12, 12)
 		Ring1.Parent = Rainbow
 		local Ring2: ImageLabel = Instance.fromExisting(Ring1)
-		Ring2.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_2.png`)
+		Ring2.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_2.png`)
 		Ring2.Parent = Rainbow
 		local Ring3: ImageLabel = Instance.fromExisting(Ring1)
-		Ring3.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_3.png`)
+		Ring3.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_3.png`)
 		Ring3.Parent = Rainbow
 		local Ring4: ImageLabel = Instance.fromExisting(Ring1)
-		Ring4.Image = GetVapeAsset(`{vape.Directory}/assets/new/rainbow_4.png`)
+		Ring4.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rainbow_4.png`)
 		Ring4.Parent = Rainbow
 		local Knob: ImageLabel = Instance.new("ImageLabel")
 		Knob.BackgroundTransparency = 1
-		Knob.Image = GetVapeAsset(`{vape.Directory}/assets/new/theme.png`)
+		Knob.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/theme.png`)
 		Knob.ImageColor3 = Colors[4]
 		Knob.Name = "Knob"
 		Knob.Position = UDim2.fromOffset(ColorPositions[4] - 3, -5)
@@ -9188,13 +9160,13 @@ Components = {
 		    ColorSequenceKeypoint.new(1, Color3.fromHSV(Component.Hue, Component.Sat, 1))
 		}))
 		
-		local NormalKnob: string = GetVapeAsset(`{vape.Directory}/assets/new/theme.png`)
-		local RainbowKnob: string = GetVapeAsset(`{vape.Directory}/assets/new/customtheme.png`)
+		local NormalKnob: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/theme.png`)
+		local RainbowKnob: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/customtheme.png`)
 		local RainbowThread: thread?
 		local CurrentNotch: number?
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -9303,7 +9275,7 @@ Components = {
 		    end
 		
 		    if not self.Rainbow then
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		    end
 		
 		    Props.Function(self.Hue, self.Sat, self.Value)
@@ -9317,17 +9289,17 @@ Components = {
 		
 		    if self.Rainbow then
 		        Knob.Image = RainbowKnob
-		        table.insert(vape.RainbowSliders, self)
+		        table.insert(cakeware.RainbowSliders, self)
 		
 		        Ring1.ImageColor3 = Color3.fromRGB(5, 127, 100)
 		        RainbowThread = task.delay(0.1, function()
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
 		            Ring2.ImageColor3 = Color3.fromRGB(228, 125, 43)
 		            RainbowThread = task.delay(0.1, function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -9338,20 +9310,20 @@ Components = {
 		    else
 		        self:SetValue(nil, nil, nil, 4)
 		        Knob.Image = NormalKnob
-		        local Index: number? = table.find(vape.RainbowSliders, self)
+		        local Index: number? = table.find(cakeware.RainbowSliders, self)
 		        if Index then
-		            table.remove(vape.RainbowSliders, Index)
+		            table.remove(cakeware.RainbowSliders, Index)
 		        end
 		
 		        Ring3.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		        RainbowThread = task.delay(0.1, function()
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
 		            Ring2.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		            RainbowThread = task.delay(0.1, function()
-		                if vape.ThreadFix then
+		                if cakeware.ThreadFix then
 		                    setthreadidentity(8)
 		                end
 		
@@ -9361,7 +9333,7 @@ Components = {
 		        end)
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		Expand.MouseEnter:Connect(function()
@@ -9388,7 +9360,7 @@ Components = {
 		end)
 		
 		Slider.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -9398,7 +9370,7 @@ Components = {
 		    then
 		        local ReleaseConnection
 		        local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -9493,27 +9465,27 @@ Components = {
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if self.Enabled then
 		        Tween:Cancel(Holder)
-		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    end
 		end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    local IsRainbow: boolean = vape.GUIColor.Rainbow and vape.RainbowMode.Value ~= "Retro"
+		    local IsRainbow: boolean = cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro"
 		    self.Enabled = not self.Enabled
 		
 		    Tween:Tween(Holder, UIPallet.Tween, {
-		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(vape:Color((vape.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
+		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(cakeware:Color((cakeware.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
 		    })
 		
 		    Tween:Tween(Knob, UIPallet.Tween, {
 		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2)
 		    })
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(self.Enabled)
 		end
 		
@@ -9554,7 +9526,7 @@ Components = {
 		return Component
 	end,
 	LegitModule = function(Props, Children, API)
-		vape:Remove(Props.Name)
+		cakeware:Remove(Props.Name)
 		local Component = {
 		    Category = Props.Category or "Game",
 		    ConfigName = Props.ConfigName or Props.Name,
@@ -9577,7 +9549,7 @@ Components = {
 		    local Dash: Frame? = table.remove(Dashes)
 		    if not Dash then
 		        Dash = Instance.new("Frame")
-		        Dash.BackgroundColor3 = VapeColors.AccentHover
+		        Dash.BackgroundColor3 = CakewareColors.AccentHover
 		        Dash.BorderSizePixel = 0
 		    end
 		
@@ -9615,13 +9587,13 @@ Components = {
 		Button.Parent = Children
 		Component.Object = Button
 		AddTooltip(Button, Props.Tooltip, nil, function()
-		    return vape.LegitVisible
+		    return cakeware.LegitVisible
 		end)
 		AddCorner(Button)
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = Props.Icon or ""
-		Icon.ImageColor3 = VapeColors.Icon
+		Icon.ImageColor3 = CakewareColors.Icon
 		Icon.Name = "Icon"
 		Icon.Position = UDim2.fromOffset(18, 12)
 		Icon.Size = UDim2.fromOffset(16, 16)
@@ -9657,7 +9629,7 @@ Components = {
 		DotsButton.Parent = Button
 		local Dots: ImageLabel = Instance.new("ImageLabel")
 		Dots.BackgroundTransparency = 1
-		Dots.Image = GetVapeAsset(`{vape.Directory}/assets/new/overlaydots.png`)
+		Dots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/overlaydots.png`)
 		Dots.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Dots.Name = "Dots"
 		Dots.Position = UDim2.fromOffset(6, 6)
@@ -9697,7 +9669,7 @@ Components = {
 		Back.Size = UDim2.fromOffset(16, 16)
 		Back.Position = UDim2.fromOffset(11, 13)
 		Back.BackgroundTransparency = 1
-		Back.Image = GetVapeAsset(`{vape.Directory}/assets/new/back.png`)
+		Back.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/back.png`)
 		Back.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Back.Parent = SettingsPane
 		AddCorner(SettingsPane)
@@ -9713,8 +9685,8 @@ Components = {
 		local FavoriteIcon: ImageLabel = Instance.new("ImageLabel")
 		FavoriteIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		FavoriteIcon.BackgroundTransparency = 1
-		FavoriteIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/star.png`)
-		FavoriteIcon.ImageColor3 = VapeColors.Icon
+		FavoriteIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/star.png`)
+		FavoriteIcon.ImageColor3 = CakewareColors.Icon
 		FavoriteIcon.Name = "Icon"
 		FavoriteIcon.Position = UDim2.fromScale(0.5, 0.5)
 		FavoriteIcon.Size = UDim2.fromOffset(16, 15)
@@ -9745,7 +9717,7 @@ Components = {
 		    AddGlass(ModuleChildren)
 		    ObjectStroke = Instance.new("UIStroke")
 		    ObjectStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		    ObjectStroke.Color = VapeColors.AccentHover
+		    ObjectStroke.Color = CakewareColors.AccentHover
 		    ObjectStroke.Thickness = 0
 		    ObjectStroke.Transparency = 0.412
 		    ObjectStroke.Parent = ModuleChildren
@@ -9780,7 +9752,7 @@ Components = {
 		    EditorShadow.Parent = Editor
 		    local CloseButton: TextButton = Instance.new("TextButton")
 		    CloseButton.AutoButtonColor = false
-		    CloseButton.BackgroundColor3 = VapeColors.Panel
+		    CloseButton.BackgroundColor3 = CakewareColors.Panel
 		    CloseButton.BackgroundTransparency = 0.45
 		    CloseButton.Name = "Close"
 		    CloseButton.Position = UDim2.new(1, 4, 0, -1)
@@ -9792,13 +9764,13 @@ Components = {
 		        return Editor.Visible
 		    end)
 		    local CloseStroke: UIStroke = Instance.new("UIStroke")
-		    CloseStroke.Color = VapeColors.Outline
+		    CloseStroke.Color = CakewareColors.Outline
 		    CloseStroke.Parent = CloseButton
 		    local CloseIcon: ImageLabel = Instance.new("ImageLabel")
 		    CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		    CloseIcon.BackgroundTransparency = 1
-		    CloseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/closetiny.png`)
-		    CloseIcon.ImageColor3 = VapeColors.Secondary
+		    CloseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closetiny.png`)
+		    CloseIcon.ImageColor3 = CakewareColors.Secondary
 		    CloseIcon.Name = "Icon"
 		    CloseIcon.Position = UDim2.fromScale(0.5, 0.5)
 		    CloseIcon.Size = UDim2.fromOffset(16, 16)
@@ -9812,7 +9784,7 @@ Components = {
 		        return Editor.Visible or EditorPane.Visible
 		    end)
 		    local SettingsIcon: ImageLabel = SettingsButton.Icon
-		    SettingsIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/settingdots.png`)
+		    SettingsIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		    SettingsIcon.Size = UDim2.fromOffset(2, 11)
 		    EditorPane = Instance.new("Frame")
 		    EditorPane.BackgroundColor3 = UIPallet.Main
@@ -9824,9 +9796,9 @@ Components = {
 		    AddCorner(EditorPane)
 		    local EditorDots: ImageLabel = Instance.new("ImageLabel")
 		    EditorDots.BackgroundTransparency = 1
-		    EditorDots.Image = GetVapeAsset(`{vape.Directory}/assets/new/settingdots.png`)
+		    EditorDots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		    EditorDots.AnchorPoint = Vector2.new(0.5, 0.5)
-		    EditorDots.ImageColor3 = VapeColors.Secondary
+		    EditorDots.ImageColor3 = CakewareColors.Secondary
 		    EditorDots.Name = "Dots"
 		    EditorDots.Position = UDim2.fromOffset(17, 20)
 		    EditorDots.Size = UDim2.fromOffset(2, 11)
@@ -9835,9 +9807,9 @@ Components = {
 		    EditorTitle.Parent = EditorPane
 		    local EditorClose: ImageButton = Instance.new("ImageButton")
 		    EditorClose.BackgroundTransparency = 1
-		    EditorClose.Image = GetVapeAsset(`{vape.Directory}/assets/new/closetiny.png`)
+		    EditorClose.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closetiny.png`)
 		    EditorClose.AnchorPoint = Vector2.new(0.5, 0.5)
-		    EditorClose.ImageColor3 = VapeColors.Secondary
+		    EditorClose.ImageColor3 = CakewareColors.Secondary
 		    EditorClose.Name = "Close"
 		    EditorClose.Position = UDim2.fromOffset(197, 20)
 		    EditorClose.Size = UDim2.fromOffset(24, 24)
@@ -9848,19 +9820,19 @@ Components = {
 		    end)
 		
 		    CloseButton.MouseEnter:Connect(function()
-		        CloseIcon.ImageColor3 = VapeColors.Primary
+		        CloseIcon.ImageColor3 = CakewareColors.Primary
 		
 		        Tween:Tween(CloseButton, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Panel,
+		            BackgroundColor3 = CakewareColors.Panel,
 		            BackgroundTransparency = 0
 		        })
 		    end)
 		
 		    CloseButton.MouseLeave:Connect(function()
-		        CloseIcon.ImageColor3 = VapeColors.Secondary
+		        CloseIcon.ImageColor3 = CakewareColors.Secondary
 		
 		        Tween:Tween(CloseButton, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Panel,
+		            BackgroundColor3 = CakewareColors.Panel,
 		            BackgroundTransparency = 0.45
 		        })
 		    end)
@@ -9895,11 +9867,11 @@ Components = {
 		    end)
 		
 		    EditorClose.MouseEnter:Connect(function()
-		        EditorClose.ImageColor3 = VapeColors.Primary
+		        EditorClose.ImageColor3 = CakewareColors.Primary
 		    end)
 		
 		    EditorClose.MouseLeave:Connect(function()
-		        EditorClose.ImageColor3 = VapeColors.Secondary
+		        EditorClose.ImageColor3 = CakewareColors.Secondary
 		    end)
 		
 		    SettingsButton.MouseButton1Click:Connect(function()
@@ -9907,16 +9879,16 @@ Components = {
 		    end)
 		
 		    SettingsButton.MouseEnter:Connect(function()
-		        SettingsIcon.ImageColor3 = VapeColors.Primary
+		        SettingsIcon.ImageColor3 = CakewareColors.Primary
 		
 		        Tween:Tween(SettingsButton, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Panel,
+		            BackgroundColor3 = CakewareColors.Panel,
 		            BackgroundTransparency = 0
 		        })
 		    end)
 		
 		    SettingsButton.MouseLeave:Connect(function()
-		        SettingsIcon.ImageColor3 = VapeColors.Secondary
+		        SettingsIcon.ImageColor3 = CakewareColors.Secondary
 		
 		        Tween:Tween(SettingsButton, UIPallet.Tween, {
 		            BackgroundColor3 = UIPallet.Main,
@@ -9942,11 +9914,11 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    vape:LoadOptions(self, Data.Options)
+		    cakeware:LoadOptions(self, Data.Options)
 		    self:SetFavorite(Data.Favorited or false)
 		
 		    if self.Enabled ~= (Data.Enabled or false) then
@@ -9981,7 +9953,7 @@ Components = {
 		    Data[Props.Name] = {
 		        Enabled = self.Enabled,
 		        Favorited = self.Favorited,
-		        Options = vape:SaveOptions(self),
+		        Options = cakeware:SaveOptions(self),
 		        Position = self.Children and {
 		            X = self.Children.Position.X.Offset,
 		            Y = self.Children.Position.Y.Offset
@@ -10017,9 +9989,9 @@ Components = {
 		
 		function Component:SetFavorite(State: boolean)
 		    self.Favorited = State
-		    FavoriteIcon.ImageColor3 = State and VapeColors.Favorite or VapeColors.Icon
+		    FavoriteIcon.ImageColor3 = State and CakewareColors.Favorite or CakewareColors.Icon
 		    API:Refresh()
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:ShowSettings(Anchored: boolean)
@@ -10055,7 +10027,7 @@ Components = {
 		end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -10070,10 +10042,10 @@ Components = {
 		
 		    Title.TextColor3 = self.Enabled and Color.Light(UIPallet.Text, 0.2) or Color.Dark(UIPallet.Text, 0.31)
 		    Button.BackgroundColor3 = self.Enabled and Color.Light(UIPallet.Main, 0.05) or Button.BackgroundColor3
-		    Icon.ImageColor3 = self.Enabled and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or VapeColors.Icon
+		    Icon.ImageColor3 = self.Enabled and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or CakewareColors.Icon
 		
 		    Tween:Tween(Holder, UIPallet.Tween, {
-		        BackgroundColor3 = self.Enabled and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or Color.Light(UIPallet.Main, 0.14)
+		        BackgroundColor3 = self.Enabled and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or Color.Light(UIPallet.Main, 0.14)
 		    })
 		
 		    Tween:Tween(Knob, UIPallet.Tween, {
@@ -10087,9 +10059,9 @@ Components = {
 		        table.clear(self.Connections)
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    task.spawn(function()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -10098,8 +10070,8 @@ Components = {
 		        end, self.Enabled)
 		
 		        if not Success then
-		            warn(`[catvape] {Props.Name} errored turning {self.Enabled and "on" or "off"} : {Error}`)
-		            vape:CreateNotification("Vape", `{Props.Name} errored, check your console`, 10, "alert")
+		            warn(`[cakeware] {Props.Name} errored turning {self.Enabled and "on" or "off"} : {Error}`)
+		            cakeware:CreateNotification("cakeware", `{Props.Name} hit an error. press f9 to see it`, 10, "alert")
 		        end
 		    end)
 		end
@@ -10136,7 +10108,7 @@ Components = {
 		    })
 		
 		    task.delay(0.2, function()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -10147,14 +10119,14 @@ Components = {
 		Button.MouseEnter:Connect(function()
 		    if not Component.Enabled then
 		        Button.BackgroundColor3 = Color.Light(UIPallet.Main, 0.05)
-		        Icon.ImageColor3 = VapeColors.IconHover
+		        Icon.ImageColor3 = CakewareColors.IconHover
 		    end
 		end)
 		
 		Button.MouseLeave:Connect(function()
 		    if not Component.Enabled then
 		        Button.BackgroundColor3 = Color.Light(UIPallet.Main, 0.02)
-		        Icon.ImageColor3 = VapeColors.Icon
+		        Icon.ImageColor3 = CakewareColors.Icon
 		    end
 		end)
 		
@@ -10176,13 +10148,13 @@ Components = {
 		
 		Favorite.MouseEnter:Connect(function()
 		    if not Component.Favorited then
-		        FavoriteIcon.ImageColor3 = VapeColors.IconHover
+		        FavoriteIcon.ImageColor3 = CakewareColors.IconHover
 		    end
 		end)
 		
 		Favorite.MouseLeave:Connect(function()
 		    if not Component.Favorited then
-		        FavoriteIcon.ImageColor3 = VapeColors.Icon
+		        FavoriteIcon.ImageColor3 = CakewareColors.Icon
 		    end
 		end)
 		
@@ -10204,7 +10176,7 @@ Components = {
 		    })
 		
 		    task.delay(0.2, function()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -10214,12 +10186,12 @@ Components = {
 		
 		Shadow:GetPropertyChangedSignal("Visible"):Connect(function()
 		    Tooltip.Visible = false
-		    vape.LegitVisible = Shadow.Visible
+		    cakeware.LegitVisible = Shadow.Visible
 		end)
 		
 		table.insert(Connections, WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		    if not Component.RefreshSettings then return end
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -10263,7 +10235,7 @@ Components = {
 		WindowHolder.Size = UDim2.fromScale(1, 1)
 		WindowHolder.Parent = ScaledGUI
 		StageWindow(Window, WindowHolder)
-		table.insert(vape.Windows, Window)
+		table.insert(cakeware.Windows, Window)
 		Component.Window = Window
 		AddBlur(Window)
 		AddCorner(Window)
@@ -10275,14 +10247,14 @@ Components = {
 		Modal.Parent = Window
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/legit_mode_icon.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_mode_icon.png`)
 		Icon.ImageColor3 = UIPallet.Text
 		Icon.Position = UDim2.fromOffset(18, 11)
 		Icon.Size = UDim2.fromOffset(16, 16)
 		Icon.Parent = Window
 		local Close: ImageButton = Instance.new("ImageButton")
 		Close.BackgroundTransparency = 1
-		Close.Image = GetVapeAsset(`{vape.Directory}/assets/new/min.png`)
+		Close.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/min.png`)
 		Close.ImageColor3 = Color.Light(UIPallet.Main, 0.24)
 		Close.Position = UDim2.new(1, -31, 0, 11)
 		Close.Size = UDim2.fromOffset(16, 16)
@@ -10298,7 +10270,7 @@ Components = {
 		Stroke.Parent = Holder
 		local SearchIcon: ImageLabel = Instance.new("ImageLabel")
 		SearchIcon.BackgroundTransparency = 1
-		SearchIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/search.png`)
+		SearchIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/search.png`)
 		SearchIcon.ImageColor3 = Color.Light(UIPallet.Main, 0.42)
 		SearchIcon.Position = UDim2.new(1, -25, 0, 9)
 		SearchIcon.Size = UDim2.fromOffset(12, 12)
@@ -10335,8 +10307,8 @@ Components = {
 		local EmptyIcon: ImageLabel = Instance.new("ImageLabel")
 		EmptyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		EmptyIcon.BackgroundTransparency = 1
-		EmptyIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/empty.png`)
-		EmptyIcon.ImageColor3 = VapeColors.Primary
+		EmptyIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/empty.png`)
+		EmptyIcon.ImageColor3 = CakewareColors.Primary
 		EmptyIcon.Position = UDim2.new(0.5, -8, 0.5, -30)
 		EmptyIcon.Size = UDim2.fromOffset(53, 40)
 		EmptyIcon.Parent = Empty
@@ -10347,7 +10319,7 @@ Components = {
 		EmptyLabel.Position = UDim2.new(0.5, -8, 0.5, 15)
 		EmptyLabel.Size = UDim2.fromOffset(200, 20)
 		EmptyLabel.Text = "No Favorites"
-		EmptyLabel.TextColor3 = VapeColors.Muted
+		EmptyLabel.TextColor3 = CakewareColors.Muted
 		EmptyLabel.TextSize = 16
 		EmptyLabel.Parent = Empty
 		local WindowList: UIGridLayout = Instance.new("UIGridLayout")
@@ -10368,7 +10340,7 @@ Components = {
 		    Tab.Position = UDim2.fromOffset(TabX, 46)
 		    Tab.Size = UDim2.fromOffset(GetFontBounds(TabName, 12, UIPallet.Font).X, 20)
 		    Tab.Text = TabName
-		    Tab.TextColor3 = TabName == Component.Group and Color3.new(1, 1, 1) or VapeColors.Secondary
+		    Tab.TextColor3 = TabName == Component.Group and Color3.new(1, 1, 1) or CakewareColors.Secondary
 		    Tab.TextSize = 12
 		    Tab.Parent = Window
 		    local Underline: Frame = Instance.new("Frame")
@@ -10381,7 +10353,7 @@ Components = {
 		
 		    for i: number = 0, (Tab.Size.X.Offset + 2) // 4 do
 		        local Mark: Frame = Instance.new("Frame")
-		        Mark.BackgroundColor3 = VapeColors.Primary
+		        Mark.BackgroundColor3 = CakewareColors.Primary
 		        Mark.BorderSizePixel = 0
 		        Mark.Position = UDim2.fromOffset(i * 4, 0)
 		        Mark.Size = UDim2.fromOffset(2, 2)
@@ -10395,7 +10367,7 @@ Components = {
 		        Component.Group = TabName
 		
 		        for Name: string, Button: TextButton in Component.Tabs do
-		            Button.TextColor3 = Name == TabName and Color3.new(1, 1, 1) or VapeColors.Secondary
+		            Button.TextColor3 = Name == TabName and Color3.new(1, 1, 1) or CakewareColors.Secondary
 		            Button.Underline.Visible = Name == TabName
 		        end
 		
@@ -10466,7 +10438,7 @@ Components = {
 		    Close.ImageColor3 = Color.Light(UIPallet.Main, 0.24)
 		end)
 		
-		vape:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(VisibleCheck))
+		cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(VisibleCheck))
 		
 		Holder.MouseEnter:Connect(function()
 		    Tween:Tween(Stroke, UIPallet.Tween, {
@@ -10485,25 +10457,25 @@ Components = {
 		        MountWindows()
 		    end
 		
-		    vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
-		    vape:BlurCheck()
+		    cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
+		    cakeware:BlurCheck()
 		    VisibleCheck()
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    Children.CanvasSize = UDim2.fromOffset(0, WindowList.AbsoluteContentSize.Y / Scale.Scale)
 		end)
 		
-		vape.Legit = Component
+		cakeware.Legit = Component
 		
 		return Component
 	end,
 	Module = function(Props, Children, API)
-		vape:Remove(Props.Name)
+		cakeware:Remove(Props.Name)
 		local Component = {
 		    Category = API.Name,
 		    ConfigName = Props.ConfigName or Props.Name,
@@ -10511,7 +10483,7 @@ Components = {
 		    ExtraText = Props.ExtraText,
 		    Favorited = false,
 		    Highlighted = false,
-		    Index = GetTableSize(vape.Modules),
+		    Index = GetTableSize(cakeware.Modules),
 		    Name = Props.Name,
 		    OptionSpecs = {},
 		    Options = {},
@@ -10545,7 +10517,7 @@ Components = {
 		Gradient.Rotation = 90
 		Gradient.Parent = Button
 		local Highlight: UIStroke = Instance.new("UIStroke")
-		Highlight.Color = VapeColors.Favorite
+		Highlight.Color = CakewareColors.Favorite
 		Highlight.Enabled = false
 		Highlight.LineJoinMode = Enum.LineJoinMode.Miter
 		Highlight.Name = "Highlight"
@@ -10569,7 +10541,7 @@ Components = {
 		DotsButton.Parent = Button
 		local Dots: ImageLabel = Instance.new("ImageLabel")
 		Dots.BackgroundTransparency = 1
-		Dots.Image = GetVapeAsset(`{vape.Directory}/assets/new/settingdots.png`)
+		Dots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		Dots.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Dots.Name = "Dots"
 		Dots.Position = UDim2.fromOffset(4, 12)
@@ -10602,8 +10574,8 @@ Components = {
 		local FavoriteIcon: ImageLabel = Instance.new("ImageLabel")
 		FavoriteIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		FavoriteIcon.BackgroundTransparency = 1
-		FavoriteIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/star.png`)
-		FavoriteIcon.ImageColor3 = VapeColors.Icon
+		FavoriteIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/star.png`)
+		FavoriteIcon.ImageColor3 = CakewareColors.Icon
 		FavoriteIcon.Name = "Icon"
 		FavoriteIcon.Position = UDim2.fromScale(0.5, 0.5)
 		FavoriteIcon.Size = UDim2.fromOffset(16, 15)
@@ -10685,8 +10657,8 @@ Components = {
 		function Component:AddHUD(Gui: GuiObject)
 		    self.HUD = Gui
 		    local function CanEdit(): boolean
-		        if vape.ThreadFix then setthreadidentity(8) end
-		        return ClickGUI.Visible or vape.Legit.Window.Visible
+		        if cakeware.ThreadFix then setthreadidentity(8) end
+		        return ClickGUI.Visible or cakeware.Legit.Window.Visible
 		    end
 		    AddDragHandler(Gui, CanEdit)
 		
@@ -10696,7 +10668,7 @@ Components = {
 		
 		    HUDStroke = Instance.new("UIStroke")
 		    HUDStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		    HUDStroke.Color = VapeColors.AccentHover
+		    HUDStroke.Color = CakewareColors.AccentHover
 		    HUDStroke.Thickness = 0
 		    HUDStroke.Transparency = 0.412
 		    HUDStroke.Parent = Gui
@@ -10716,7 +10688,7 @@ Components = {
 		        local Dash: Frame? = table.remove(Dashes)
 		        if not Dash then
 		            Dash = Instance.new("Frame")
-		            Dash.BackgroundColor3 = VapeColors.AccentHover
+		            Dash.BackgroundColor3 = CakewareColors.AccentHover
 		            Dash.BorderSizePixel = 0
 		        end
 		        Dash.Position = UDim2.fromOffset(X, Y)
@@ -10760,7 +10732,7 @@ Components = {
 		    Shadow.Parent = HUDEditor
 		    local Close: TextButton = Instance.new("TextButton")
 		    Close.AutoButtonColor = false
-		    Close.BackgroundColor3 = VapeColors.Panel
+		    Close.BackgroundColor3 = CakewareColors.Panel
 		    Close.BackgroundTransparency = 0.45
 		    Close.Name = "Close"
 		    Close.Position = UDim2.new(1, 4, 0, -1)
@@ -10769,13 +10741,13 @@ Components = {
 		    Close.Parent = HUDEditor
 		    AddCorner(Close, UDim.new(0, 3))
 		    local Stroke: UIStroke = Instance.new("UIStroke")
-		    Stroke.Color = VapeColors.Outline
+		    Stroke.Color = CakewareColors.Outline
 		    Stroke.Parent = Close
 		    local CloseIcon: ImageLabel = Instance.new("ImageLabel")
 		    CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		    CloseIcon.BackgroundTransparency = 1
-		    CloseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/closetiny.png`)
-		    CloseIcon.ImageColor3 = VapeColors.Secondary
+		    CloseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closetiny.png`)
+		    CloseIcon.ImageColor3 = CakewareColors.Secondary
 		    CloseIcon.Name = "Icon"
 		    CloseIcon.Position = UDim2.fromScale(0.5, 0.5)
 		    CloseIcon.Size = UDim2.fromOffset(16, 16)
@@ -10786,7 +10758,7 @@ Components = {
 		    Settings.Name = "Settings"
 		    Settings.Position = UDim2.new(1, 4, 0, 30)
 		    Settings.Parent = HUDEditor
-		    Settings.Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/settingdots.png`)
+		    Settings.Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		    Settings.Icon.Size = UDim2.fromOffset(2, 11)
 		    AddTooltip(Settings, `Open {self.Name} settings`, nil, function() return HUDEditor.Visible end)
 		
@@ -10859,20 +10831,20 @@ Components = {
 		        if not CanEdit() then self:Select(false) end
 		    end
 		    table.insert(HUDConnections, ClickGUI:GetPropertyChangedSignal("Visible"):Connect(VisibleCheck))
-		    table.insert(HUDConnections, vape.Legit.Window:GetPropertyChangedSignal("Visible"):Connect(VisibleCheck))
+		    table.insert(HUDConnections, cakeware.Legit.Window:GetPropertyChangedSignal("Visible"):Connect(VisibleCheck))
 		end
 		
 		function Component:Select(State: boolean)
-		    if vape.ThreadFix then setthreadidentity(8) end
+		    if cakeware.ThreadFix then setthreadidentity(8) end
 		    if not HUDEditor then return end
 		    if State then
-		        if vape.Legit.Selected == self then return end
-		        if vape.Legit.Selected then vape.Legit.Selected:Select(false) end
-		        vape.Legit.Selected = self
+		        if cakeware.Legit.Selected == self then return end
+		        if cakeware.Legit.Selected then cakeware.Legit.Selected:Select(false) end
+		        cakeware.Legit.Selected = self
 		        HUDStroke.Thickness = 0
 		        RefreshHUD()
-		    elseif vape.Legit.Selected == self then
-		        vape.Legit.Selected = nil
+		    elseif cakeware.Legit.Selected == self then
+		        cakeware.Legit.Selected = nil
 		    end
 		    if not State and HUDSettings then
 		        HUDSettings.Visible = false
@@ -10883,15 +10855,15 @@ Components = {
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if self.Enabled then
-		        Button.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
-		        Button.TextColor3 = vape.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or vape:TextColor(Hue, Sat, Val)
-		        Button.UIGradient.Enabled = IsRainbow and vape.RainbowMode.Value == "Gradient"
+		        Button.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        Button.TextColor3 = cakeware.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or cakeware:TextColor(Hue, Sat, Val)
+		        Button.UIGradient.Enabled = IsRainbow and cakeware.RainbowMode.Value == "Gradient"
 		
 		        if Button.UIGradient.Enabled then
 		            Button.BackgroundColor3 = Color3.new(1, 1, 1)
 		            Button.UIGradient.Color = ColorSequence.new({
-		                ColorSequenceKeypoint.new(0, Color3.fromHSV(vape:Color((Hue - (self.Index * 0.025)) % 1))),
-		                ColorSequenceKeypoint.new(1, Color3.fromHSV(vape:Color((Hue - ((self.Index + 1) * 0.025)) % 1)))
+		                ColorSequenceKeypoint.new(0, Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.025)) % 1))),
+		                ColorSequenceKeypoint.new(1, Color3.fromHSV(cakeware:Color((Hue - ((self.Index + 1) * 0.025)) % 1)))
 		            })
 		        end
 		
@@ -10900,7 +10872,7 @@ Components = {
 		    end
 		
 		    if self.Visible then
-		        EditBox.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        EditBox.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.025)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		        EditBorder.Color = EditBox.BackgroundColor3
 		    end
 		
@@ -10911,9 +10883,9 @@ Components = {
 		    end
 		
 		    for _, v: TextLabel in self.Tags do
-		        v.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.025)) % 1)) or self.Enabled and Color3.new(1, 1, 1) or Color3.fromHSV(Hue, Sat, Val)
+		        v.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.025)) % 1)) or self.Enabled and Color3.new(1, 1, 1) or Color3.fromHSV(Hue, Sat, Val)
 		        v.BackgroundTransparency = (IsRainbow or not self.Enabled) and 0 or 0.85
-		        v:FindFirstChild("Text").TextColor3 = vape.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or vape:TextColor(Hue, Sat, Val)
+		        v:FindFirstChild("Text").TextColor3 = cakeware.GUIColor.Rainbow and Color3.new(0.19, 0.19, 0.19) or cakeware:TextColor(Hue, Sat, Val)
 		    end
 		end
 		
@@ -10993,7 +10965,7 @@ Components = {
 		                continue
 		            end
 		
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -11035,11 +11007,11 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    vape:LoadOptions(self, Data.Options)
+		    cakeware:LoadOptions(self, Data.Options)
 		    self.Bind:Load(Data.Bind or {Keys = {}})
 		
 		    if Data.Favorited then
@@ -11066,7 +11038,7 @@ Components = {
 		    Data[Props.Name] = {
 		        Enabled = self.Enabled,
 		        Favorited = self.FavoriteIndex,
-		        Options = vape:SaveOptions(self),
+		        Options = cakeware:SaveOptions(self),
 		        Visible = self.Visible,
 		        Position = self.HUD and {
 		            X = self.HUD.Position.X.Offset,
@@ -11080,16 +11052,16 @@ Components = {
 		function Component:SetFavorite(State)
 		    local Order: number? = typeof(State) == "number" and State or nil
 		    self.Favorited = State and true or false
-		    self.FavoriteIndex = self.Favorited and (Order or (vape.FavoriteCount + 1)) or nil
+		    self.FavoriteIndex = self.Favorited and (Order or (cakeware.FavoriteCount + 1)) or nil
 		
 		    if self.FavoriteIndex then
-		        vape.FavoriteCount = math.max(vape.FavoriteCount, self.FavoriteIndex)
+		        cakeware.FavoriteCount = math.max(cakeware.FavoriteCount, self.FavoriteIndex)
 		    end
 		
-		    FavoriteIcon.ImageColor3 = self.Favorited and VapeColors.Favorite or VapeColors.Icon
+		    FavoriteIcon.ImageColor3 = self.Favorited and CakewareColors.Favorite or CakewareColors.Icon
 		    UpdateIndicators()
 		
-		    local Favorites = vape.Categories.Favorites
+		    local Favorites = cakeware.Categories.Favorites
 		    if Favorites then
 		        if self.Favorited and not self.FavoriteRow then
 		            self.FavoriteRow = Favorites:MirrorModule(self)
@@ -11099,7 +11071,7 @@ Components = {
 		        end
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:SetHighlight(Order: number?)
@@ -11114,7 +11086,7 @@ Components = {
 		    EditBox.BackgroundTransparency = IsVisible and 0 or 1
 		    EditBorder.Color = IsVisible and EditBox.BackgroundColor3 or Color.Light(UIPallet.Main, 0.37)
 		
-		    if IsLoad and not vape.EditGUI then
+		    if IsLoad and not cakeware.EditGUI then
 		        Button.Visible = IsVisible
 		    end
 		
@@ -11122,11 +11094,11 @@ Components = {
 		        API:UpdateHidden()
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -11145,23 +11117,23 @@ Components = {
 		        table.clear(self.Connections)
 		    end
 		
-		    if not vape.TextGUIThread then
-		        vape.TextGUIThread = task.defer(function()
-		            if vape.ThreadFix then
+		    if not cakeware.TextGUIThread then
+		        cakeware.TextGUIThread = task.defer(function()
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
-		            if vape.Loaded ~= nil then
-		                vape:UpdateTextGUI()
+		            if cakeware.Loaded ~= nil then
+		                cakeware:UpdateTextGUI()
 		            end
 		
-		            vape.TextGUIThread = nil
+		            cakeware.TextGUIThread = nil
 		        end)
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    task.spawn(function()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -11170,8 +11142,8 @@ Components = {
 		        end, self.Enabled)
 		
 		        if not Success then
-		            warn(`[catvape] {Props.Name} errored turning {self.Enabled and "on" or "off"} : {Error}`)
-		            vape:CreateNotification("Vape", `{Props.Name} errored, check your console`, 10, "alert")
+		            warn(`[cakeware] {Props.Name} errored turning {self.Enabled and "on" or "off"} : {Error}`)
+		            cakeware:CreateNotification("cakeware", `{Props.Name} hit an error. press f9 to see it`, 10, "alert")
 		        end
 		    end)
 		end
@@ -11233,7 +11205,7 @@ Components = {
 		end)
 		
 		Button.MouseButton1Click:Connect(function()
-		    if vape.EditGUI then
+		    if cakeware.EditGUI then
 		        return
 		    end
 		
@@ -11268,16 +11240,16 @@ Components = {
 		
 		Favorite.MouseEnter:Connect(function()
 		    if not Component.Favorited then
-		        FavoriteIcon.ImageColor3 = VapeColors.IconHover
+		        FavoriteIcon.ImageColor3 = CakewareColors.IconHover
 		    end
 		end)
 		
 		Favorite.MouseLeave:Connect(function()
-		    FavoriteIcon.ImageColor3 = Component.Favorited and VapeColors.Favorite or VapeColors.Icon
+		    FavoriteIcon.ImageColor3 = Component.Favorited and CakewareColors.Favorite or CakewareColors.Icon
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -11298,15 +11270,15 @@ Components = {
 		Bind.Triggered:Connect(function(IsDown: boolean)
 		    if Bind.Hold then
 		        if Component.Enabled ~= IsDown then
-		            if vape.ToggleNotifications.Enabled then
-		                vape:CreateNotification(Props.Name, (not Component.Enabled and "<font color='#00AA00'>Enabled</font>" or "<font color='#FF5555'>Disabled</font>"), 1.5, nil, Props.Name)
+		            if cakeware.ToggleNotifications.Enabled then
+		                cakeware:CreateNotification(Props.Name, (not Component.Enabled and "<font color='#00AA00'>Enabled</font>" or "<font color='#FF5555'>Disabled</font>"), 1.5, nil, Props.Name)
 		            end
 		
 		            Component:Toggle(true)
 		        end
 		    else
-		        if vape.ToggleNotifications.Enabled then
-		            vape:CreateNotification(Props.Name, (not Component.Enabled and "<font color='#00AA00'>Enabled</font>" or "<font color='#FF5555'>Disabled</font>"), 1.5, nil, Props.Name)
+		        if cakeware.ToggleNotifications.Enabled then
+		            cakeware:CreateNotification(Props.Name, (not Component.Enabled and "<font color='#00AA00'>Enabled</font>" or "<font color='#FF5555'>Disabled</font>"), 1.5, nil, Props.Name)
 		        end
 		
 		        Component:Toggle(true)
@@ -11325,14 +11297,14 @@ Components = {
 		        until (os.clock() - HoldTime) > 1 or not IsHeld or not ClickGUI.Visible
 		
 		        if IsHeld and ClickGUI.Visible then
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
 		            ClickGUI.Visible = false
 		            Tooltip.Visible = false
-		            vape:BlurCheck()
-		            for _, Module: any in vape.Modules do
+		            cakeware:BlurCheck()
+		            for _, Module: any in cakeware.Modules do
 		                if Module.Bind.Mobile then
 		                    Module.Bind.Mobile.Visible = true
 		                end
@@ -11341,15 +11313,15 @@ Components = {
 		            local Connection
 		            Connection = UserInputService.InputBegan:Connect(function(Input: InputObject)
 		                if Input.UserInputType == Enum.UserInputType.Touch then
-		                    if vape.ThreadFix then
+		                    if cakeware.ThreadFix then
 		                        setthreadidentity(8)
 		                    end
 		
 		                    Bind:CreateMobileButton(Input.Position + Vector3.new(0, GuiService:GetGuiInset().Y, 0))
 		                    ClickGUI.Visible = true
-		                    vape:BlurCheck()
+		                    cakeware:BlurCheck()
 		
-		                    for _, Module: any in vape.Modules do
+		                    for _, Module: any in cakeware.Modules do
 		                        if Module.Bind.Mobile then
 		                            Module.Bind.Mobile.Visible = false
 		                        end
@@ -11366,9 +11338,9 @@ Components = {
 		    end)
 		end
 		
-		vape.Modules[Props.Name] = Component
+		cakeware.Modules[Props.Name] = Component
 		
-		vape:SortCategories()
+		cakeware:SortCategories()
 		
 		return Component
 		
@@ -11377,7 +11349,7 @@ Components = {
 		local Window: TextButton
 		local Component
 		Component = {
-		    Button = vape.Overlays:CreateImageToggle({
+		    Button = cakeware.Overlays:CreateImageToggle({
 		        Name = Props.Name,
 		        Function = function(Callback: boolean)
 		            Window.Visible = Callback and (ClickGUI.Visible or Component.Pinned)
@@ -11439,7 +11411,7 @@ Components = {
 		Pin.Position = UDim2.new(1, -37, 0, 14)
 		Pin.BackgroundTransparency = 1
 		Pin.AutoButtonColor = false
-		Pin.Image = GetVapeAsset(`{vape.Directory}/assets/new/pin.png`)
+		Pin.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/pin.png`)
 		Pin.ImageColor3 = Color.Dark(UIPallet.Text, 0.43)
 		Pin.Parent = Window
 		local DotsButton: TextButton = Instance.new("TextButton")
@@ -11451,7 +11423,7 @@ Components = {
 		DotsButton.Parent = Window
 		local Dots: ImageLabel = Instance.new("ImageLabel")
 		Dots.BackgroundTransparency = 1
-		Dots.Image = GetVapeAsset(`{vape.Directory}/assets/new/overlaydots.png`)
+		Dots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/overlaydots.png`)
 		Dots.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Dots.Position = UDim2.fromOffset(5, 15)
 		Dots.Size = UDim2.fromOffset(2, 12)
@@ -11514,11 +11486,11 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    vape:LoadOptions(self, Data.Options)
+		    cakeware:LoadOptions(self, Data.Options)
 		
 		    if self.Button.Enabled ~= (Data.Enabled or false) then
 		        self.Button:Toggle()
@@ -11537,13 +11509,13 @@ Components = {
 		function Component:Pin()
 		    self.Pinned = not self.Pinned
 		    Pin.ImageColor3 = self.Pinned and UIPallet.Text or Color.Dark(UIPallet.Text, 0.43)
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		function Component:Save(Data)
 		    Data[Props.Name] = {
 		        Enabled = self.Button.Enabled,
-		        Options = vape:SaveOptions(self),
+		        Options = cakeware:SaveOptions(self),
 		        Pinned = self.Pinned,
 		        Position = {
 		            X = Window.Position.X.Offset,
@@ -11587,7 +11559,7 @@ Components = {
 		    end
 		end
 		
-		vape:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
+		cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
 		    Component:Update()
 		end))
 		
@@ -11620,7 +11592,7 @@ Components = {
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -11631,7 +11603,7 @@ Components = {
 		end)
 		
 		Component.Children = CustomChildren
-		vape.Categories[Props.Name] = Component
+		cakeware.Categories[Props.Name] = Component
 		
 		return Component
 	end,
@@ -11651,7 +11623,7 @@ Components = {
 		local Button: ImageButton = Instance.new("ImageButton")
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Image = GetVapeAsset(`{vape.Directory}/assets/new/overlays.png`)
+		Button.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/overlays.png`)
 		Button.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Button.Position = UDim2.new(1, -34, 0, 7)
 		Button.Size = UDim2.fromOffset(24, 24)
@@ -11670,8 +11642,8 @@ Components = {
 		local FavoritesIcon: ImageLabel = Instance.new("ImageLabel")
 		FavoritesIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		FavoritesIcon.BackgroundTransparency = 1
-		FavoritesIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/favoritesicon.png`)
-		FavoritesIcon.ImageColor3 = VapeColors.Icon
+		FavoritesIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/favoritesicon.png`)
+		FavoritesIcon.ImageColor3 = CakewareColors.Icon
 		FavoritesIcon.Name = "Icon"
 		FavoritesIcon.Position = UDim2.fromScale(0.5, 0.5)
 		FavoritesIcon.ScaleType = Enum.ScaleType.Fit
@@ -11696,7 +11668,7 @@ Components = {
 		AddCorner(Window)
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/overlayslarge.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/overlayslarge.png`)
 		Icon.ImageColor3 = UIPallet.Text
 		Icon.Position = UDim2.fromOffset(10, 13)
 		Icon.Size = UDim2.fromOffset(14, 12)
@@ -11735,11 +11707,11 @@ Components = {
 		end
 		
 		local function PaintFavorites()
-		    local Category = vape.Categories.Favorites
-		    FavoritesIcon.ImageColor3 = (Category and Category.Standalone) and VapeColors.Favorite or VapeColors.Icon
+		    local Category = cakeware.Categories.Favorites
+		    FavoritesIcon.ImageColor3 = (Category and Category.Standalone) and CakewareColors.Favorite or CakewareColors.Icon
 		end
 		
-		vape.PaintFavorites = PaintFavorites
+		cakeware.PaintFavorites = PaintFavorites
 		
 		function Component:Open()
 		    Shadow.Visible = true
@@ -11762,7 +11734,7 @@ Components = {
 		    })
 		
 		    task.delay(0.2, function()
-		        if vape.ThreadFix then
+		        if cakeware.ThreadFix then
 		            setthreadidentity(8)
 		        end
 		
@@ -11793,17 +11765,17 @@ Components = {
 		end)
 		
 		Favorites.MouseButton1Click:Connect(function()
-		    local Category = vape.Categories.Favorites
+		    local Category = cakeware.Categories.Favorites
 		    if not Category then return end
 		
 		    Category:SetStandalone(not Category.Standalone)
 		    PaintFavorites()
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end)
 		
 		Favorites.MouseEnter:Connect(function()
-		    local Category = vape.Categories.Favorites
-		    FavoritesIcon.ImageColor3 = (Category and Category.Standalone) and Color3.fromRGB(255, 160, 84) or VapeColors.IconHover
+		    local Category = cakeware.Categories.Favorites
+		    FavoritesIcon.ImageColor3 = (Category and Category.Standalone) and Color3.fromRGB(255, 160, 84) or CakewareColors.IconHover
 		end)
 		
 		Favorites.MouseLeave:Connect(PaintFavorites)
@@ -11813,7 +11785,7 @@ Components = {
 		end)
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -11823,7 +11795,7 @@ Components = {
 		
 		Component.Button = Button
 		Component.Object = Bar
-		vape.Overlays = Component
+		cakeware.Overlays = Component
 		
 		return Component
 	end,
@@ -11831,15 +11803,15 @@ Components = {
 		local Component = {Configs = {}, Cards = {}, Owned = {}, Accents = {}, Sort = "rated", Search = ""}
 		
 		local function AccentColor()
-		    local GUIColor = vape.GUIColor
+		    local GUIColor = cakeware.GUIColor
 		    if not GUIColor then return Color3.fromRGB(5, 133, 102) end
 		    return Color3.fromHSV(GUIColor.Hue, GUIColor.Sat, GUIColor.Value)
 		end
 		
 		local function AccentTextColor()
-		    local GUIColor = vape.GUIColor
+		    local GUIColor = cakeware.GUIColor
 		    if not GUIColor then return Color3.new(1, 1, 1) end
-		    return vape:TextColor(GUIColor.Hue, GUIColor.Sat, GUIColor.Value)
+		    return cakeware:TextColor(GUIColor.Hue, GUIColor.Sat, GUIColor.Value)
 		end
 		
 		local Sorts = {
@@ -11882,8 +11854,8 @@ Components = {
 		Icon.Name = "Icon"
 		Icon.Position = UDim2.fromOffset(10, 13)
 		Icon.Size = UDim2.fromOffset(16, 10)
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/profilesicon.png`)
-		Icon.ImageColor3 = VapeColors.Primary
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/profilesicon.png`)
+		Icon.ImageColor3 = CakewareColors.Primary
 		Icon.Parent = Window
 		local Title: TextLabel = Instance.new("TextLabel")
 		Title.BackgroundTransparency = 1
@@ -11892,13 +11864,13 @@ Components = {
 		Title.Position = UDim2.fromOffset(36, 0)
 		Title.Size = UDim2.fromOffset(200, 36)
 		Title.Text = "Public Profiles"
-		Title.TextColor3 = VapeColors.Primary
+		Title.TextColor3 = CakewareColors.Primary
 		Title.TextSize = 14
 		Title.TextXAlignment = Enum.TextXAlignment.Left
 		Title.Parent = Window
 		local Close: ImageButton = AddCloseButton(Window, false, UDim2.new(1, -35, 0, 6))
 		local Divider: Frame = Instance.new("Frame")
-		Divider.BackgroundColor3 = VapeColors.Outline
+		Divider.BackgroundColor3 = CakewareColors.Outline
 		Divider.BackgroundTransparency = 0.5
 		Divider.BorderSizePixel = 0
 		Divider.Name = "Divider"
@@ -11913,7 +11885,7 @@ Components = {
 		OwnedLabel.Position = UDim2.fromOffset(12, 44)
 		OwnedLabel.Size = UDim2.fromOffset(174, 24)
 		OwnedLabel.Text = "YOUR PUBLIC PROFILES"
-		OwnedLabel.TextColor3 = VapeColors.Muted
+		OwnedLabel.TextColor3 = CakewareColors.Muted
 		OwnedLabel.TextSize = 11
 		OwnedLabel.TextXAlignment = Enum.TextXAlignment.Left
 		OwnedLabel.Parent = Window
@@ -11929,8 +11901,8 @@ Components = {
 		local CollapseIcon: ImageLabel = Instance.new("ImageLabel")
 		CollapseIcon.AnchorPoint = Vector2.new(0.5, 0)
 		CollapseIcon.BackgroundTransparency = 1
-		CollapseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/hide.png`)
-		CollapseIcon.ImageColor3 = VapeColors.Icon
+		CollapseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/hide.png`)
+		CollapseIcon.ImageColor3 = CakewareColors.Icon
 		CollapseIcon.Position = UDim2.fromOffset(10, 0)
 		CollapseIcon.Size = UDim2.fromOffset(10, 8)
 		CollapseIcon.Parent = Collapse
@@ -11971,7 +11943,7 @@ Components = {
 		OwnedEmpty.Position = UDim2.fromOffset(12, 108)
 		OwnedEmpty.Size = UDim2.fromOffset(184, 20)
 		OwnedEmpty.Text = "Nothing published yet"
-		OwnedEmpty.TextColor3 = VapeColors.Muted
+		OwnedEmpty.TextColor3 = CakewareColors.Muted
 		OwnedEmpty.TextSize = 12
 		OwnedEmpty.TextXAlignment = Enum.TextXAlignment.Left
 		OwnedEmpty.Visible = false
@@ -11984,7 +11956,7 @@ Components = {
 		ResultsLabel.Position = UDim2.fromOffset(216, 44)
 		ResultsLabel.Size = UDim2.fromOffset(300, 14)
 		ResultsLabel.Text = "ALL PUBLIC PROFILES"
-		ResultsLabel.TextColor3 = VapeColors.Muted
+		ResultsLabel.TextColor3 = CakewareColors.Muted
 		ResultsLabel.TextSize = 11
 		ResultsLabel.TextXAlignment = Enum.TextXAlignment.Left
 		ResultsLabel.Parent = Window
@@ -11998,7 +11970,7 @@ Components = {
 		SearchBackground.Parent = Window
 		AddCorner(SearchBackground, UDim.new(0, 4))
 		local SearchStroke: UIStroke = Instance.new("UIStroke")
-		SearchStroke.Color = VapeColors.Outline
+		SearchStroke.Color = CakewareColors.Outline
 		SearchStroke.Thickness = 1.5
 		SearchStroke.Transparency = 0.25
 		SearchStroke.Parent = SearchBackground
@@ -12006,8 +11978,8 @@ Components = {
 		SearchIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		SearchIcon.BackgroundTransparency = 1
 		SearchIcon.BorderSizePixel = 0
-		SearchIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/search.png`)
-		SearchIcon.ImageColor3 = VapeColors.Icon
+		SearchIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/search.png`)
+		SearchIcon.ImageColor3 = CakewareColors.Icon
 		SearchIcon.Position = UDim2.new(0, 18, 0.5, 0)
 		SearchIcon.Size = UDim2.fromOffset(12, 12)
 		SearchIcon.Parent = SearchBackground
@@ -12016,12 +11988,12 @@ Components = {
 		SearchBox.BorderSizePixel = 0
 		SearchBox.ClearTextOnFocus = false
 		SearchBox.FontFace = UIPallet.Font
-		SearchBox.PlaceholderColor3 = VapeColors.Primary
+		SearchBox.PlaceholderColor3 = CakewareColors.Primary
 		SearchBox.PlaceholderText = "Search Profile / Username"
 		SearchBox.Position = UDim2.fromOffset(38, 0)
 		SearchBox.Size = UDim2.new(1, -58, 1, 0)
 		SearchBox.Text = ""
-		SearchBox.TextColor3 = VapeColors.Secondary
+		SearchBox.TextColor3 = CakewareColors.Secondary
 		SearchBox.TextSize = 13
 		SearchBox.TextXAlignment = Enum.TextXAlignment.Left
 		SearchBox.Parent = SearchBackground
@@ -12045,7 +12017,7 @@ Components = {
 		Children.CanvasSize = UDim2.new()
 		Children.Name = "Children"
 		Children.Position = UDim2.fromOffset(216, 161)
-		Children.ScrollBarImageColor3 = VapeColors.Outline
+		Children.ScrollBarImageColor3 = CakewareColors.Outline
 		Children.ScrollBarImageTransparency = 0.5
 		Children.ScrollBarThickness = 4
 		Children.Size = UDim2.fromOffset(482, 267)
@@ -12063,7 +12035,7 @@ Components = {
 		Empty.Position = UDim2.fromOffset(216, 255)
 		Empty.Size = UDim2.fromOffset(482, 20)
 		Empty.Text = "No profiles found"
-		Empty.TextColor3 = VapeColors.Secondary
+		Empty.TextColor3 = CakewareColors.Secondary
 		Empty.TextSize = 12
 		Empty.Visible = false
 		Empty.Parent = Window
@@ -12074,7 +12046,7 @@ Components = {
 		    Publish.Visible = not State
 		    Owned.Visible = not State
 		    OwnedEmpty.Visible = not State and #Component.Owned == 0
-		    CollapseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/{State and "show" or "hide"}.png`)
+		    CollapseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{State and "show" or "hide"}.png`)
 		    Collapse.Position = UDim2.fromOffset(State and 12 or 176, 48)
 		    ResultsLabel.Position = UDim2.fromOffset(State and 50 or 216, 44)
 		    SearchBackground.Position = UDim2.fromOffset(State and 50 or 216, 67)
@@ -12086,7 +12058,7 @@ Components = {
 		end
 		
 		Component.Window = Window
-		table.insert(vape.Windows, Window)
+		table.insert(cakeware.Windows, Window)
 		
 		local Overlay: TextButton = Instance.new("TextButton")
 		Overlay.AutoButtonColor = false
@@ -12122,13 +12094,13 @@ Components = {
 		local function MakeAction(Parent: Instance, Text: string, Accent: boolean, Y: number, Width: number, X: number)
 		    local Button: TextButton = Instance.new("TextButton")
 		    Button.AutoButtonColor = false
-		    Button.BackgroundColor3 = Accent and AccentColor() or VapeColors.Panel
+		    Button.BackgroundColor3 = Accent and AccentColor() or CakewareColors.Panel
 		    Button.BackgroundTransparency = Accent and 0 or 1
 		    Button.FontFace = UIPallet.FontBold
 		    Button.Position = UDim2.fromOffset(X, Y)
 		    Button.Size = UDim2.fromOffset(Width, 30)
 		    Button.Text = Text
-		    Button.TextColor3 = Accent and AccentTextColor() or VapeColors.Secondary
+		    Button.TextColor3 = Accent and AccentTextColor() or CakewareColors.Secondary
 		    Button.TextSize = 13
 		    Button.ZIndex = 6
 		    Button.Parent = Parent
@@ -12295,7 +12267,7 @@ Components = {
 		DetailTitle.Position = UDim2.fromOffset(244, 22)
 		DetailTitle.Size = UDim2.fromOffset(200, 20)
 		DetailTitle.Text = "Details"
-		DetailTitle.TextColor3 = VapeColors.Primary
+		DetailTitle.TextColor3 = CakewareColors.Primary
 		DetailTitle.TextSize = 14
 		DetailTitle.TextXAlignment = Enum.TextXAlignment.Left
 		DetailTitle.ZIndex = 6
@@ -12307,7 +12279,7 @@ Components = {
 		Created.Position = UDim2.fromOffset(244, 62)
 		Created.Size = UDim2.fromOffset(412, 18)
 		Created.Text = ""
-		Created.TextColor3 = VapeColors.Muted
+		Created.TextColor3 = CakewareColors.Muted
 		Created.TextSize = 13
 		Created.TextXAlignment = Enum.TextXAlignment.Left
 		Created.ZIndex = 6
@@ -12329,7 +12301,7 @@ Components = {
 		    Value.Position = UDim2.fromOffset(0, 11)
 		    Value.Size = UDim2.new(1, 0, 0, 20)
 		    Value.Text = ""
-		    Value.TextColor3 = VapeColors.Primary
+		    Value.TextColor3 = CakewareColors.Primary
 		    Value.TextSize = 14
 		    Value.ZIndex = 7
 		    Value.Parent = Box
@@ -12357,7 +12329,7 @@ Components = {
 		DetailDescription.Position = UDim2.fromOffset(244, 174)
 		DetailDescription.Size = UDim2.fromOffset(412, 80)
 		DetailDescription.Text = ""
-		DetailDescription.TextColor3 = VapeColors.Secondary
+		DetailDescription.TextColor3 = CakewareColors.Secondary
 		DetailDescription.TextSize = 13
 		DetailDescription.TextWrapped = true
 		DetailDescription.TextXAlignment = Enum.TextXAlignment.Left
@@ -12479,8 +12451,8 @@ Components = {
 		    local Thumb: ImageLabel = Instance.new("ImageLabel")
 		    Thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 		    Thumb.BackgroundTransparency = 1
-		    Thumb.Image = GetVapeAsset(`{vape.Directory}/assets/new/{Flipped and "dislike" or "like"}.png`)
-		    Thumb.ImageColor3 = VapeColors.Icon
+		    Thumb.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Flipped and "dislike" or "like"}.png`)
+		    Thumb.ImageColor3 = CakewareColors.Icon
 		    Thumb.Name = "Thumb"
 		    Thumb.Position = UDim2.fromScale(0.5, 0.5)
 		    Thumb.Size = UDim2.fromOffset(13, 11)
@@ -12502,12 +12474,12 @@ Components = {
 		AddCorner(VoteFrame, UDim.new(0, 3))
 		local VoteStroke: UIStroke = Instance.new("UIStroke")
 		VoteStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		VoteStroke.Color = VapeColors.Outline
+		VoteStroke.Color = CakewareColors.Outline
 		VoteStroke.Transparency = 0.5
 		VoteStroke.Parent = VoteFrame
 		
 		local VoteDivider: Frame = Instance.new("Frame")
-		VoteDivider.BackgroundColor3 = VapeColors.Outline
+		VoteDivider.BackgroundColor3 = CakewareColors.Outline
 		VoteDivider.BackgroundTransparency = 0.5
 		VoteDivider.BorderSizePixel = 0
 		VoteDivider.Name = "Divider"
@@ -12624,18 +12596,18 @@ Components = {
 		    Box.BackgroundTransparency = 1
 		    Box.ClearTextOnFocus = false
 		    Box.FontFace = UIPallet.Font
-		    Box.PlaceholderColor3 = VapeColors.Secondary
+		    Box.PlaceholderColor3 = CakewareColors.Secondary
 		    Box.PlaceholderText = Placeholder
 		    Box.Position = UDim2.fromOffset(244, Y)
 		    Box.Size = UDim2.fromOffset(412, 26)
 		    Box.Text = ""
-		    Box.TextColor3 = VapeColors.Primary
+		    Box.TextColor3 = CakewareColors.Primary
 		    Box.TextSize = 13
 		    Box.TextXAlignment = Enum.TextXAlignment.Left
 		    Box.ZIndex = 6
 		    Box.Parent = Parent
 		    local Line: Frame = Instance.new("Frame")
-		    Line.BackgroundColor3 = VapeColors.Outline
+		    Line.BackgroundColor3 = CakewareColors.Outline
 		    Line.BackgroundTransparency = 0.5
 		    Line.BorderSizePixel = 0
 		    Line.Position = UDim2.fromOffset(244, Y + 30)
@@ -12657,7 +12629,7 @@ Components = {
 		AnonymousLabel.Position = UDim2.fromOffset(244, 180)
 		AnonymousLabel.Size = UDim2.fromOffset(412, 20)
 		AnonymousLabel.Text = "Upload anonymously"
-		AnonymousLabel.TextColor3 = VapeColors.Secondary
+		AnonymousLabel.TextColor3 = CakewareColors.Secondary
 		AnonymousLabel.TextSize = 13
 		AnonymousLabel.TextXAlignment = Enum.TextXAlignment.Left
 		AnonymousLabel.ZIndex = 6
@@ -12816,7 +12788,7 @@ Components = {
 		local EditorCancel: TextButton = MakeAction(Editor, "CANCEL", false, 289, 80, 454)
 		local EditorRemove: TextButton = MakeAction(Editor, "REMOVE", false, 289, 100, 254)
 		EditorRemove.BackgroundTransparency = 1
-		EditorRemove.TextColor3 = VapeColors.Danger
+		EditorRemove.TextColor3 = CakewareColors.Danger
 		EditorRemove.TextXAlignment = Enum.TextXAlignment.Left
 		local EditorClose: ImageButton = AddCloseButton(Editor, false, UDim2.new(1, -35, 0, 12))
 		EditorClose.ZIndex = 6
@@ -12852,8 +12824,8 @@ Components = {
 		
 		local function RenderVotes(Entry)
 		    LikesValue.Text = tostring(Entry.likes or 0)
-		    PaintThumb(LikeThumb, Entry.liked and AccentColor() or VapeColors.Icon)
-		    PaintThumb(DislikeThumb, Dislikes[Entry.filename] and Color3.fromRGB(255, 89, 94) or VapeColors.Icon)
+		    PaintThumb(LikeThumb, Entry.liked and AccentColor() or CakewareColors.Icon)
+		    PaintThumb(DislikeThumb, Dislikes[Entry.filename] and Color3.fromRGB(255, 89, 94) or CakewareColors.Icon)
 		end
 		
 		local function SendLike(Entry, Wanted: boolean)
@@ -12877,14 +12849,14 @@ Components = {
 		
 		    local Card: TextButton = Instance.new("TextButton")
 		    Card.AutoButtonColor = false
-		    Card.BackgroundColor3 = VapeColors.Panel
+		    Card.BackgroundColor3 = CakewareColors.Panel
 		    Card.Name = Name
 		    Card.Text = ""
 		    Card.Parent = Children
 		    AddCorner(Card, UDim.new(0, 4))
 		    local Stroke: UIStroke = Instance.new("UIStroke")
 		    Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		    Stroke.Color = VapeColors.Panel
+		    Stroke.Color = CakewareColors.Panel
 		    Stroke.Thickness = 2
 		    Stroke.Parent = Card
 		    local Label: TextLabel = Instance.new("TextLabel")
@@ -12893,7 +12865,7 @@ Components = {
 		    Label.Position = UDim2.fromOffset(16, 16)
 		    Label.Size = UDim2.fromOffset(100, 20)
 		    Label.Text = Name
-		    Label.TextColor3 = VapeColors.Primary
+		    Label.TextColor3 = CakewareColors.Primary
 		    Label.TextSize = 14
 		    Label.TextWrapped = true
 		    Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -12905,7 +12877,7 @@ Components = {
 		    AuthorLabel.Position = UDim2.fromOffset(16, 42)
 		    AuthorLabel.Size = UDim2.fromOffset(124, 16)
 		    AuthorLabel.Text = Author
-		    AuthorLabel.TextColor3 = VapeColors.Muted
+		    AuthorLabel.TextColor3 = CakewareColors.Muted
 		    AuthorLabel.TextSize = 12
 		    AuthorLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		    AuthorLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -12928,7 +12900,7 @@ Components = {
 		    PillText.Position = UDim2.fromOffset(29, 0)
 		    PillText.Size = UDim2.new(1, -29, 1, 0)
 		    PillText.Text = Likes
-		    PillText.TextColor3 = VapeColors.Muted
+		    PillText.TextColor3 = CakewareColors.Muted
 		    PillText.TextSize = 11
 		    PillText.TextXAlignment = Enum.TextXAlignment.Left
 		    PillText.ZIndex = 2
@@ -12943,10 +12915,10 @@ Components = {
 		    end)
 		    Card.MouseLeave:Connect(function()
 		        Tween:Tween(Card, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Panel
+		            BackgroundColor3 = CakewareColors.Panel
 		        })
 		
-		        TweenService:Create(Stroke, UIPallet.Tween, {Color = VapeColors.Panel}):Play()
+		        TweenService:Create(Stroke, UIPallet.Tween, {Color = CakewareColors.Panel}):Play()
 		    end)
 		    Card.MouseButton1Click:Connect(function()
 		        Selected = Entry
@@ -13031,13 +13003,13 @@ Components = {
 		
 		    for _ = 1, 6 do
 		        local Card: Frame = Instance.new("Frame")
-		        Card.BackgroundColor3 = VapeColors.Panel
+		        Card.BackgroundColor3 = CakewareColors.Panel
 		        Card.Parent = Children
 		        AddCorner(Card, UDim.new(0, 4))
 		
 		        for _, v: {number} in {{120, 20, 10, 10}, {60, 20, 10, 34}, {50, 20, 15, 108}} do
 		            local Bar: Frame = Instance.new("Frame")
-		            Bar.BackgroundColor3 = VapeColors.Raised
+		            Bar.BackgroundColor3 = CakewareColors.Raised
 		            Bar.BorderSizePixel = 0
 		            Bar.Position = UDim2.fromOffset(v[3], v[4])
 		            Bar.Size = UDim2.fromOffset(v[1], v[2])
@@ -13052,7 +13024,7 @@ Components = {
 		local function AddOwned(Entry, Order: number)
 		    local Row: TextButton = Instance.new("TextButton")
 		    Row.AutoButtonColor = false
-		    Row.BackgroundColor3 = VapeColors.Panel
+		    Row.BackgroundColor3 = CakewareColors.Panel
 		    Row.BorderSizePixel = 0
 		    Row.LayoutOrder = Order
 		    Row.Name = Entry.Name
@@ -13066,7 +13038,7 @@ Components = {
 		    Label.Position = UDim2.fromOffset(14, 0)
 		    Label.Size = UDim2.fromOffset(156, 36)
 		    Label.Text = Entry.Name
-		    Label.TextColor3 = VapeColors.Secondary
+		    Label.TextColor3 = CakewareColors.Secondary
 		    Label.TextSize = 14
 		    Label.TextTruncate = Enum.TextTruncate.AtEnd
 		    Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -13074,17 +13046,17 @@ Components = {
 		
 		    Row.MouseEnter:Connect(function()
 		        Tween:Tween(Row, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Raised
+		            BackgroundColor3 = CakewareColors.Raised
 		        })
 		
-		        Label.TextColor3 = VapeColors.Primary
+		        Label.TextColor3 = CakewareColors.Primary
 		    end)
 		    Row.MouseLeave:Connect(function()
 		        Tween:Tween(Row, UIPallet.Tween, {
-		            BackgroundColor3 = VapeColors.Panel
+		            BackgroundColor3 = CakewareColors.Panel
 		        })
 		
-		        Label.TextColor3 = VapeColors.Secondary
+		        Label.TextColor3 = CakewareColors.Secondary
 		    end)
 		    Row.MouseButton1Click:Connect(function()
 		        OpenEditor(Entry)
@@ -13132,8 +13104,8 @@ Components = {
 		end
 		
 
-	-- SLOP: offline local config store (replaces api.catvape.dev configs)
-	local CloudStoreDir = `{vape.Directory}/cloudconfigs`
+	-- cakeware saves configs locally
+	local CloudStoreDir = `{cakeware.Directory}/cloudconfigs`
 	if not isfolder(CloudStoreDir) then
 		makefolder(CloudStoreDir)
 	end
@@ -13194,7 +13166,7 @@ Components = {
 		    Button.Name = Name
 		    Button.Size = UDim2.fromOffset(GetFontBounds(Text, 11, UIPallet.FontBold).X + 30, 28)
 		    Button.Text = Text
-		    Button.TextColor3 = IsSelected and AccentTextColor() or VapeColors.Muted
+		    Button.TextColor3 = IsSelected and AccentTextColor() or CakewareColors.Muted
 		    Button.TextSize = 11
 		    Button.Parent = SortFrame
 		    Button:SetAttribute("Accent", IsSelected)
@@ -13204,7 +13176,7 @@ Components = {
 		    Button.MouseEnter:Connect(function()
 		        if Component.Sort ~= Name then
 		            Tween:Tween(Button, UIPallet.Tween, {
-		                BackgroundColor3 = VapeColors.Outline
+		                BackgroundColor3 = CakewareColors.Outline
 		            })
 		        end
 		    end)
@@ -13222,7 +13194,7 @@ Components = {
 		                local IsActive: boolean = v.Name == Name
 		                v:SetAttribute("Accent", IsActive)
 		                v.BackgroundColor3 = IsActive and AccentColor() or UIPallet.Main
-		                v.TextColor3 = IsActive and AccentTextColor() or VapeColors.Muted
+		                v.TextColor3 = IsActive and AccentTextColor() or CakewareColors.Muted
 		            end
 		        end
 		        Render()
@@ -13286,10 +13258,10 @@ Components = {
 		
 		local function ProfileSource(Profile: string?)
 		    if not Profile then
-		        vape:Save(vape.Profile)
+		        cakeware:Save(cakeware.Profile)
 		    end
 		
-		    local FilePath: string = `{vape.Directory}/profiles/{Profile or vape.Profile}{vape.Place}.txt`
+		    local FilePath: string = `{cakeware.Directory}/profiles/{Profile or cakeware.Profile}{cakeware.Place}.txt`
 		    return isfile(FilePath) and readfile(FilePath) or nil
 		end
 		
@@ -13428,7 +13400,7 @@ Components = {
 		    Caption.Parent = SourceList
 		
 		    local Count: number = 0
-		    for _, v: any in vape.Categories.Profiles.List do
+		    for _, v: any in cakeware.Categories.Profiles.List do
 		        Count += 1
 		        AddSource(v.Name, v.Name, 2 + Count)
 		    end
@@ -13453,33 +13425,33 @@ Components = {
 		end)
 		
 		Collapse.MouseEnter:Connect(function()
-		    CollapseIcon.ImageColor3 = VapeColors.IconHover
+		    CollapseIcon.ImageColor3 = CakewareColors.IconHover
 		end)
 		
 		Collapse.MouseLeave:Connect(function()
-		    CollapseIcon.ImageColor3 = VapeColors.Icon
+		    CollapseIcon.ImageColor3 = CakewareColors.Icon
 		end)
 		
 		Confirm.MouseButton1Click:Connect(function()
 		    if NameBox.Text == "" then
-		        vape:CreateNotification("Cat", "No profile name provided", 5, "warning")
+		        cakeware:CreateNotification("cakeware", "give your profile a name", 5, "warning")
 		        return
 		    end
 		
 		    if not UploadSource then
-		        vape:CreateNotification("Cat", "That profile has no saved settings yet", 8, "warning")
+		        cakeware:CreateNotification("cakeware", "that profile has no settings saved yet", 8, "warning")
 		        return
 		    end
 		
 		    ShowPanel(nil)
-		    vape:CreateNotification("Cat", "Publishing profile", 5, "info")
+		    cakeware:CreateNotification("cakeware", "saving profile", 5, "info")
 		
 		    writefile(`{CloudStoreDir}/{NameBox.Text}.json`, HttpService:JSONEncode({
 		        config = UploadSource,
 		        description = DescriptionBox.Text,
 		        author = "local"
 		    }))
-		    vape:CreateNotification("Cat", `Published "{NameBox.Text}" locally`, 10, "info")
+		    cakeware:CreateNotification("cakeware", `saved "{NameBox.Text}" on this device`, 10, "info")
 		    Refresh()
 		end)
 		
@@ -13501,22 +13473,22 @@ Components = {
 		    local Entry = Selected
 		    local Content = Entry.config or (Entry.metadata and Entry.metadata.content)
 		    if not Content then
-		        vape:CreateNotification("Cat", `Could not fetch "{Entry.Name}"`, 8, "warning")
+		        cakeware:CreateNotification("cakeware", `couldnt find "{Entry.Name}"`, 8, "warning")
 		        return
 		    end
 		
 		    local Profile: string = `{Entry.Name} (@{Entry.Author})`
-		    local Profiles = vape.Categories.Profiles
+		    local Profiles = cakeware.Categories.Profiles
 		    if not Profiles:GetValue(Profile) then
 		        Profiles:CreateProfile(Profile)
 		    end
 		
-		    vape:Save(Profile)
-		    writefile(`{vape.Directory}/profiles/{Profile}{vape.Place}.txt`, Content)
-		    vape:Load(true, Profile)
+		    cakeware:Save(Profile)
+		    writefile(`{cakeware.Directory}/profiles/{Profile}{cakeware.Place}.txt`, Content)
+		    cakeware:Load(true, Profile)
 		    Profiles:ChangeValue()
 		    ShowPanel(nil)
-		    vape:CreateNotification("Cat", `Downloaded "{Entry.Name}" by {Entry.Author}`, 8, "info")
+		    cakeware:CreateNotification("cakeware", `got "{Entry.Name}" by {Entry.Author}`, 8, "info")
 		end)
 		
 		EditorCancel.MouseButton1Click:Connect(function()
@@ -13539,12 +13511,12 @@ Components = {
 		    if isfile(`{CloudStoreDir}/{Entry.config_name}.json`) and delfile then
 		        delfile(`{CloudStoreDir}/{Entry.config_name}.json`)
 		    end
-		    vape:CreateNotification("Cat", `Removed "{Entry.Name}"`, 8, "info")
+		    cakeware:CreateNotification("cakeware", `removed "{Entry.Name}"`, 8, "info")
 		    Refresh()
 		end)
 		
 		GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -13582,29 +13554,29 @@ Components = {
 		    local Content = EditorSource or Entry.config
 		
 		    if not Content then
-		        vape:CreateNotification("Cat", `Could not read the settings for "{Entry.Name}"`, 8, "warning")
+		        cakeware:CreateNotification("cakeware", `couldnt read the settings for "{Entry.Name}"`, 8, "warning")
 		        return
 		    end
 		
 		    ShowPanel(nil)
-		    vape:CreateNotification("Cat", `Updating "{Entry.Name}"`, 5, "info")
+		    cakeware:CreateNotification("cakeware", `updating "{Entry.Name}"`, 5, "info")
 		
 		    writefile(`{CloudStoreDir}/{Entry.config_name}.json`, HttpService:JSONEncode({
 		        config = Content,
 		        description = EditorDescription.Text,
 		        author = "local"
 		    }))
-		    vape:CreateNotification("Cat", `Updated "{Entry.Name}"`, 10, "info")
+		    cakeware:CreateNotification("cakeware", `updated "{Entry.Name}"`, 10, "info")
 		    Refresh()
 		end)
 		
 		Window:GetPropertyChangedSignal("Visible"):Connect(function()
-		    vape:UpdateGUI(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
-		    vape:UpdateVapeButton()
+		    cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
+		    cakeware:UpdateCakewareButton()
 		    if Window.Visible and not Loading then
 		        Loading = true
 		        task.spawn(function()
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -13615,7 +13587,7 @@ Components = {
 		end)
 		
 		ShowPanel(nil)
-		vape.PublicProfiles = Component
+		cakeware.PublicProfiles = Component
 		
 		return Component
 	end,
@@ -13636,20 +13608,20 @@ Components = {
 		AddCorner(Search)
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/search.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/search.png`)
 		Icon.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Icon.Position = UDim2.new(1, -25, 0, 11)
 		Icon.Size = UDim2.fromOffset(14, 14)
 		Icon.Parent = Search
 		local LegitIcon: ImageButton = Instance.new("ImageButton")
 		LegitIcon.BackgroundTransparency = 1
-		LegitIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/legit_switch.png`)
+		LegitIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_switch.png`)
 		LegitIcon.Name = "Legit"
 		LegitIcon.Position = UDim2.fromOffset(8, 11)
 		LegitIcon.Size = UDim2.fromOffset(29, 16)
 		LegitIcon.Parent = Search
-		local V4Logo: ImageLabel = vape.Categories.Main.Object.VapeLogo.V4Logo
-		ListenProperty(V4Logo, LegitIcon, "ImageColor3", LegitIcon)
+		local LogoAccent: TextLabel = cakeware.Categories.Main.Object.CakewareLogo.Accent
+		ListenProperty(LogoAccent, LegitIcon, "ImageColor3", LegitIcon, "TextColor3")
 		local LegitDivider: Frame = Instance.new("Frame")
 		LegitDivider.BackgroundColor3 = Color.Light(UIPallet.Main, 0.14)
 		LegitDivider.BorderSizePixel = 0
@@ -13716,12 +13688,12 @@ Components = {
 		LegitReturnStroke.Parent = LegitReturn
 		local LegitReturnIcon: ImageLabel = Instance.new("ImageLabel")
 		LegitReturnIcon.BackgroundTransparency = 1
-		LegitReturnIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/cheat_switch.png`)
+		LegitReturnIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cheat_switch.png`)
 		LegitReturnIcon.Name = "Icon"
 		LegitReturnIcon.Position = UDim2.fromOffset(8, 9)
 		LegitReturnIcon.Size = UDim2.fromOffset(29, 15)
 		LegitReturnIcon.Parent = LegitReturn
-		ListenProperty(V4Logo, LegitReturnIcon, "ImageColor3", LegitReturnIcon)
+		ListenProperty(LogoAccent, LegitReturnIcon, "ImageColor3", LegitReturnIcon, "TextColor3")
 		
 		SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		    for _, Object: Instance in Children:GetChildren() do
@@ -13735,7 +13707,7 @@ Components = {
 		    local Query: string = SearchBox.Text:lower()
 		    local Matches: {string} = {}
 		
-		    for Name: string in vape.Modules do
+		    for Name: string in cakeware.Modules do
 		        if Name:lower():find(Query, 1, true) then
 		            table.insert(Matches, Name)
 		        end
@@ -13752,7 +13724,7 @@ Components = {
 		    end)
 		
 		    for Order: number, Name: string in Matches do
-		        local Module: any = vape.Modules[Name]
+		        local Module: any = cakeware.Modules[Name]
 		        local Button = Module.Object:Clone()
 		        local Options
 		
@@ -13808,7 +13780,7 @@ Components = {
 		end)
 		
 		Children:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -13816,47 +13788,47 @@ Components = {
 		end)
 		
 		LegitIcon.MouseButton1Click:Connect(function()
-		    vape.Legit:Open()
+		    cakeware.Legit:Open()
 		end)
 		
 		LegitIcon.MouseEnter:Connect(function()
 		    Tween:Tween(LegitIcon, UIPallet.Tween, {
-		        ImageColor3 = Color.Light(V4Logo.ImageColor3, 0.45)
+		        ImageColor3 = Color.Light(LogoAccent.TextColor3, 0.45)
 		    })
 		end)
 		
 		LegitIcon.MouseLeave:Connect(function()
 		    Tween:Tween(LegitIcon, UIPallet.Tween, {
-		        ImageColor3 = V4Logo.ImageColor3
+		        ImageColor3 = LogoAccent.TextColor3
 		    })
 		end)
 		
 		LegitReturn.MouseButton1Click:Connect(function()
-		    vape.Legit:Close()
+		    cakeware.Legit:Close()
 		end)
 		
 		LegitReturn.MouseEnter:Connect(function()
 		    Tween:Tween(LegitReturnIcon, UIPallet.Tween, {
-		        ImageColor3 = Color.Light(V4Logo.ImageColor3, 0.45)
+		        ImageColor3 = Color.Light(LogoAccent.TextColor3, 0.45)
 		    })
 		end)
 		
 		LegitReturn.MouseLeave:Connect(function()
 		    Tween:Tween(LegitReturnIcon, UIPallet.Tween, {
-		        ImageColor3 = V4Logo.ImageColor3
+		        ImageColor3 = LogoAccent.TextColor3
 		    })
 		end)
 		
-		vape:Clean(vape.Legit.Window:GetPropertyChangedSignal("Visible"):Connect(function()
-		    if vape.ThreadFix then
+		cakeware:Clean(cakeware.Legit.Window:GetPropertyChangedSignal("Visible"):Connect(function()
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    LegitReturn.Visible = vape.Legit.Window.Visible
+		    LegitReturn.Visible = cakeware.Legit.Window.Visible
 		end))
 		
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -13895,7 +13867,7 @@ Components = {
 		local Close: ImageButton = AddCloseButton(Pane, true)
 		local Back: ImageButton = Instance.new("ImageButton")
 		Back.BackgroundTransparency = 1
-		Back.Image = GetVapeAsset(`{vape.Directory}/assets/new/backmini.png`)
+		Back.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/backmini.png`)
 		Back.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Back.Position = UDim2.fromOffset(12, 14)
 		Back.Size = UDim2.fromOffset(14, 14)
@@ -13926,7 +13898,7 @@ Components = {
 		    VersionLabel.Name = "Version"
 		    VersionLabel.Position = UDim2.new(0, 0, 1, -16)
 		    VersionLabel.Size = UDim2.new(1, 0, 0, 16)
-		    VersionLabel.Text = `Vape {vape.Version} {isfile(`{vape.Directory}/profiles/commit.txt`) and readfile(`{vape.Directory}/profiles/commit.txt`):sub(1, 6) or ""} `
+		    VersionLabel.Text = `cakeware {cakeware.Version} {isfile(`{cakeware.Directory}/profiles/commit.txt`) and readfile(`{cakeware.Directory}/profiles/commit.txt`):sub(1, 6) or ""} `
 		    VersionLabel.TextColor3 = Color.Dark(UIPallet.Text, 0.43)
 		    VersionLabel.TextSize = 10
 		    VersionLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -13941,15 +13913,15 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    vape:LoadOptions(self, Data)
+		    cakeware:LoadOptions(self, Data)
 		end
 		
 		function Component:Save(Data)
-		    Data[Props.Name] = vape:SaveOptions(self)
+		    Data[Props.Name] = cakeware:SaveOptions(self)
 		end
 		
 		for ComponentName: string, Constructor: (...any) -> ...any in Components do
@@ -13978,7 +13950,7 @@ Components = {
 		end)
 		
 		ListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -13986,7 +13958,7 @@ Components = {
 		end)
 		
 		Component.Object = Pane
-		vape.Settings[Props.Name] = Component
+		cakeware.Settings[Props.Name] = Component
 		
 		return Component
 	end,
@@ -14051,7 +14023,7 @@ Components = {
 		Holder.Size = UDim2.new(1, -20, 0, 2)
 		Holder.Parent = Slider
 		local Fill: Frame = Instance.new("Frame")
-		Fill.BackgroundColor3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		Fill.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		Fill.BorderSizePixel = 0
 		Fill.Size = UDim2.fromScale(math.clamp((Component.Value - Props.Min) / (Props.Max - Props.Min), 0.04, 0.96), 1)
 		Fill.Parent = Holder
@@ -14064,7 +14036,7 @@ Components = {
 		KnobHolder.Parent = Fill
 		local Knob: Frame = Instance.new("Frame")
 		Knob.AnchorPoint = Vector2.new(0.5, 0.5)
-		Knob.BackgroundColor3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		Knob.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		Knob.Position = UDim2.fromScale(0.5, 0.5)
 		Knob.Size = UDim2.fromOffset(14, 14)
 		Knob.Parent = KnobHolder
@@ -14073,12 +14045,12 @@ Components = {
 		Props.Decimal = Props.Decimal or 1
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
-		    Fill.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		    Fill.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    Knob.BackgroundColor3 = Fill.BackgroundColor3
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14100,7 +14072,7 @@ Components = {
 		end
 		
 		function Component:SetValue(Value: number, Position: number?, WasReleased: boolean?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14115,13 +14087,13 @@ Components = {
 		    if self.Value ~= Value or WasReleased then
 		        self.Value = Value
 		        ValueLabel.Text = `{self.Value}{Props.Suffix and ` {type(Props.Suffix) == "function" and Props.Suffix(self.Value) or Props.Suffix}` or ""}`
-		        vape:QueueSave()
+		        cakeware:QueueSave()
 		        Props.Function(Value, WasReleased)
 		    end
 		end
 		
 		Slider.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14134,7 +14106,7 @@ Components = {
 		
 		        local ReleaseConnection
 		        local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -14271,7 +14243,7 @@ Components = {
 		AddCorner(TargetsWindow)
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/aim.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/aim.png`)
 		Icon.Position = UDim2.fromOffset(10, 15)
 		Icon.Size = UDim2.fromOffset(18, 12)
 		Icon.Parent = TargetsWindow
@@ -14290,7 +14262,7 @@ Components = {
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if TargetsWindow.Visible then
-		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    end
 		
 		    if self.Players.Enabled then
@@ -14315,7 +14287,7 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14367,7 +14339,7 @@ Components = {
 		
 		Component.Players = Components.TargetsButton({
 		    Position = UDim2.fromOffset(11, 45),
-		    Icon = GetVapeAsset(`{vape.Directory}/assets/new/players.png`),
+		    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/players.png`),
 		    IconSize = UDim2.fromOffset(16, 16),
 		    IconParent = IconHolder,
 		    Targets = Component,
@@ -14377,7 +14349,7 @@ Components = {
 		
 		Component.NPCs = Components.TargetsButton({
 		    Position = UDim2.fromOffset(112, 45),
-		    Icon = GetVapeAsset(`{vape.Directory}/assets/new/npcs.png`),
+		    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/npcs.png`),
 		    IconSize = UDim2.fromOffset(12, 16),
 		    IconParent = IconHolder,
 		    Targets = Component,
@@ -14460,7 +14432,7 @@ Components = {
 		    TargetsWindow.Visible = not TargetsWindow.Visible
 		    Tween:Cancel(Holder)
 		
-		    Holder.BackgroundColor3 = TargetsWindow.Visible and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or Color.Light(UIPallet.Main, 0.37)
+		    Holder.BackgroundColor3 = TargetsWindow.Visible and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or Color.Light(UIPallet.Main, 0.37)
 		end)
 		
 		Targets.MouseEnter:Connect(function()
@@ -14480,7 +14452,7 @@ Components = {
 		end)
 		
 		Targets:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14526,14 +14498,14 @@ Components = {
 		Props.Function = Props.Function or function() end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
 		    self.Enabled = not self.Enabled
 		
 		    Tween:Tween(Holder, UIPallet.Tween, {
-		        BackgroundColor3 = self.Enabled and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or UIPallet.Main
+		        BackgroundColor3 = self.Enabled and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or UIPallet.Main
 		    })
 		
 		    Tween:Tween(Icon, UIPallet.Tween, {
@@ -14541,14 +14513,14 @@ Components = {
 		    })
 		
 		    Props.Targets:UpdateText()
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(self.Enabled)
 		end
 		
 		TargetsButton.MouseEnter:Connect(function()
 		    if not Component.Enabled then
 		        Tween:Tween(Holder, UIPallet.Tween, {
-		            BackgroundColor3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value - 0.25)
+		            BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value - 0.25)
 		        })
 		
 		        Tween:Tween(Icon, UIPallet.Tween, {
@@ -14624,7 +14596,7 @@ Components = {
 		Props.Function = Props.Function or function() end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14642,7 +14614,7 @@ Components = {
 		local Writing: boolean = false
 		
 		function Component:SetValue(Val: string, Enter: boolean?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14652,7 +14624,7 @@ Components = {
 		    self.Value = Val
 		    InputBox.Text = Val
 		    Writing = false
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(Enter)
 		end
 		
@@ -14710,7 +14682,7 @@ Components = {
 		Button.Parent = Holder
 		local Icon: ImageLabel = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/allowediconmini.png`)
+		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/allowediconmini.png`)
 		Icon.Position = UDim2.fromOffset(10, 14)
 		Icon.Size = UDim2.fromOffset(14, 12)
 		Icon.Parent = Button
@@ -14746,13 +14718,13 @@ Components = {
 		TextListWindow.Size = UDim2.fromOffset(220, 85)
 		TextListWindow.Text = ""
 		TextListWindow.Visible = false
-		StageWindow(TextListWindow, API.Legit and vape.Legit.Window or ClickGUI)
+		StageWindow(TextListWindow, API.Legit and cakeware.Legit.Window or ClickGUI)
 		Component.Window = TextListWindow
 		AddBlur(TextListWindow)
 		AddCorner(TextListWindow)
 		local WindowIcon: ImageLabel = Instance.new("ImageLabel")
 		WindowIcon.BackgroundTransparency = 1
-		WindowIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/allowedicon.png`)
+		WindowIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/allowedicon.png`)
 		WindowIcon.Position = UDim2.fromOffset(10, 13)
 		WindowIcon.Size = UDim2.fromOffset(19, 16)
 		WindowIcon.Parent = TextListWindow
@@ -14794,7 +14766,7 @@ Components = {
 		InputBox.Parent = BoxHolder
 		local AddButton: ImageButton = Instance.new("ImageButton")
 		AddButton.BackgroundTransparency = 1
-		AddButton.Image = GetVapeAsset(`{vape.Directory}/assets/new/add.png`)
+		AddButton.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/add.png`)
 		AddButton.ImageColor3 = Props.Color
 		AddButton.ImageTransparency = 0.3
 		AddButton.Position = UDim2.new(1, -26, 0, 8)
@@ -14804,12 +14776,12 @@ Components = {
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if TextListWindow.Visible then
-		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    end
 		end
 		
 		function Component:ChangeValue(Value: string?)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14828,7 +14800,7 @@ Components = {
 		        end
 		    end
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(self.List)
 		    for _, v: TextButton in self.Objects do
 		        v:Destroy()
@@ -14880,7 +14852,7 @@ Components = {
 		        RemoveButton.AutoButtonColor = false
 		        RemoveButton.BackgroundColor3 = Color3.new(1, 1, 1)
 		        RemoveButton.BackgroundTransparency = 1
-		        RemoveButton.Image = GetVapeAsset(`{vape.Directory}/assets/new/closetiny.png`)
+		        RemoveButton.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closetiny.png`)
 		        RemoveButton.ImageColor3 = Color.Light(UIPallet.Text, 0.2)
 		        RemoveButton.ImageTransparency = 0.5
 		        RemoveButton.Position = UDim2.new(1, -27, 0, 8)
@@ -14927,7 +14899,7 @@ Components = {
 		            end
 		
 		            Items.Text = #self.ListEnabled > 0 and table.concat(self.ListEnabled, ", ") or "None"
-		            vape:QueueSave()
+		            cakeware:QueueSave()
 		            Props.Function()
 		        end)
 		
@@ -14936,7 +14908,7 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -14994,7 +14966,7 @@ Components = {
 		    TextListWindow.Visible = not TextListWindow.Visible
 		
 		    Tween:Cancel(Holder)
-		    Holder.BackgroundColor3 = TextListWindow.Visible and Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value) or Color.Light(UIPallet.Main, 0.37)
+		    Holder.BackgroundColor3 = TextListWindow.Visible and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or Color.Light(UIPallet.Main, 0.37)
 		end)
 		
 		TextList.MouseEnter:Connect(function()
@@ -15014,11 +14986,11 @@ Components = {
 		end)
 		
 		TextList:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    local ActualPosition: Vector2 = (TextList.AbsolutePosition - (API.Legit and vape.Legit.Window.AbsolutePosition or -GuiService:GetGuiInset())) / Scale.Scale
+		    local ActualPosition: Vector2 = (TextList.AbsolutePosition - (API.Legit and cakeware.Legit.Window.AbsolutePosition or -GuiService:GetGuiInset())) / Scale.Scale
 		    TextListWindow.Position = UDim2.fromOffset(ActualPosition.X + 223, ActualPosition.Y)
 		end)
 		
@@ -15072,12 +15044,12 @@ Components = {
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if self.Enabled then
 		        Tween:Cancel(Holder)
-		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		        Holder.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    end
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -15101,22 +15073,22 @@ Components = {
 		end
 		
 		function Component:Toggle()
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
-		    local IsRainbow: boolean = vape.GUIColor.Rainbow and vape.RainbowMode.Value ~= "Retro"
+		    local IsRainbow: boolean = cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro"
 		    self.Enabled = not self.Enabled
 		
 		    Tween:Tween(Holder, UIPallet.Tween, {
-		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(vape:Color((vape.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
+		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(cakeware:Color((cakeware.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
 		    })
 		
 		    Tween:Tween(Knob, UIPallet.Tween, {
 		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2)
 		    })
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		    Props.Function(self.Enabled)
 		end
 		
@@ -15221,7 +15193,7 @@ Components = {
 		Holder.Size = UDim2.new(1, -20, 0, 2)
 		Holder.Parent = TwoSlider
 		local Fill: Frame = Instance.new("Frame")
-		Fill.BackgroundColor3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		Fill.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		Fill.BorderSizePixel = 0
 		Fill.Position = UDim2.fromScale(math.clamp((Component.ValueMin - Props.Min) / (Props.Max - Props.Min), 0.04, 0.96), 0)
 		Fill.Size = UDim2.fromScale(math.clamp(math.clamp((Component.ValueMax - Props.Min) / (Props.Max - Props.Min), 0.04, 0.96) - Fill.Position.X.Scale, 0, 1), 1)
@@ -15236,8 +15208,8 @@ Components = {
 		local KnobImage: ImageLabel = Instance.new("ImageLabel")
 		KnobImage.AnchorPoint = Vector2.new(0.5, 0.5)
 		KnobImage.BackgroundTransparency = 1
-		KnobImage.Image = GetVapeAsset(`{vape.Directory}/assets/new/range.png`)
-		KnobImage.ImageColor3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+		KnobImage.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/range.png`)
+		KnobImage.ImageColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		KnobImage.Position = UDim2.fromScale(0.5, 0.5)
 		KnobImage.Size = UDim2.fromOffset(9, 16)
 		KnobImage.Parent = Knob
@@ -15248,7 +15220,7 @@ Components = {
 		KnobMaxImage.Rotation = 180
 		local Arrow: ImageLabel = Instance.new("ImageLabel")
 		Arrow.BackgroundTransparency = 1
-		Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/rangeindicator.png`)
+		Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/rangeindicator.png`)
 		Arrow.ImageColor3 = Color.Light(UIPallet.Main, 0.14)
 		Arrow.Position = UDim2.new(1, -56, 0, 10)
 		Arrow.Size = UDim2.fromOffset(12, 6)
@@ -15258,7 +15230,7 @@ Components = {
 		local RandomGenerator: Random = Random.new()
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
-		    Fill.BackgroundColor3 = IsRainbow and Color3.fromHSV(vape:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
+		    Fill.BackgroundColor3 = IsRainbow and Color3.fromHSV(cakeware:Color((Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(Hue, Sat, Val)
 		    KnobImage.ImageColor3 = Fill.BackgroundColor3
 		    KnobMaxImage.ImageColor3 = Fill.BackgroundColor3
 		end
@@ -15268,7 +15240,7 @@ Components = {
 		end
 		
 		function Component:Load(Data)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -15292,7 +15264,7 @@ Components = {
 		end
 		
 		function Component:SetValue(IsMax: boolean, Value: number)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -15310,7 +15282,7 @@ Components = {
 		        Size = UDim2.fromScale(math.clamp(math.clamp((self.ValueMax - Props.Min) / (Props.Max - Props.Min), 0.04, 0.96) - MinScale, 0, 1), 1)
 		    })
 		
-		    vape:QueueSave()
+		    cakeware:QueueSave()
 		end
 		
 		Knob.MouseEnter:Connect(function()
@@ -15338,7 +15310,7 @@ Components = {
 		end)
 		
 		TwoSlider.InputBegan:Connect(function(Input: InputObject)
-		    if vape.ThreadFix then
+		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
 		    end
 		
@@ -15351,7 +15323,7 @@ Components = {
 		
 		        local ReleaseConnection
 		        local MoveConnection: RBXScriptConnection = UserInputService.InputChanged:Connect(function(NewInput: InputObject)
-		            if vape.ThreadFix then
+		            if cakeware.ThreadFix then
 		                setthreadidentity(8)
 		            end
 		
@@ -15410,11 +15382,11 @@ Components = {
 	end,
 }
 
-vape.Components = setmetatable(Components, {
+cakeware.Components = setmetatable(Components, {
     __newindex = function(_, Index: string, Callback)
         rawset(Components, Index, Callback)
 
-        for _, Module: any in vape.Modules do
+        for _, Module: any in cakeware.Modules do
             rawset(Module, `Create{Index}`, function(_, Properties)
                 if not Properties.Module then
                     table.insert(Module.OptionSpecs, {Type = Index, Settings = Properties})
@@ -15424,8 +15396,8 @@ vape.Components = setmetatable(Components, {
             end)
         end
 
-        if vape.Legit then
-            for _, Module: any in vape.Legit.Modules do
+        if cakeware.Legit then
+            for _, Module: any in cakeware.Legit.Modules do
                 rawset(Module, `Create{Index}`, function(_, Properties)
                     return Callback(Properties, Module.Children, Module)
                 end)
@@ -15434,7 +15406,7 @@ vape.Components = setmetatable(Components, {
     end
 })
 
-vape:LoadGUI()
+cakeware:LoadGUI()
 
 local DeferHandout = DeferLoad
 local function RunPremium(Source: string, License)
@@ -15448,4 +15420,4 @@ local function RunPremium(Source: string, License)
     return Chunk(License, Claim)
 end
 
-return vape, RunPremium
+return cakeware, RunPremium
