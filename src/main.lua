@@ -176,17 +176,18 @@ if shared.maincakeware then
     return
 end
 
--- every other games/*.lua chunk registers modules of its own. they were present on disk but
--- nothing on this code path ever executed them, which is why Syle, Projectile Lead Sync and
--- everything below never appeared in the menu. each chunk gates itself on shared.cakeware
--- (and shared.cakewaresupported where it is bedwars-only), so a plain pcall per file is safe.
+-- these chunks register modules of their own, and they were never executed on this code path,
+-- which is why Syle, Projectile Lead Sync and the rest never appeared in the menu.
+-- "aar" is deliberately absent: it is a self-healing supervisor that compiles every .lua under
+-- games/, guis/ and libraries/ on boot and overwrites any file that fails to compile with a
+-- stale vault copy. at inject time all that can do is eat client thread or replace a working
+-- file with an older one, and it registers no menu modules anyway.
 local Extras: {string} = {
     "extras",
     "staffdetector",
     "spectatordetector",
     "cheatwatcher",
     "ghostfix",
-    "aar",
     "playui",
     "syle",
     "aeroports",
@@ -195,36 +196,71 @@ local Extras: {string} = {
     "fighttriage"
 }
 
+-- finish the menu first, then run these. loaded inline, one slow or unhappy chunk sat between
+-- libraries/main and FinishLoading, so cakeware:Load() never ran and the script looked dead.
+-- nothing here can block the menu any more: they start on their own threads, spaced apart,
+-- after the GUI is already up.
 local function LoadExtras()
-    for _, Name: string in Extras do
-        local Path: string = `{Directory}/games/{Name}.lua`
-        if isfile(Path) then
-            local Chunk = loadstring(readfile(Path), Name)
-            if Chunk then
-                local Success, Error = pcall(Chunk, License)
-                if not Success then
-                    -- one bad chunk must not take the rest of the load with it, but it also must
-                    -- not fail silently: warn for the console and surface it in the menu
-                    warn(`[cakeware] {Name} failed to load: {Error}`)
-                    pcall(function()
-                        cakeware:CreateNotification("cakeware", `{Name} failed to load`, 10, "alert")
-                    end)
+    if shared.CakewareIndependent or not cakeware then return end
+
+    -- after loading, put back the saved on/off and option values for whatever just registered.
+    -- cakeware:Load() already ran and only knew about the modules that existed at that point.
+    local function RestoreProfile()
+        pcall(function()
+            if not cakeware.Loaded then return end
+            local Path: string = `{Directory}/profiles/{tostring(cakeware.Profile or "default")}{tostring(cakeware.Place or "")}.txt`
+            if not isfile(Path) then return end
+            local Data = HttpService:JSONDecode(readfile(Path))
+            if type(Data) ~= "table" or type(Data.Modules) ~= "table" then return end
+            for Name, Saved in Data.Modules do
+                local Module = cakeware.Modules[Name]
+                if Module and type(Saved) == "table" and type(Module.Load) == "function" then
+                    pcall(function() Module:Load(Saved) end)
                 end
             end
-            -- these chunks build a lot of UI; yield so the client does not freeze mid-load
-            task.wait()
-        end
+        end)
     end
+
+    for _, Name: string in Extras do
+        task.spawn(function()
+            local Path: string = `{Directory}/games/{Name}.lua`
+            if not isfile(Path) then return end
+            local Chunk = loadstring(readfile(Path), Name)
+            if not Chunk then
+                warn(`[cakeware] {Name} did not compile`)
+                return
+            end
+            -- one bad chunk must not take the rest with it, and it must not fail silently
+            local Success, Error = pcall(Chunk, License)
+            if not Success then
+                warn(`[cakeware] {Name} failed to load: {Error}`)
+                pcall(function()
+                    cakeware:CreateNotification("cakeware", `{Name} failed to load`, 10, "alert")
+                end)
+            end
+        end)
+        -- spread them out so no single frame carries all of them
+        task.wait(0.35)
+    end
+
+    task.wait(1)
+    RestoreProfile()
+    pcall(function()
+        if cakeware.SortCategories then cakeware:SortCategories(true) end
+    end)
 end
 
+-- the loader is untouched from here: universal, the place file, libraries, then the menu.
+-- the deferred set is handed to task.delay so it runs after all of that has finished and
+-- cannot delay or block injection no matter what one of those chunks does.
 if not shared.CakewareIndependent then
     loadstring(DownloadFile(`{Directory}/games/universal.lua`), "universal")(License)
     if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
         loadstring(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
     end
     loadstring(DownloadFile(`{Directory}/libraries/main.lua`), "main")(License)
-    LoadExtras()
     FinishLoading()
+    task.delay(1.5, LoadExtras)
 else
     cakeware.Init = FinishLoading
     return cakeware
