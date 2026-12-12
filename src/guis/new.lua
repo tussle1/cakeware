@@ -2348,7 +2348,12 @@ function cakeware:BlurCheck()
         setthreadidentity(8)
     end
 
-    local Enabled: boolean = (ClickGUI.Visible or (self.Legit and self.Legit.Window.Visible) or GuiService:GetErrorType() ~= Enum.ConnectionError.OK) and self.Blur.Enabled or false
+    -- self.Blur is created further down LoadGUI (:3426). Any CreateToggle with
+    -- Default = true fires its Function during construction (:676), which lands
+    -- here before that assignment exists -- so a missing Blur has to mean off,
+    -- not an index error that kills the whole GUI.
+    local BlurEnabled: boolean = (self.Blur and self.Blur.Enabled) == true
+    local Enabled: boolean = (ClickGUI.Visible or (self.Legit and self.Legit.Window.Visible) or GuiService:GetErrorType() ~= Enum.ConnectionError.OK) and BlurEnabled or false
     UpdateTopBar(Enabled)
     self:UpdateCakewareButton()
 
@@ -2966,7 +2971,7 @@ local function DeferLoad(Callback: () -> ())
         SaveDefaults(true, Existing)
 
         Success, Error = pcall(function()
-            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
+            for _, Container: any in {cakeware.Modules, cakeware.Legit and cakeware.Legit.Modules} do
                 for _, Module: any in Container do
                     if not Existing[Module] then
                         cakeware:AddOptionBinds(Module)
@@ -3356,13 +3361,13 @@ function cakeware:LoadGUI()
 	    Name = "Allow setting keybinds",
 	    Function = function(Callback: boolean)
 	        if Callback then
-	            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
+	            for _, Container: any in {cakeware.Modules, cakeware.Legit and cakeware.Legit.Modules} do
 	                for _, Module: any in Container do
 	                    AddOptionBinds(Module)
 	                end
 	            end
 	        else
-	            for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules} do
+	            for _, Container: any in {cakeware.Modules, cakeware.Legit and cakeware.Legit.Modules} do
 	                for _, Module: any in Container do
 	                    for _, Component: any in Module.Options do
 	                        if Component.Bind then
