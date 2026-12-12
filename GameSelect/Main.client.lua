@@ -1,7 +1,7 @@
 --!strict
 --[[
 	cakeware game menu
-	glass cards and a halloween theme
+	glass cards on the cakeware dark theme
 	StarterGui > GameSelectGui > Main (LocalScript)
 ]]
 
@@ -89,17 +89,17 @@ local THEME = {
 	reducedMotion = false,
 
 	theme = {
-		glassDefault = Color3.fromRGB(176, 156, 224),
-		glassSelected = Color3.fromRGB(240, 150, 70),
-		glassEvent = Color3.fromRGB(190, 130, 230),
-		glassMoss = Color3.fromRGB(150, 190, 110),
-		glassLavender = Color3.fromRGB(170, 180, 240),
-		textPrimary = Color3.fromRGB(245, 240, 255),
-		textSecondary = Color3.fromRGB(200, 188, 230),
-		textStroke = Color3.fromRGB(20, 12, 36),
-		accent = Color3.fromRGB(240, 150, 70),
-		dim = Color3.fromRGB(18, 12, 30),
-		tintWarm = Color3.fromRGB(214, 196, 250),
+		glassDefault = Color3.fromRGB(124, 118, 170),
+		glassSelected = Color3.fromRGB(90, 238, 255),
+		glassEvent = Color3.fromRGB(167, 164, 189),
+		glassMoss = Color3.fromRGB(120, 200, 180),
+		glassLavender = Color3.fromRGB(140, 155, 210),
+		textPrimary = Color3.fromRGB(246, 244, 255),
+		textSecondary = Color3.fromRGB(167, 164, 189),
+		textStroke = Color3.fromRGB(12, 11, 22),
+		accent = Color3.fromRGB(90, 238, 255),
+		dim = Color3.fromRGB(10, 9, 18),
+		tintWarm = Color3.fromRGB(200, 205, 240),
 	} :: Theme,
 
 	modes = {
@@ -393,7 +393,7 @@ local function createGlass(parent: Instance, config: {
 	Shadow.Size = UDim2.new(config.size.X.Scale + 0.012, 0, config.size.Y.Scale + 0.03, 0)
 	Shadow.Position = config.position or UDim2.new(0, 0, 0.03, 0)
 	Shadow.AnchorPoint = Vector2.new(0.5, 0)
-	Shadow.BackgroundColor3 = Color3.fromRGB(8, 4, 16)
+	Shadow.BackgroundColor3 = Color3.fromRGB(4, 4, 10)
 	Shadow.BackgroundTransparency = 0.78
 	Shadow.BorderSizePixel = 0
 	Shadow.ZIndex = (parent :: Frame).ZIndex - 1
@@ -638,7 +638,7 @@ local function MakePill(parent: Instance, Text: string, Color: Color3, Position:
 	Label.BackgroundTransparency = 1
 	Label.Font = Enum.Font.GothamBold
 	Label.Text = Text
-	Label.TextColor3 = Color3.fromRGB(30, 18, 8)
+	Label.TextColor3 = Color3.fromRGB(18, 15, 26)
 	Label.TextSize = 12
 	Label.ZIndex = 13
 	local TextConstraint = Instance.new("UITextSizeConstraint")
@@ -849,8 +849,8 @@ local function BuildUI()
 	local DimGradient = Instance.new("UIGradient")
 	DimGradient.Rotation = 90
 	DimGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 8, 26)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(46, 26, 62)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 15, 28)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(38, 36, 58)),
 	})
 	DimGradient.Parent = DimFrame
 	DimFrame.Parent = Gui
@@ -899,8 +899,8 @@ local function BuildUI()
 	})
 	local TitleGradient = Instance.new("UIGradient")
 	TitleGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 244, 230)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(226, 200, 245)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(232, 230, 242)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(206, 204, 228)),
 	})
 	TitleGradient.Rotation = 90
 	TitleGradient.Parent = Title
@@ -1001,7 +1001,7 @@ local function BuildUI()
 
 	Exit.MouseEnter:Connect(function()
 		TrackTween(TweenService:Create(XBadge, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Rotation = 90}))
-		TrackTween(TweenService:Create(Exit, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 90, 100)}))
+		TrackTween(TweenService:Create(Exit, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(236, 80, 100)}))
 	end)
 	Exit.MouseLeave:Connect(function()
 		TrackTween(TweenService:Create(XBadge, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Rotation = 0}))
@@ -1034,7 +1034,7 @@ local function BuildAtmosphere()
 	local MoonBack = Instance.new("Frame")
 	MoonBack.Size = UDim2.fromOffset(56, 56)
 	MoonBack.Position = UDim2.fromScale(0.92, 0.06)
-	MoonBack.BackgroundColor3 = Color3.fromRGB(240, 236, 250)
+	MoonBack.BackgroundColor3 = Color3.fromRGB(226, 224, 242)
 	MoonBack.BackgroundTransparency = 0.15
 	MoonBack.BorderSizePixel = 0
 	MoonBack.ZIndex = 2
@@ -1060,7 +1060,7 @@ local function BuildAtmosphere()
 		local Star = Instance.new("Frame")
 		Star.Size = UDim2.fromOffset(3, 3)
 		Star.Position = UDim2.fromScale(0.6 + Index * 0.055, 0.04 + (Index % 3) * 0.02)
-		Star.BackgroundColor3 = Color3.fromRGB(245, 240, 255)
+		Star.BackgroundColor3 = Color3.fromRGB(232, 242, 255)
 		Star.BackgroundTransparency = 0.4
 		Star.BorderSizePixel = 0
 		Star.ZIndex = 2
@@ -1076,7 +1076,7 @@ local function BuildAtmosphere()
 	local Mist = Instance.new("Frame")
 	Mist.Size = UDim2.fromScale(1.4, 0.12)
 	Mist.Position = UDim2.fromScale(-0.2, 0.9)
-	Mist.BackgroundColor3 = Color3.fromRGB(190, 130, 230)
+	Mist.BackgroundColor3 = Color3.fromRGB(122, 226, 255)
 	Mist.BackgroundTransparency = 0.85
 	Mist.BorderSizePixel = 0
 	Mist.ZIndex = 2

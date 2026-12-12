@@ -54,12 +54,12 @@ run(function()
 
 	-- ========== theme ==========
 	local THEME = {
-		tint = Color3.fromRGB(176, 156, 224),
-		tintSelected = Color3.fromRGB(240, 150, 70),
-		text = Color3.fromRGB(245, 240, 255),
-		textSecondary = Color3.fromRGB(200, 188, 230),
-		stroke = Color3.fromRGB(20, 12, 36),
-		dim = Color3.fromRGB(18, 12, 30),
+		tint = Color3.fromRGB(124, 118, 170),
+		tintSelected = Color3.fromRGB(90, 238, 255),
+		text = Color3.fromRGB(246, 244, 255),
+		textSecondary = Color3.fromRGB(167, 164, 189),
+		stroke = Color3.fromRGB(12, 11, 22),
+		dim = Color3.fromRGB(10, 9, 18),
 	}
 
 	-- ========== screen ==========
@@ -93,7 +93,7 @@ run(function()
 	Title.Position = UDim2.new(0, 0, 0.02, 0)
 	Title.Font = Enum.Font.GothamBold
 	Title.Text = "Select a game"
-	Title.TextColor3 = Color3.fromRGB(245, 238, 220)
+	Title.TextColor3 = Color3.fromRGB(233, 252, 255)
 	Title.TextSize = 34
 	Title.Parent = Root
 
