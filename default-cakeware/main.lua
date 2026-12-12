@@ -130,10 +130,18 @@ local function FinishLoading()
     cakeware:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
         if (not TeleportedServers) and (not shared.CakewareIndependent) then
             TeleportedServers = true
-            local TeleportScript: string = [[
+            -- the autoload toggle owns this flag. while it is off the queued script does nothing,
+            -- so a player can leave cakeware behind without uninjecting first
+            local AutoLoadOn: boolean = not (isfile(`{Directory}/profiles/autoload.txt`) and readfile(`{Directory}/profiles/autoload.txt`) == "false")
+            local TeleportScript: string = ""
+            if AutoLoadOn then
+                TeleportScript = [[
 				shared.cakewarereload = true
 				loadstring(readfile('cakeware/main.lua'), 'main')(_scriptconfig)
 			]]
+            else
+                TeleportScript = "do return end"
+            end
             local TeleportConfig: string = HttpService:JSONEncode(License)
             TeleportConfig = TeleportConfig:gsub('":true', "=true"):gsub('{"', "{")
             TeleportConfig = TeleportConfig:gsub(',"', ","):gsub('":', "=")
