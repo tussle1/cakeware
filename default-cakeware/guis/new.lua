@@ -3492,16 +3492,7 @@ function cakeware:LoadGUI()
 	    Tooltip = "Scales every interface animation"
 	})
 	
-	cakeware.AutoLoad = GUIPane:CreateToggle({
-	    Name = "Autoload",
-	    Default = not (isfile(`{cakeware.Directory}/profiles/autoload.txt`) and readfile(`{cakeware.Directory}/profiles/autoload.txt`) == "false"),
-	    Function = function(Callback: boolean)
-	        writefile(`{cakeware.Directory}/profiles/autoload.txt`, Callback and "true" or "false")
-	    end,
-	    Tooltip = "Injects cakeware again by itself every time you join a new game\nthis holds even while the menu is closed"
-	})
-	
-	
+
 	if not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper then
 	    local HideButton = GUIPane:CreateToggle({
 	        Name = "hide cakeware button",

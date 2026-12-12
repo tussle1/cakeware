@@ -34,6 +34,10 @@ local run = function(func)
 	end)
 end
 
+-- nearVoid filters the local character and the camera out of its raycasts, but this file
+-- never declared the camera, so that whole module error out on every call.
+local gameCamera = workspace.CurrentCamera
+
 
 run(function()
 	cakeware.Categories.Blatant:CreateModule({

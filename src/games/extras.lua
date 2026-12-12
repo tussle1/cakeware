@@ -709,7 +709,6 @@ local function getSpeed()
 end
 
 --[[ The same reading with nothing layered on top -- straight past whatever DamageBoost wrapped
-local anim = {}
 around it. Speed's Legit mode uses this so the top-up is measured against the speed the server
 believes you have rather than one the boost inflated. ]]
 do
@@ -1105,10 +1104,9 @@ run(function()
 			It used to correct them by REBUILDING, and all three ways it did that were wrong.
 
 			refreshEntity removes from entitylib.List with a swap-remove, and this loop was
-local sph = {}
-			iterating that same list: the entity swapped down into the slot just sph.visited was
+			iterating that same list: the entity swapped down into the slot just removed was
 			skipped, so an arbitrary subset of players kept a stale Targetable -- a different
-			subset every match, which is why anim.Priority Only worked in some games and hid
+			subset every match, which is why Priority Only worked in some games and hid
 			everybody in others.
 
 			pcall(function() entitylib.start() end) tore down and rebuilt the entire library whenever the LOCAL
@@ -1120,8 +1118,7 @@ local sph = {}
 			And every rebuild replaces every entity table, orphaning whatever the modules had
 			keyed to the old ones -- nametags included.
 
-local ph = {}
-			None of that is needed. The team is the only thing that ph.changed, so re-run the
+			None of that is needed. The team is the only thing that changed, so re-run the
 			check in place and fire EntityUpdated, which is exactly what updateEntity does
 			everywhere else in the library. It also keeps Friend/Target and the raycast filter
 			in step, which the hand-rolled version above did not. ]]
@@ -2351,8 +2348,26 @@ do
 end
 end
 
-do
+--[[ These tables had their declarations spliced into the middle of nearby block comments, or
+hoisted below their first use, by an automated extractor: that both deleted a word out of the
+prose and left them undeclared at the scope their users read them from. Declaring them up
+here, before every user, is the order the original file had them in. ]]
+local anim = {}
+local sph = {}
+local ph = {}
+local tr = {}
+local mv = {}
+local zoom = {}
+local light = {}
+local esp = {}
+local chair = {}
+
+-- `RunLoops` was declared inside the `do` block that ends below, but every Bind/Unbind
+-- helper is a top-level `function RunLoops:...`. Luau read that as indexing the global
+-- `RunLoops` (nil), so the whole chunk failed to compile and none of these modules ever
+-- registered. It has to live at the same scope as the functions that use it.
 local RunLoops = {RenderStepTable = {}, StepTable = {}, HeartTable = {}}
+do
 svc.runService = svc.runService or cloneref(game:GetService("RunService"))
 svc.httpService = svc.httpService or cloneref(game:GetService("HttpService"))
 local cakewareConnections = {}
@@ -3593,8 +3608,7 @@ callWithThreadFix(function()
 	}
 	--[[ Remembered per name. The launch handler below asks this of every child of workspace
 	for every tracked launch in the server, and lowering each name again every time was a
-local tr = {}
-	fresh string per child per shot. tr.Names repeat, so the table stays small; the cap is only
+	fresh string per child per shot. names repeat, so the table stays small; the cap is only
 	a backstop. ]]
 	local trackedNames, trackedNameCount = {}, 0
 	local function isTrackedProjectile(name)
@@ -4753,10 +4767,11 @@ end
 -- >>> dep:Modifier (universal:7628-7628)
 	local Modifier
 -- >>> dep:errorTrace (universal:36-44)
--- >>> dep:originalRanges (universal:7630-7630)
-	prompt.originalRanges = {}
 -- >>> dep:setPromptRange (universal:7635-7640)
 local prompt = {}
+-- the extractor hoisted this above the declaration, so it indexed a nil `prompt` and the
+-- whole chunk died before any module registered. it has to come after `local prompt = {}`
+	prompt.originalRanges = {}
 	function prompt.setPromptRange(prompt)
 		if prompt.originalRanges[prompt] == nil then
 			prompt.originalRanges[prompt] = prompt.MaxActivationDistance
@@ -4866,7 +4881,9 @@ local Lines
 		end
 	end
 -- >>> dep:anim (universal:7490-7490)
-	local anim, animobject
+-- `anim` is declared at the top of the file; redeclaring it here shadowed the module table
+-- and made every anim.* registration below index a nil
+	local animobject
 -- >>> dep:anim.IDBox (universal:7487-7487)
 	-- anim.IDBox
 -- >>> dep:anim.AnimationPlayer (universal:7486-7486)
@@ -4984,7 +5001,7 @@ end
 -- >>> dep:zoomConn (universal:10239-10239)
 	-- zoom.zoomConn (dep)
 -- >>> dep:queueZoom (universal:10282-10286)
-local zoom = {}
+-- local zoom = {} -- hoisted to the top of the file; the later `local` shadowed it
 	function zoom.queueZoom()
 		if zoom.pending then return end
 		zoom.pending = true
@@ -5016,7 +5033,7 @@ local zoom = {}
 -- >>> dep:Fullbright (universal:5474-5474)
 	local Fullbright
 -- >>> dep:ChangeLighting (universal:5482-5493)
-local light = {}
+-- local light = {} -- hoisted to the top of the file; the later `local` shadowed it
 	function light.ChangeLighting(prop)
 		if light.flag then
 			return
@@ -5030,7 +5047,6 @@ local light = {}
 		light.flag = false
 	end
 -- >>> dep:wheelpositions (universal:5543-5547)
-local chair = {}
 	chair.wheelpositions = {
 		Vector3.new(-0.8, -0.6, -0.18),
 		Vector3.new(0.1, -0.6, -0.88),
@@ -5056,7 +5072,10 @@ local chair = {}
 -- >>> dep:Mesh (universal:6191-6191)
 	-- chair.Mesh (dep)
 -- >>> dep:removeMesh (universal:6229-6234)
-	function chair.chair.removeMesh(ent)
+	-- the extractor prefixed these with an extra `chair.`, but every caller below uses
+	-- `chair.removeMesh` / `chair.addMesh`, and the `chair` instance they look like they
+	-- belong to is not created until much later in the file, so they hang off the module table
+	function chair.removeMesh(ent)
 		if chair.models[ent.RootPart] then 
 			chair.models[ent.RootPart]:Destroy()
 			chair.models[ent.RootPart] = nil
@@ -5067,7 +5086,7 @@ local chair = {}
 -- >>> dep:modelGeneration (universal:6195-6195)
 	chair.modelGeneration = 0
 -- >>> dep:addMesh (universal:6197-6227)
-	function chair.chair.addMesh(ent, generation)
+	function chair.addMesh(ent, generation)
 		if generation and generation ~= chair.modelGeneration then return end
 		if not (tr.PlayerModel and tr.PlayerModel.Enabled) then return end
 		if cakeware.ThreadFix then
@@ -5126,7 +5145,6 @@ local chair = {}
 			box.ZIndex = 0
 			box.Transparency = FillTransparency.Value
 			box.Color3 = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-local esp = {}
 			box.Parent = esp.Folder
 			Reference[v] = box
 			end
@@ -5777,7 +5795,6 @@ svc.contextService = cloneref(game:GetService('ContextActionService'))
 	mv.trussAt = nil
 -- >>> dep:placeTruss (universal:3691-3696)
 	local function placeTruss(pos)
-local mv = {}
 		if mv.trussAt ~= mv.Truss or trussPos ~= pos then
 			mv.Truss.Position = pos
 			mv.trussAt, trussPos = mv.Truss, pos
@@ -5952,8 +5969,6 @@ local Phase = {Enabled = false}
 local TargetStrafeVector, SpiderShift, WaypointFolder
 -- >>> dep:rayCheck (universal:3195-3195)
 	ph.rayCheck = RaycastParams.new()
--- >>> dep:position (universal:3202-3202)
-			local position, vis = gameCamera:WorldToViewportPoint(v.StudsOffsetWorldSpace)
 -- >>> dep:motorMove (universal:519-529)
 local function motorMove(target, cf)
 	local part = Instance.new('Part')
@@ -5993,7 +6008,7 @@ end
 -- >>> dep:params (universal:2712-2712)
 	local params = RaycastParams.new()
 -- >>> dep:gameCamera (universal:133-133)
-local gameCamera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera')
+-- already declared at the top of the file; a `local` here would shadow it inside this chunk
 -- >>> dep:Jesus (universal:2711-2711)
 	-- mv.Jesus (dep)
 -- >>> dep:oldcf (universal:2637-2637)
