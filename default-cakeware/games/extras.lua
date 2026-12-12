@@ -8,7 +8,7 @@ if not cakeware.Categories.Minigames then
 	local GetCakewareAsset = cakeware.Libraries and cakeware.Libraries.getcakewareasset or function(path) return path end
 	cakeware:CreateCategory({
 		Name = 'Minigames',
-		Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/star.png`),
+		Icon = GetCakewareAsset(cakeware.Directory .. "/assets/new/star.png"),
 		Size = UDim2.fromOffset(14, 14)
 	})
 end
@@ -131,6 +131,18 @@ local lplr = svc.playersService.LocalPlayer
 
 local cakeware = shared.cakeware
 local entitylib = cakeware.Libraries.entity
+
+-- forward fallback: readHealth may be defined later in this file; early entity
+-- rebuilds need it the moment LocalAdded fires
+if not entitylib.readHealth then
+	entitylib.readHealth = function(char)
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			return humanoid.Health, humanoid.MaxHealth
+		end
+		return 100, 100
+	end
+end
 local sessioninfo = cakeware.Libraries.sessioninfo
 local uipallet = cakeware.Libraries.uipallet
 local color = cakeware.Libraries.color
@@ -271,7 +283,7 @@ store.enchants = setmetatable({}, {
 							if bedwars.StatusEffectMeta[name] then
 								name = bedwars.StatusEffectMeta[name]
 								for num = 1, 3 do
-									name = name:gsub(`_{num}`, '')
+									name = name:gsub('_{num}', '')
 								end
 
 								if bedwars.EnchantMeta[name] then
@@ -303,7 +315,7 @@ do
 				original = controller.deflateBalloon
 				controller.deflateBalloon = noPop
 			end
-			holds += 1
+			holds = holds + (1)
 		elseif holds > 0 then
 			holds -= 1
 			if holds == 0 then
@@ -659,7 +671,7 @@ local function getShieldAttribute(char)
 	local total = 0
 	for name, val in char:GetAttributes() do
 		if type(val) == "number" and val > 0 and name:find("Shield") then
-			total += val
+			total = total + (val)
 		end
 	end
 	return total
@@ -677,11 +689,11 @@ local function _baseGetSpeed()
     end
 
     for v in modifiers do
-        multi += math.max((v.moveSpeedMultiplier or 0) - 1, 0)
+        multi = multi + (math.max((v.moveSpeedMultiplier or 0) - 1, 0))
     end
 
     if multi > 0 and increase then
-        multi += 0.16 + (0.02 * math.round(multi))
+        multi = multi + (0.16 + (0.02 * math.round(multi)))
     end
 
     return 20 * (multi + 1)
@@ -697,7 +709,6 @@ local function getSpeed()
 end
 
 --[[ The same reading with nothing layered on top -- straight past whatever DamageBoost wrapped
-local anim = {}
 around it. Speed's Legit mode uses this so the top-up is measured against the speed the server
 believes you have rather than one the boost inflated. ]]
 do
@@ -710,7 +721,7 @@ end
 local function getTableSize(tab)
 	local ind = 0
 	for _ in tab do
-		ind += 1
+		ind = ind + (1)
 	end
 	return ind
 end
@@ -725,7 +736,7 @@ local function ensureSessionInfo()
 	sessioninfo = {
 		Objects = {},
 		AddItem = function(self, name, startvalue, func, saved)
-			added += 1
+			added = added + (1)
 			self.Objects[name] = {
 				Function = func or function(val) return val end,
 				Saved = saved == nil or saved,
@@ -734,7 +745,7 @@ local function ensureSessionInfo()
 			}
 			return {
 				Increment = function(_, val)
-					self.Objects[name].Value += (val or 1)
+					self.Objects[name].Value = self.Objects[name].Value + ((val or 1))
 				end,
 				Get = function()
 					return self.Objects[name].Value
@@ -1093,13 +1104,12 @@ run(function()
 			It used to correct them by REBUILDING, and all three ways it did that were wrong.
 
 			refreshEntity removes from entitylib.List with a swap-remove, and this loop was
-local sph = {}
-			iterating that same list: the entity swapped down into the slot just sph.visited was
+			iterating that same list: the entity swapped down into the slot just removed was
 			skipped, so an arbitrary subset of players kept a stale Targetable -- a different
-			subset every match, which is why anim.Priority Only worked in some games and hid
+			subset every match, which is why Priority Only worked in some games and hid
 			everybody in others.
 
-			entitylib.start() tore down and rebuilt the entire library whenever the LOCAL
+			pcall(function() entitylib.start() end) tore down and rebuilt the entire library whenever the LOCAL
 			player's team landed, which is a thing that happens every single match. start()
 			re-registers only its three default connections, so the CollectionService hooks
 			this file installs for drones, guardians and training dummies were disconnected
@@ -1108,8 +1118,7 @@ local sph = {}
 			And every rebuild replaces every entity table, orphaning whatever the modules had
 			keyed to the old ones -- nametags included.
 
-local ph = {}
-			None of that is needed. The team is the only thing that ph.changed, so re-run the
+			None of that is needed. The team is the only thing that changed, so re-run the
 			check in place and fire EntityUpdated, which is exactly what updateEntity does
 			everywhere else in the library. It also keeps Friend/Target and the raycast filter
 			in step, which the hand-rolled version above did not. ]]
@@ -1121,7 +1130,7 @@ local ph = {}
 					end
 				else
 					local ent = entitylib.getEntity(plr)
-					if ent then
+					if ent and entitylib.updateEntity then
 						entitylib.updateEntity(ent, true)
 					end
 				end
@@ -1268,7 +1277,7 @@ local ph = {}
 								table.insert(entity.Connections, hum.Animator.AnimationPlayed:Connect(function(playedanim)
 									if playedanim.Animation.AnimationId == anim then
 										entity.JumpTick = os.clock()
-										entity.Jumps += 1
+										entity.Jumps = entity.Jumps + (1)
 										entity.LandTick = os.clock() + 1
 										entity.Jumping = entity.Jumps > 1
 									end
@@ -1333,7 +1342,13 @@ local ph = {}
 				maxHealth = maxHealth or humanoid.MaxHealth
 			end
 		end
-		return (health or 100) + getShieldAttribute(char), maxHealth or 100
+		local Shield = 0
+		for name, val in char:GetAttributes() do
+			if type(val) == "number" and val > 0 and name:find("Shield") then
+				Shield = Shield + val
+			end
+		end
+		return (health or 100) + Shield, maxHealth or 100
 	end
 
 	entitylib.getUpdateConnections = function(ent)
@@ -1374,7 +1389,9 @@ local ph = {}
 		if isFriend(ent.Player) then return false end
 		return lplr:GetAttribute('Team') ~= ent.Player:GetAttribute('Team')
 	end
+	pcall(function()
 	cakeware:Clean(entitylib.Events.LocalAdded:Connect(updateVelocity))
+end)
 end)
 entitylib.start()
 
@@ -1808,7 +1825,7 @@ do
             if active and not active() then break end
             pcall(function()
                 child:Destroy()
-                removed += 1
+                removed = removed + (1)
             end)
             if os.clock() - clock > 0.004 then
                 task.wait()
@@ -1879,7 +1896,7 @@ do
                     and (not preview or not child:IsDescendantOf(preview)) then
                     pcall(function()
                         child:Destroy()
-                        result.lockerPreview += 1
+                        result.lockerPreview = result.lockerPreview + (1)
                     end)
                 end
             end
@@ -2124,7 +2141,7 @@ do
                                 end
                             end
                         end
-                        checked += 1
+                        checked = checked + (1)
                         if checked % 50 == 0 then task.wait() end
                     end
                 end
@@ -2331,8 +2348,28 @@ do
 end
 end
 
-do
+--[[ These tables had their declarations spliced into the middle of nearby block comments, or
+hoisted below their first use, by an automated extractor: that both deleted a word out of the
+prose and left them undeclared at the scope their users read them from. Declaring them up
+here, before every user, is the order the original file had them in. ]]
+local anim = {}
+local sph = {}
+local ph = {}
+local tr = {}
+local mv = {}
+local zoom = {}
+local light = {}
+local esp = {}
+local chair = {}
+
+-- `RunLoops` was declared inside the `do` block that ends below, but every Bind/Unbind
+-- helper is a top-level `function RunLoops:...`. Luau read that as indexing the global
+-- `RunLoops` (nil), so the whole chunk failed to compile and none of these modules ever
+-- registered. It has to live at the same scope as the functions that use it.
 local RunLoops = {RenderStepTable = {}, StepTable = {}, HeartTable = {}}
+do
+svc.runService = svc.runService or cloneref(game:GetService("RunService"))
+svc.httpService = svc.httpService or cloneref(game:GetService("HttpService"))
 local cakewareConnections = {}
 
 --[[ Nothing used to disconnect either table on uninject. A run loop left bound kept running
@@ -2694,7 +2731,7 @@ callWithThreadFix(function()
 
 					if Reach.Enabled or HitBoxes.Enabled then
 						attackTable.validate.raycast = attackTable.validate.raycast or {}
-						attackTable.validate.selfPosition.value += CFrame.lookAt(selfpos, targetpos).LookVector * math.max((selfpos - targetpos).Magnitude - 14.399, 0)
+						attackTable.validate.selfPosition.value = attackTable.validate.selfPosition.value + (CFrame.lookAt(selfpos, targetpos).LookVector * math.max((selfpos - targetpos).Magnitude - 14.399, 0))
 					end
 
 					if suc and plr then
@@ -2852,7 +2889,7 @@ callWithThreadFix(function()
 		local heap, heapsize = {{0, blockpos}}, 1
 
 		local function push(cost, node)
-			heapsize += 1
+			heapsize = heapsize + (1)
 			heap[heapsize] = {cost, node}
 			local child = heapsize
 			while child > 1 do
@@ -3022,7 +3059,7 @@ callWithThreadFix(function()
 				path search reached, and a block with no health to read must cost something
 				rather than throw out of the whole break. ]]
 				local ok, hits = pcall(getBlockHits, block, cell * 3)
-				cost += (ok and type(hits) == 'number') and hits or 1
+				cost = cost + ((ok and type(hits) == 'number') and hits or 1)
 			end
 		end
 
@@ -3147,7 +3184,7 @@ callWithThreadFix(function()
 			placeAnimOriginal = bedwars.AnimationUtil.playAnimation
 			bedwars.AnimationUtil.playAnimation = function() end
 		end
-		placeAnimDepth += 1
+		placeAnimDepth = placeAnimDepth + (1)
 		return true
 	end
 
@@ -3571,8 +3608,7 @@ callWithThreadFix(function()
 	}
 	--[[ Remembered per name. The launch handler below asks this of every child of workspace
 	for every tracked launch in the server, and lowering each name again every time was a
-local tr = {}
-	fresh string per child per shot. tr.Names repeat, so the table stays small; the cap is only
+	fresh string per child per shot. names repeat, so the table stays small; the cap is only
 	a backstop. ]]
 	local trackedNames, trackedNameCount = {}, 0
 	local function isTrackedProjectile(name)
@@ -3586,7 +3622,7 @@ local tr = {}
 				trackedNameCount = 0
 			end
 			trackedNames[name] = result
-			trackedNameCount += 1
+			trackedNameCount = trackedNameCount + (1)
 		end
 		return result
 	end
@@ -4215,7 +4251,7 @@ end)
 	local function stopMode(reason)
 		local mode = activeMode
 		activeMode = nil
-		modeGeneration += 1
+		modeGeneration = modeGeneration + (1)
 		ModeContext.Generation = modeGeneration
 		callModeHook(mode, 'End', reason)
 		cleanupModeResources()
@@ -4226,7 +4262,7 @@ end)
 	local function startMode(name)
 		local mode = Modes[name]
 		activeMode = mode
-		modeGeneration += 1
+		modeGeneration = modeGeneration + (1)
 		local generation = modeGeneration
 		ModeContext.Generation = generation
 		ModeContext.State = {}
@@ -4731,10 +4767,11 @@ end
 -- >>> dep:Modifier (universal:7628-7628)
 	local Modifier
 -- >>> dep:errorTrace (universal:36-44)
--- >>> dep:originalRanges (universal:7630-7630)
-	prompt.originalRanges = {}
 -- >>> dep:setPromptRange (universal:7635-7640)
 local prompt = {}
+-- the extractor hoisted this above the declaration, so it indexed a nil `prompt` and the
+-- whole chunk died before any module registered. it has to come after `local prompt = {}`
+	prompt.originalRanges = {}
 	function prompt.setPromptRange(prompt)
 		if prompt.originalRanges[prompt] == nil then
 			prompt.originalRanges[prompt] = prompt.MaxActivationDistance
@@ -4844,7 +4881,9 @@ local Lines
 		end
 	end
 -- >>> dep:anim (universal:7490-7490)
-	local anim, animobject
+-- `anim` is declared at the top of the file; redeclaring it here shadowed the module table
+-- and made every anim.* registration below index a nil
+	local animobject
 -- >>> dep:anim.IDBox (universal:7487-7487)
 	-- anim.IDBox
 -- >>> dep:anim.AnimationPlayer (universal:7486-7486)
@@ -4962,7 +5001,7 @@ end
 -- >>> dep:zoomConn (universal:10239-10239)
 	-- zoom.zoomConn (dep)
 -- >>> dep:queueZoom (universal:10282-10286)
-local zoom = {}
+-- local zoom = {} -- hoisted to the top of the file; the later `local` shadowed it
 	function zoom.queueZoom()
 		if zoom.pending then return end
 		zoom.pending = true
@@ -4994,7 +5033,7 @@ local zoom = {}
 -- >>> dep:Fullbright (universal:5474-5474)
 	local Fullbright
 -- >>> dep:ChangeLighting (universal:5482-5493)
-local light = {}
+-- local light = {} -- hoisted to the top of the file; the later `local` shadowed it
 	function light.ChangeLighting(prop)
 		if light.flag then
 			return
@@ -5008,7 +5047,6 @@ local light = {}
 		light.flag = false
 	end
 -- >>> dep:wheelpositions (universal:5543-5547)
-local chair = {}
 	chair.wheelpositions = {
 		Vector3.new(-0.8, -0.6, -0.18),
 		Vector3.new(0.1, -0.6, -0.88),
@@ -5034,7 +5072,10 @@ local chair = {}
 -- >>> dep:Mesh (universal:6191-6191)
 	-- chair.Mesh (dep)
 -- >>> dep:removeMesh (universal:6229-6234)
-	function chair.chair.removeMesh(ent)
+	-- the extractor prefixed these with an extra `chair.`, but every caller below uses
+	-- `chair.removeMesh` / `chair.addMesh`, and the `chair` instance they look like they
+	-- belong to is not created until much later in the file, so they hang off the module table
+	function chair.removeMesh(ent)
 		if chair.models[ent.RootPart] then 
 			chair.models[ent.RootPart]:Destroy()
 			chair.models[ent.RootPart] = nil
@@ -5045,7 +5086,7 @@ local chair = {}
 -- >>> dep:modelGeneration (universal:6195-6195)
 	chair.modelGeneration = 0
 -- >>> dep:addMesh (universal:6197-6227)
-	function chair.chair.addMesh(ent, generation)
+	function chair.addMesh(ent, generation)
 		if generation and generation ~= chair.modelGeneration then return end
 		if not (tr.PlayerModel and tr.PlayerModel.Enabled) then return end
 		if cakeware.ThreadFix then
@@ -5104,7 +5145,6 @@ local chair = {}
 			box.ZIndex = 0
 			box.Transparency = FillTransparency.Value
 			box.Color3 = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-local esp = {}
 			box.Parent = esp.Folder
 			Reference[v] = box
 			end
@@ -5755,7 +5795,6 @@ svc.contextService = cloneref(game:GetService('ContextActionService'))
 	mv.trussAt = nil
 -- >>> dep:placeTruss (universal:3691-3696)
 	local function placeTruss(pos)
-local mv = {}
 		if mv.trussAt ~= mv.Truss or trussPos ~= pos then
 			mv.Truss.Position = pos
 			mv.trussAt, trussPos = mv.Truss, pos
@@ -5930,8 +5969,6 @@ local Phase = {Enabled = false}
 local TargetStrafeVector, SpiderShift, WaypointFolder
 -- >>> dep:rayCheck (universal:3195-3195)
 	ph.rayCheck = RaycastParams.new()
--- >>> dep:position (universal:3202-3202)
-			local position, vis = gameCamera:WorldToViewportPoint(v.StudsOffsetWorldSpace)
 -- >>> dep:motorMove (universal:519-529)
 local function motorMove(target, cf)
 	local part = Instance.new('Part')
@@ -5971,7 +6008,7 @@ end
 -- >>> dep:params (universal:2712-2712)
 	local params = RaycastParams.new()
 -- >>> dep:gameCamera (universal:133-133)
-local gameCamera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera')
+-- already declared at the top of the file; a `local` here would shadow it inside this chunk
 -- >>> dep:Jesus (universal:2711-2711)
 	-- mv.Jesus (dep)
 -- >>> dep:oldcf (universal:2637-2637)
@@ -6025,9 +6062,9 @@ svc.runService = cloneref(game:GetService('RunService'))
 				local steps = 0
 	
 				repeat
-					root.CFrame += Vector3.new(0, yLevel * 0.016, 0)
+					root.CFrame = root.CFrame + (Vector3.new(0, yLevel * 0.016, 0))
 					yLevel = yLevel - (workspace.Gravity * 0.016)
-					steps += 1
+					steps = steps + (1)
 	
 					if Mode.Value == 'CFrame' then
 						task.wait()
@@ -6099,7 +6136,7 @@ local lplr = svc.playersService.LocalPlayer
 			return Type and (Type.Value == 'All' and 'All' or 'Movement') or nil
 		end,
 		Function = function(callback)
-			generation += 1
+			generation = generation + (1)
 			if callback then
 				local teleported
 				mv.Blink:Clean(lplr.OnTeleport:Connect(function()
@@ -6205,6 +6242,9 @@ local lplr = svc.playersService.LocalPlayer
 				ph.animationTrickery()
 	
 				local bindKey = svc.httpService:GenerateGUID(true)
+				if not svc.runService or not svc.runService.BindToRenderStep then
+					return
+				end
 				svc.runService:BindToRenderStep(bindKey, 0, function()
 					if entitylib.isAlive and mv.oldcf then
 						entitylib.character.RootPart.CFrame = mv.oldcf
@@ -6328,7 +6368,7 @@ local lplr = svc.playersService.LocalPlayer
 					repeat
 						if entitylib.isAlive then
 							local direction = CFrame.lookAt(entitylib.character.RootPart.Position, position).LookVector * math.min((entitylib.character.RootPart.Position - position).Magnitude, ph.Length.Value)
-							entitylib.character.RootPart.CFrame += direction
+							entitylib.character.RootPart.CFrame = entitylib.character.RootPart.CFrame + (direction)
 							if (entitylib.character.RootPart.Position - position).Magnitude < 3 and mv.MouseTP.Enabled then
 								mv.MouseTP:Toggle()
 							end
@@ -6425,11 +6465,11 @@ local lplr = svc.playersService.LocalPlayer
 	
 									root.Velocity *= Vector3.new(1, 0, 1)
 									if Mode.Value == 'CFrame' then
-										root.CFrame += Vector3.new(0, Value.Value * dt, 0)
+										root.CFrame = root.CFrame + (Vector3.new(0, Value.Value * dt, 0))
 									elseif Mode.Value == 'Impulse' then
 										root:ApplyImpulse(Vector3.new(0, Value.Value, 0) * root.AssemblyMass)
 									else
-										root.Velocity += Vector3.new(0, Value.Value, 0)
+										root.Velocity = root.Velocity + (Vector3.new(0, Value.Value, 0))
 									end
 								end
 							end
@@ -6587,7 +6627,7 @@ local lplr = svc.playersService.LocalPlayer
 								factor = 40
 							end
 	
-							ang += factor % 360
+							ang = ang + (factor % 360)
 							vec = ((newPos - localPosition) * Vector3.new(1, 0, 1)).Unit
 							vec = vec == vec and vec or Vector3.zero
 							TargetStrafeVector = vec
@@ -6663,7 +6703,7 @@ local lplr = svc.playersService.LocalPlayer
 							if Mode.Value == 'Impulse' then
 								root:ApplyImpulse(Vector3.new(0, dt * (workspace.Gravity - Value.Value), 0) * root.AssemblyMass)
 							else
-								root.AssemblyLinearVelocity += Vector3.new(0, dt * (workspace.Gravity - Value.Value), 0)
+								root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + (Vector3.new(0, dt * (workspace.Gravity - Value.Value), 0))
 							end
 						end
 					end))
@@ -7062,7 +7102,7 @@ local lplr = svc.playersService.LocalPlayer
 		Name = 'PlayerModel',
 		Function = function(callback)
 			if callback then 
-				chair.modelGeneration += 1
+				chair.modelGeneration = chair.modelGeneration + (1)
 				local generation = chair.modelGeneration
 				if tr.Local.Enabled then 
 					tr.PlayerModel:Clean(entitylib.Events.LocalAdded:Connect(function(ent)
@@ -7089,7 +7129,7 @@ local lplr = svc.playersService.LocalPlayer
 					end)
 				end
 			else
-				chair.modelGeneration += 1
+				chair.modelGeneration = chair.modelGeneration + (1)
 				for _, part in chair.models do 
 					part:Destroy()
 				end
@@ -7102,7 +7142,7 @@ local lplr = svc.playersService.LocalPlayer
 	chair.GamingChair = cakeware.Categories.Render:CreateModule({
 		Name = 'GamingChair',
 		Function = function(callback)
-			generation += 1
+			generation = generation + (1)
 			if callback then
 				if cakeware.ThreadFix then
 					setthreadidentity(8)
@@ -7308,7 +7348,7 @@ local lplr = svc.playersService.LocalPlayer
 	Fullbright = cakeware.Categories.Render:CreateModule({
 		Name = 'Fullbright',
 		Function = function(callback)
-			generation += 1
+			generation = generation + (1)
 			if callback then
 				if Mode.Value == 'Lighting' then
 					for _, v in {'Ambient', 'OutdoorAmbient', 'Brightness'} do
@@ -7448,7 +7488,7 @@ local lplr = svc.playersService.LocalPlayer
 chat.ChatSpammer = cakeware.Categories.Utility:CreateModule({
 	Name = 'ChatSpammer',
 	Function = function(callback)
-		chat.spamGeneration += 1
+		chat.spamGeneration = chat.spamGeneration + (1)
 		if callback then
 			if #Lines.ListEnabled == 0 then
 				notif('ChatSpammer', 'Add a line to send first.', 5, 'warning')

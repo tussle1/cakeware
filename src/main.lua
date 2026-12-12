@@ -128,38 +128,9 @@ local function FinishLoading()
     cakeware:Load()
     shared.cakewareloading = nil
 
-    local TeleportedServers: boolean?
-    cakeware:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
-        if (not TeleportedServers) and (not shared.CakewareIndependent) then
-            TeleportedServers = true
-            -- the autoload toggle owns this flag. while it is off the queued script does nothing,
-            -- so a player can leave cakeware behind without uninjecting first
-            local AutoLoadOn: boolean = not (isfile(`{Directory}/profiles/autoload.txt`) and readfile(`{Directory}/profiles/autoload.txt`) == "false")
-            local TeleportScript: string = ""
-            if AutoLoadOn then
-                TeleportScript = [[
-				shared.cakewarereload = true
-				loadstring(readfile('cakeware/main.lua'), 'main')(_scriptconfig)
-			]]
-            else
-                TeleportScript = "do return end"
-            end
-            local TeleportConfig: string = HttpService:JSONEncode(License)
-            TeleportConfig = TeleportConfig:gsub('":true', "=true"):gsub('{"', "{")
-            TeleportConfig = TeleportConfig:gsub(',"', ","):gsub('":', "=")
-            TeleportConfig = TeleportConfig:gsub("%[", "{"):gsub("%]", "}")
-            TeleportScript = TeleportScript:gsub("_key", tostring(License.Key or "_key"))
-            TeleportScript = TeleportScript:gsub("_scriptconfig", TeleportConfig)
-            if shared.CakewareDeveloper then
-                TeleportScript = `shared.CakewareDeveloper = true\n{TeleportScript}`
-            end
-            if shared.CakewareCustomProfile then
-                TeleportScript = `shared.CakewareCustomProfile = "{shared.CakewareCustomProfile}"\n{TeleportScript}`
-            end
-            cakeware:Save()
-            queue_on_teleport(TeleportScript)
-        end
-    end))
+    -- autoload was removed: it queued a reload on every teleport, and if anything in that
+    -- path failed the next server got a script that never ran, which read as "cakeware
+    -- broke". leaving it out means a join is always a clean manual inject.
 
     if not shared.cakewarereload then
         local OpenMenu = cakeware.CakewareButton and "tap the cake at the top" or `press {table.concat(cakeware.GUIBind and cakeware.GUIBind.Keys or {"RightShift"}, " + ")}`
@@ -205,12 +176,54 @@ if shared.maincakeware then
     return
 end
 
+-- every other games/*.lua chunk registers modules of its own. they were present on disk but
+-- nothing on this code path ever executed them, which is why Syle, Projectile Lead Sync and
+-- everything below never appeared in the menu. each chunk gates itself on shared.cakeware
+-- (and shared.cakewaresupported where it is bedwars-only), so a plain pcall per file is safe.
+local Extras: {string} = {
+    "extras",
+    "staffdetector",
+    "spectatordetector",
+    "cheatwatcher",
+    "ghostfix",
+    "aar",
+    "playui",
+    "syle",
+    "aeroports",
+    "projectileleadsync",
+    "voteviewer",
+    "fighttriage"
+}
+
+local function LoadExtras()
+    for _, Name: string in Extras do
+        local Path: string = `{Directory}/games/{Name}.lua`
+        if isfile(Path) then
+            local Chunk = loadstring(readfile(Path), Name)
+            if Chunk then
+                local Success, Error = pcall(Chunk, License)
+                if not Success then
+                    -- one bad chunk must not take the rest of the load with it, but it also must
+                    -- not fail silently: warn for the console and surface it in the menu
+                    warn(`[cakeware] {Name} failed to load: {Error}`)
+                    pcall(function()
+                        cakeware:CreateNotification("cakeware", `{Name} failed to load`, 10, "alert")
+                    end)
+                end
+            end
+            -- these chunks build a lot of UI; yield so the client does not freeze mid-load
+            task.wait()
+        end
+    end
+end
+
 if not shared.CakewareIndependent then
     loadstring(DownloadFile(`{Directory}/games/universal.lua`), "universal")(License)
     if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
         loadstring(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
     end
     loadstring(DownloadFile(`{Directory}/libraries/main.lua`), "main")(License)
+    LoadExtras()
     FinishLoading()
 else
     cakeware.Init = FinishLoading
