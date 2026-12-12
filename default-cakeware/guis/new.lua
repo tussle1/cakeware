@@ -927,14 +927,45 @@ do
     end
 
     local AssetCache, AssetFailed = {}
+    local AssetProbeDone = false
+    local AssetProbeOk = true
+
+    -- one-shot probe: some executors return success but hand back empty/invalid
+    -- assets; if the first real icon fails, fall back to stock ids globally
+    local function ProbeCustomAsset(FilePath: string, Try: (number) -> (string?)): string?
+        if not AssetProbeDone then
+            AssetProbeDone = true
+            local Ok, Result = pcall(getcustomasset, FilePath)
+            if not Ok or Result == nil or Result == "" then
+                AssetProbeOk = false
+                return nil
+            end
+            return Result
+        end
+        if not AssetProbeOk then
+            return nil
+        end
+        return Try(0)
+    end
 
     GetCakewareAsset = getcustomasset and function(FilePath: string)
         local Asset: string? = AssetCache[FilePath]
 
         if Asset == nil then
             Asset = DownloadFile(FilePath, function()
+                if not AssetProbeDone then
+                    local Probed = ProbeCustomAsset(FilePath, function()
+                        local Success, Result = pcall(getcustomasset, FilePath)
+                        return Success and Result or nil
+                    end)
+                    if Probed then
+                        return Probed
+                    end
+                elseif not AssetProbeOk then
+                    return CakewareAssets[FilePath] or ""
+                end
                 local Success, Result = pcall(getcustomasset, FilePath)
-                if Success then
+                if Success and Result ~= nil and Result ~= "" then
                     return Result
                 end
 
@@ -956,6 +987,35 @@ do
     end or function(FilePath: string)
         return CakewareAssets[FilePath] or ""
     end
+end
+
+local HexColor = {}
+
+function HexColor.Format(Value: Color3): string
+    return string.format("#%02X%02X%02X", math.round(Value.R * 255), math.round(Value.G * 255), math.round(Value.B * 255))
+end
+
+function HexColor.Parse(Text: string): Color3?
+    local Parts: {string} = Text:split(",")
+    if #Parts == 3 then
+        local Red, Green, Blue = tonumber(Parts[1]), tonumber(Parts[2]), tonumber(Parts[3])
+        if Red and Green and Blue then
+            return Color3.fromRGB(math.clamp(Red, 0, 255), math.clamp(Green, 0, 255), math.clamp(Blue, 0, 255))
+        end
+
+        return nil
+    end
+
+    local Hex: string = (Text:gsub("[%s#]", "")):lower()
+    if #Hex == 3 then
+        Hex = Hex:gsub(".", "%0%0")
+    end
+
+    if #Hex == 6 and not Hex:find("%X") then
+        return Color3.fromHex(Hex)
+    end
+
+    return nil
 end
 
 local Tween = setmetatable({}, {
@@ -1113,6 +1173,8 @@ cakeware.Libraries = {
 	deferredoption = DeferredOption,
 	getfontbounds = GetFontBounds,
 	getcakewareasset = GetCakewareAsset,
+	addtooltip = AddTooltip,
+	hexcolor = HexColor,
 	tween = Tween,
 	uipallet = UIPallet,
 	cakewarecolors = CakewareColors,
@@ -2286,9 +2348,9 @@ function cakeware:BlurCheck()
         setthreadidentity(8)
     end
 
-    -- self.Blur is created further down LoadGUI. Any CreateToggle with
-    -- Default = true fires its Function during construction, which lands here
-    -- before that assignment exists -- so a missing Blur has to mean off,
+    -- self.Blur is created further down LoadGUI (:3426). Any CreateToggle with
+    -- Default = true fires its Function during construction (:676), which lands
+    -- here before that assignment exists -- so a missing Blur has to mean off,
     -- not an index error that kills the whole GUI.
     local BlurEnabled: boolean = (self.Blur and self.Blur.Enabled) == true
     local Enabled: boolean = (ClickGUI.Visible or (self.Legit and self.Legit.Window.Visible) or GuiService:GetErrorType() ~= Enum.ConnectionError.OK) and BlurEnabled or false
@@ -2555,7 +2617,7 @@ local function CollectConfig(GuiData, MainData, Skip)
         end
     end
 
-    for _, Module: any in cakeware.Legit.Modules do
+    for _, Module: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
         if not Skip or not Skip[Module] then
             Module:Save(MainData.Legit)
         end
@@ -2701,7 +2763,8 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
         end
 
         for Name: string, Data: any in MainData.Legit do
-            local Module = self.Legit.Modules[Name] or FindLegacy(self.Legit.Modules, Name)
+            local LegitModules = self.Legit and self.Legit.Modules or {}
+            local Module = LegitModules[Name] or FindLegacy(LegitModules, Name)
             if Module then
                 if self.ThreadFix then
                     setthreadidentity(8)
@@ -2750,9 +2813,17 @@ function cakeware:Load(SkipGui: boolean?, Profile: string?)
         self:CreateNotification("cakeware", `couldnt load {self.Profile} so saving is off to keep your settings safe`, 15, "alert")
     end
 
-    self:SortCategories(true)
-    LoadCalled = true
-    FinishLoad()
+    -- these three used to sit in the open, so a throw from any of them skipped
+    -- GUI.Enabled = true entirely and left a fully built menu that could never
+    -- be seen. nothing between here and the end of Load may run unsheltered.
+    local OkFinish, FinishErr = pcall(function()
+        self:SortCategories(true)
+        LoadCalled = true
+        FinishLoad()
+    end)
+    if not OkFinish then
+        warn(`[cakeware] sorting the categories failed: {FinishErr}`)
+    end
     GUI.Enabled = true
 
     if (not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper) and not SkipGui and not self.CakewareButton then
@@ -2894,7 +2965,7 @@ local function DeferLoad(Callback: () -> ())
         end
 
         local Existing: {[any]: boolean} = {}
-        for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules, cakeware.Categories} do
+        for _, Container: any in {cakeware.Modules, cakeware.Legit and cakeware.Legit.Modules, cakeware.Categories} do
             for _, Component: any in Container do
                 Existing[Component] = true
             end
@@ -2920,7 +2991,7 @@ local function DeferLoad(Callback: () -> ())
             local MainData = cakeware.Loaded ~= nil and ReadProfile(cakeware.Profile)
             if type(MainData) == "table" then
                 LoadNew(cakeware.Modules, MainData.Modules, Existing)
-                LoadNew(cakeware.Legit.Modules, MainData.Legit, Existing)
+                LoadNew(cakeware.Legit and cakeware.Legit.Modules or {}, MainData.Legit, Existing)
                 LoadNew(cakeware.Categories, MainData.Categories, Existing)
                 cakeware:UpdateTextGUI(true)
             end
@@ -4868,7 +4939,8 @@ local AnimatedVisible: boolean = ClickGUI.Visible
 end
 
 function cakeware:Remove(Name: string)
-    local Container = (self.Modules[Name] and self.Modules or self.Legit.Modules[Name] and self.Legit.Modules or self.Categories)
+    local LegitModules = self.Legit and self.Legit.Modules
+    local Container = (self.Modules[Name] and self.Modules or (LegitModules and LegitModules[Name]) and LegitModules or self.Categories)
     if Container and Container[Name] then
         local Component = Container[Name]
         local IsModule: boolean = Component.Type == "Module"
@@ -5187,7 +5259,9 @@ function cakeware:Uninject()
         end
     end
 
-    for _, Module: any in self.Legit.Modules do
+    -- Legit is only assigned once its settings pane is built, so on a re-inject
+    -- that happened before the first build finished it is still nil here.
+    for _, Module: any in (self.Legit and self.Legit.Modules or {}) do
         if Module.Enabled then
             Module:Toggle()
         end
@@ -5237,7 +5311,9 @@ function cakeware:Uninject()
     GUI:ClearAllChildren()
     GUI:Destroy()
     table.clear(self.Connections)
-    table.clear(self.Libraries)
+    if self.Libraries then
+        table.clear(self.Libraries)
+    end
     LoopClean(self)
 
     shared.cakeware = nil
@@ -5265,7 +5341,8 @@ function cakeware:UpdateGUI(Hue: number, Sat: number, Val: number, Default: bool
         end
     end
 
-    if not ClickGUI.Visible and not cakeware.Legit.Window.Visible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
+    local LegitVisible = cakeware.Legit and cakeware.Legit.Window and cakeware.Legit.Window.Visible
+    if not ClickGUI.Visible and not LegitVisible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
     local IsRainbow: boolean? = cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro"
 
     for _, Component: any in cakeware.Categories do
@@ -5290,9 +5367,9 @@ function cakeware:UpdateGUI(Hue: number, Sat: number, Val: number, Default: bool
         end
     end
 
-    if cakeware.Legit.Window.Visible then
+    if cakeware.Legit and cakeware.Legit.Window and cakeware.Legit.Window.Visible then
         cakeware.Legit:Color(Hue, Sat, Val)
-        for _, Component: any in cakeware.Legit.Modules do
+        for _, Component: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
             Component:Color(Hue, Sat, Val, IsRainbow)
         end
     end
@@ -8532,15 +8609,29 @@ Components = {
 		Title.Parent = ColorSlider
 		local CustomBox: TextBox = Instance.new("TextBox")
 		CustomBox.BackgroundTransparency = 1
+		CustomBox.ClearTextOnFocus = false
 		CustomBox.FontFace = UIPallet.Font
-		CustomBox.Position = UDim2.new(1, -69, 0, 9)
-		CustomBox.Size = UDim2.fromOffset(60, 15)
+		CustomBox.Position = UDim2.new(1, -89, 0, 9)
+		CustomBox.Size = UDim2.fromOffset(80, 15)
 		CustomBox.Text = ""
 		CustomBox.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
 		CustomBox.TextSize = 11
 		CustomBox.TextXAlignment = Enum.TextXAlignment.Right
 		CustomBox.Visible = false
 		CustomBox.Parent = ColorSlider
+		local TitleWidth: number = GetFontBounds(Title.Text, Title.TextSize, Title.FontFace).X
+		local ShowHex: boolean = TitleWidth + 32 <= 172 - GetFontBounds("#000000", 11, UIPallet.Font).X
+		local HexLabel: TextButton = Instance.new("TextButton")
+		HexLabel.BackgroundTransparency = 1
+		HexLabel.FontFace = UIPallet.Font
+		HexLabel.Position = UDim2.new(1, -110, 0, 9)
+		HexLabel.Size = UDim2.fromOffset(62, 11)
+		HexLabel.Text = HexColor.Format(Color3.fromHSV(Component.Hue, Component.Sat, Component.Value))
+		HexLabel.TextColor3 = Color.Dark(UIPallet.Text, 0.43)
+		HexLabel.TextSize = 11
+		HexLabel.TextXAlignment = Enum.TextXAlignment.Right
+		HexLabel.Visible = ShowHex
+		HexLabel.Parent = ColorSlider
 		local Holder: Frame = Instance.new("Frame")
 		Holder.BackgroundColor3 = Color3.new(1, 1, 1)
 		Holder.BorderSizePixel = 0
@@ -8582,7 +8673,7 @@ Components = {
 		Preview.Parent = ColorSlider
 		local Expand: TextButton = Instance.new("TextButton")
 		Expand.BackgroundTransparency = 1
-		Expand.Position = UDim2.fromOffset(GetFontBounds(Title.Text, Title.TextSize, Title.FontFace).X + 11, 7)
+		Expand.Position = UDim2.fromOffset(TitleWidth + 11, 7)
 		Expand.Size = UDim2.fromOffset(17, 13)
 		Expand.Text = ""
 		Expand.Parent = ColorSlider
@@ -8671,7 +8762,11 @@ Components = {
 		    self.Opacity = Opacity or self.Opacity
 		    Preview.ImageColor3 = Color3.fromHSV(self.Hue, self.Sat, self.Value)
 		    Preview.ImageTransparency = 1 - self.Opacity
-		
+
+		    if not self.Rainbow then
+		        HexLabel.Text = HexColor.Format(Color3.fromHSV(self.Hue, self.Sat, self.Value))
+		    end
+
 		    SaturationSlider.Holder.UIGradient.Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, self.Value)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, 1, self.Value))
@@ -8726,6 +8821,7 @@ Components = {
 		    end
 		
 		    self.Rainbow = not self.Rainbow
+		    HexLabel.Text = self.Rainbow and "RAINBOW" or HexColor.Format(Color3.fromHSV(self.Hue, self.Sat, self.Value))
 		
 		    if self.Rainbow then
 		        table.insert(cakeware.RainbowSliders, self)
@@ -15740,7 +15836,7 @@ cakeware.Components = setmetatable(Components, {
         end
 
         if cakeware.Legit then
-            for _, Module: any in cakeware.Legit.Modules do
+            for _, Module: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
                 rawset(Module, `Create{Index}`, function(_, Properties)
                     return Callback(Properties, Module.Children, Module)
                 end)

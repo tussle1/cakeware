@@ -3,12 +3,22 @@ local License = ...
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
+-- only bail out on a *live* load; a dead coroutine parked in this flag is a
+-- stale lock from a run that errored early, and honouring it made every retry
+-- silently do nothing forever.
+local LoadingSince = shared.cakewareloadingtime
 if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
-	return
+	if LoadingSince and (os.clock() - LoadingSince) < 120 then
+		return
+	end
 end
+shared.cakewareloading = nil
 shared.cakewareloading = coroutine.running()
+shared.cakewareloadingtime = os.clock()
 if shared.cakeware then
-	shared.cakeware:Uninject()
+	pcall(function()
+		shared.cakeware:Uninject()
+	end)
 end
 
 local cloneref = cloneref or function(Reference) return Reference end

@@ -6,12 +6,26 @@ local Directory: string = shared.CakewareDeveloper and "cakeware_dev" or "cakewa
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
+-- only bail out on a *live* load. a dead coroutine still parked in
+-- shared.cakewareloading means the last run errored before it could clear the
+-- flag, and bailing there is what made every retry do nothing at all with no
+-- message -- the flag is only ever cleared at the very end of a successful
+-- load, so a single early error used to wedge the whole session.
+local LoadingSince = shared.cakewareloadingtime
 if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
-    return
+    -- a load still in flight is a real duplicate click; a thread parked here for
+    -- more than a couple of minutes is stale and must not block a retry.
+    if LoadingSince and (os.clock() - LoadingSince) < 120 then
+        return
+    end
 end
+shared.cakewareloading = nil
 shared.cakewareloading = coroutine.running()
+shared.cakewareloadingtime = os.clock()
 if shared.cakeware then
-    shared.cakeware:Uninject()
+    pcall(function()
+        shared.cakeware:Uninject()
+    end)
 end
 License.Key = License.Key or "_key"
 local Executor: string = identifyexecutor ~= nil and ({identifyexecutor()})[1] or ""

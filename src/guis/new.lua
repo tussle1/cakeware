@@ -2617,7 +2617,7 @@ local function CollectConfig(GuiData, MainData, Skip)
         end
     end
 
-    for _, Module: any in cakeware.Legit.Modules do
+    for _, Module: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
         if not Skip or not Skip[Module] then
             Module:Save(MainData.Legit)
         end
@@ -2763,7 +2763,8 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
         end
 
         for Name: string, Data: any in MainData.Legit do
-            local Module = self.Legit.Modules[Name] or FindLegacy(self.Legit.Modules, Name)
+            local LegitModules = self.Legit and self.Legit.Modules or {}
+            local Module = LegitModules[Name] or FindLegacy(LegitModules, Name)
             if Module then
                 if self.ThreadFix then
                     setthreadidentity(8)
@@ -2812,9 +2813,17 @@ function cakeware:Load(SkipGui: boolean?, Profile: string?)
         self:CreateNotification("cakeware", `couldnt load {self.Profile} so saving is off to keep your settings safe`, 15, "alert")
     end
 
-    self:SortCategories(true)
-    LoadCalled = true
-    FinishLoad()
+    -- these three used to sit in the open, so a throw from any of them skipped
+    -- GUI.Enabled = true entirely and left a fully built menu that could never
+    -- be seen. nothing between here and the end of Load may run unsheltered.
+    local OkFinish, FinishErr = pcall(function()
+        self:SortCategories(true)
+        LoadCalled = true
+        FinishLoad()
+    end)
+    if not OkFinish then
+        warn(`[cakeware] sorting the categories failed: {FinishErr}`)
+    end
     GUI.Enabled = true
 
     if (not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper) and not SkipGui and not self.CakewareButton then
@@ -2956,7 +2965,7 @@ local function DeferLoad(Callback: () -> ())
         end
 
         local Existing: {[any]: boolean} = {}
-        for _, Container: any in {cakeware.Modules, cakeware.Legit.Modules, cakeware.Categories} do
+        for _, Container: any in {cakeware.Modules, cakeware.Legit and cakeware.Legit.Modules, cakeware.Categories} do
             for _, Component: any in Container do
                 Existing[Component] = true
             end
@@ -2982,7 +2991,7 @@ local function DeferLoad(Callback: () -> ())
             local MainData = cakeware.Loaded ~= nil and ReadProfile(cakeware.Profile)
             if type(MainData) == "table" then
                 LoadNew(cakeware.Modules, MainData.Modules, Existing)
-                LoadNew(cakeware.Legit.Modules, MainData.Legit, Existing)
+                LoadNew(cakeware.Legit and cakeware.Legit.Modules or {}, MainData.Legit, Existing)
                 LoadNew(cakeware.Categories, MainData.Categories, Existing)
                 cakeware:UpdateTextGUI(true)
             end
@@ -4930,7 +4939,8 @@ local AnimatedVisible: boolean = ClickGUI.Visible
 end
 
 function cakeware:Remove(Name: string)
-    local Container = (self.Modules[Name] and self.Modules or self.Legit.Modules[Name] and self.Legit.Modules or self.Categories)
+    local LegitModules = self.Legit and self.Legit.Modules
+    local Container = (self.Modules[Name] and self.Modules or (LegitModules and LegitModules[Name]) and LegitModules or self.Categories)
     if Container and Container[Name] then
         local Component = Container[Name]
         local IsModule: boolean = Component.Type == "Module"
@@ -5249,7 +5259,9 @@ function cakeware:Uninject()
         end
     end
 
-    for _, Module: any in self.Legit.Modules do
+    -- Legit is only assigned once its settings pane is built, so on a re-inject
+    -- that happened before the first build finished it is still nil here.
+    for _, Module: any in (self.Legit and self.Legit.Modules or {}) do
         if Module.Enabled then
             Module:Toggle()
         end
@@ -5329,7 +5341,8 @@ function cakeware:UpdateGUI(Hue: number, Sat: number, Val: number, Default: bool
         end
     end
 
-    if not ClickGUI.Visible and not cakeware.Legit.Window.Visible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
+    local LegitVisible = cakeware.Legit and cakeware.Legit.Window and cakeware.Legit.Window.Visible
+    if not ClickGUI.Visible and not LegitVisible and not (self.PublicProfiles and self.PublicProfiles.Window.Visible) then return end
     local IsRainbow: boolean? = cakeware.GUIColor.Rainbow and cakeware.RainbowMode.Value ~= "Retro"
 
     for _, Component: any in cakeware.Categories do
@@ -5354,9 +5367,9 @@ function cakeware:UpdateGUI(Hue: number, Sat: number, Val: number, Default: bool
         end
     end
 
-    if cakeware.Legit.Window.Visible then
+    if cakeware.Legit and cakeware.Legit.Window and cakeware.Legit.Window.Visible then
         cakeware.Legit:Color(Hue, Sat, Val)
-        for _, Component: any in cakeware.Legit.Modules do
+        for _, Component: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
             Component:Color(Hue, Sat, Val, IsRainbow)
         end
     end
@@ -15823,7 +15836,7 @@ cakeware.Components = setmetatable(Components, {
         end
 
         if cakeware.Legit then
-            for _, Module: any in cakeware.Legit.Modules do
+            for _, Module: any in (cakeware.Legit and cakeware.Legit.Modules or {}) do
                 rawset(Module, `Create{Index}`, function(_, Properties)
                     return Callback(Properties, Module.Children, Module)
                 end)
