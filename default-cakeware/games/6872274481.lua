@@ -9206,7 +9206,7 @@ Run(function()
 	        end
 	    end,
 	    Min = 1,
-	    Max = 23,
+	    Max = 50,
 	    Default = 23,
 	    Suffix = function(Val: number)
 	        return Val == 1 and "stud" or "studs"

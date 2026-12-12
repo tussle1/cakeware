@@ -23,13 +23,16 @@ local cakeware = {
     SettingToggleNotifications = {},
     ThreadFix = setthreadidentity and true or false,
     ToggleNotifications = {},
-    Version = "4.22",
+    Version = "4.23",
     Windows = {}
 }
 
 local Run = function(Callback: () -> ())
     Callback()
 end
+
+-- phones get the compact layout: no hover-only affordances and bigger hit targets
+local TouchOnly: boolean = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
 end
@@ -71,6 +74,8 @@ local GUI
 local SortQueued: boolean = false
 local BuildClock: number = os.clock()
 local BuildBudget: number = 0.03
+local MOBILE: boolean = TouchOnly
+local AnimateOn: boolean = true
 
 local function YieldBuild(Budget: number?)
     if os.clock() - BuildClock > (Budget or BuildBudget) then
@@ -967,7 +972,9 @@ do
             Index[Object] = nil
         end
 
-        if cakeware.Loaded and Object.Parent and (Object:IsA("UIStroke") or Object.Visible) then
+        -- UIScale/UIGradient and friends are never "Visible" themselves, but their parents usually
+        -- are, so fall back to checking the parent before deciding to snap instead of tween
+        if cakeware.Loaded and Object.Parent and (Object:IsA("UIStroke") or Object:IsA("UIScale") or Object.Visible) then
             Index[Object] = TweenService:Create(Object, Info, Goal)
             Index[Object].Completed:Once(function()
                 if Index then
@@ -1007,25 +1014,36 @@ UIPallet = {
 }
 
 do
-    local Success, Family = pcall(function()
-        local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proxima.ttf`)
-        local Bold: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proximabd.ttf`)
-        if Regular == "" or Bold == "" then return end
+    -- an executor only hands back one weight per family, so each weight ships as its
+    -- own family: poppins is the interface font, proxima nova stays as the fallback
+    local function LoadFace(Name: string, File: string): string?
+        local Asset: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/{File}.ttf`)
+        if Asset == "" then return end
 
-        writefile(`{cakeware.Directory}/assets/new/proxima.json`, HttpService:JSONEncode({
-            name = "Proxima",
+        writefile(`{cakeware.Directory}/assets/new/{Name}.json`, HttpService:JSONEncode({
+            name = Name,
             faces = {
-                {name = "Regular", weight = 400, style = "normal", assetId = Regular},
-                {name = "SemiBold", weight = 600, style = "normal", assetId = Bold},
-                {name = "Bold", weight = 700, style = "normal", assetId = Bold}
+                {name = "Regular", weight = 400, style = "normal", assetId = Asset}
             }
         }))
 
-        return getcustomasset(`{cakeware.Directory}/assets/new/proxima.json`)
-    end)
+        local Success, Family = pcall(getcustomasset, `{cakeware.Directory}/assets/new/{Name}.json`)
+        return Success and type(Family) == "string" and Family ~= "" and Family or nil
+    end
+
+    local Success, Family = pcall(LoadFace, "poppins", "poppins")
+    if not Success or not Family then
+        Success, Family = pcall(LoadFace, "proxima", "proxima")
+    end
 
     if Success and Family and Family ~= "" then
         UIPallet.Font = Font.new(Family, Enum.FontWeight.Regular)
+        UIPallet.FontSemiBold = Font.new(Family, Enum.FontWeight.SemiBold)
+        UIPallet.FontBold = Font.new(Family, Enum.FontWeight.Bold)
+        local SemiSuccess, SemiFamily = pcall(LoadFace, "poppinssb", "poppinssb")
+        local BoldSuccess, BoldFamily = pcall(LoadFace, "poppinsbd", "poppinsbd")
+        if SemiSuccess and SemiFamily then UIPallet.FontSemiBold = Font.new(SemiFamily, Enum.FontWeight.Regular) end
+        if BoldSuccess and BoldFamily then UIPallet.FontBold = Font.new(BoldFamily, Enum.FontWeight.Regular) end
     end
 
     local DisplaySuccess, DisplayFamily = pcall(function()
@@ -1059,8 +1077,17 @@ do
         ) or UIPallet.Font
     end
 
-    UIPallet.FontSemiBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.SemiBold)
-    UIPallet.FontBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.Bold)
+    -- keep the weights on whichever family the base font ended up using: a custom face that
+    -- failed to load, or a font picked in color.txt, both leave the base on another family and
+    -- mixing poppins bold with a gotham body would look broken
+    if UIPallet.FontSemiBold.Family ~= UIPallet.Font.Family then
+        UIPallet.FontSemiBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.SemiBold)
+    end
+
+    if UIPallet.FontBold.Family ~= UIPallet.Font.Family then
+        UIPallet.FontBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.Bold)
+    end
+
     FontSize.Font = UIPallet.Font
 end
 
@@ -1130,9 +1157,115 @@ local function AddCorner(Parent: Instance, Radius: UDim?)
     local Corner: UICorner = Instance.new("UICorner")
     Corner.CornerRadius = Radius or UDim.new(0, 9)
     Corner.Parent = Parent
-
     return Corner
 end
+
+-- Animations are optional: every helper falls back to the instant behaviour when the
+-- toggle is off, so the interface never depends on them. phones used to skip them entirely,
+-- which made the mobile menu feel dead, so they now animate too (a touch quicker to compensate).
+local function Animate(): boolean
+    local Toggle = cakeware.Animations
+    return AnimateOn and (Toggle == nil or Toggle.Enabled) and true or false
+end
+
+local function AnimInfo(Speed: number?): TweenInfo
+    local Rate: number = Speed or (cakeware.AnimationSpeed and cakeware.AnimationSpeed.Value) or 1
+    -- touch devices get a shorter duration: same motion, less waiting on a small screen
+    return TweenInfo.new(math.clamp((MOBILE and 0.17 or 0.24) / math.max(Rate, 0.05), 0.03, 2), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+end
+
+-- pop a window in with a scale tween; a UIScale keeps the surrounding layout untouched
+local function AnimatePop(Object: GuiObject, Shown: boolean)
+    if not Animate() then
+        return
+    end
+
+    local Pop: UIScale? = Object:FindFirstChild("AnimScale")
+
+    if not Pop then
+        Pop = Instance.new("UIScale")
+        Pop.Name = "AnimScale"
+        Pop.Parent = Object
+    end
+
+    Tween:Cancel(Pop, "animscale")
+    Pop.Scale = Shown and 0.94 or 1
+
+    if Shown then
+        Tween:Tween(Pop, AnimInfo(), {Scale = 1}, "animscale")
+    else
+        Tween:Tween(Pop, AnimInfo(), {Scale = 0.94}, "animscale")
+    end
+end
+
+-- layout containers own child Position, so a Position tween is silently ignored. fade each row in
+-- instead; it costs one property and reads as the page dropping into place
+local function AnimateList(Parent: Instance)
+    if not Animate() then
+        return
+    end
+
+    local Index: number = 0
+
+    for _, Row: Instance in Parent:GetChildren() do
+        if Row:IsA("GuiObject") and Row.Visible then
+            Index += 1
+            if Index > 20 then
+                break
+            end
+
+            local Info: TweenInfo = TweenInfo.new(math.clamp(0.16 + Index * 0.012, 0.16, 0.36), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            local Base: number = Row.BackgroundTransparency
+
+            Row.BackgroundTransparency = math.min(Base + 0.35, 1)
+            Tween:Tween(Row, Info, {BackgroundTransparency = Base}, `animlist{Index}`)
+
+            for _, Child: Instance in Row:GetChildren() do
+                if Child:IsA("TextLabel") then
+                    local Home: number = Child.TextTransparency
+                    Child.TextTransparency = math.min(Home + 0.55, 1)
+                    Tween:Tween(Child, Info, {TextTransparency = Home}, `animlist{Index}text`)
+                end
+            end
+        end
+    end
+end
+
+-- tint pulse used for presses and page switches
+local function AnimateRipple(Object: GuiObject, Tint: Color3?)
+    if not Animate() or not TweenService then
+        return
+    end
+
+    local Color: Color3 = Tint or Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
+    local Pulse: Frame = Instance.new("Frame")
+    Pulse.AnchorPoint = Vector2.new(0.5, 0.5)
+    Pulse.BackgroundColor3 = Color
+    Pulse.BackgroundTransparency = 0.72
+    Pulse.BorderSizePixel = 0
+    Pulse.Name = "Pulse"
+    Pulse.Position = UDim2.fromScale(0.5, 0.5)
+    Pulse.Size = UDim2.fromScale(0.4, 0.4)
+    Pulse.ZIndex = 2
+    Pulse.Parent = Object
+    AddCorner(Pulse, UDim.new(1, 0))
+    if not (Object:IsA("Frame") or Object:IsA("TextButton") or Object:IsA("ImageButton")) then
+        Pulse:Destroy()
+        return
+    end
+
+    TweenService:Create(Pulse, TweenInfo.new(0.34, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = UDim2.fromScale(1.5, 1.5),
+        BackgroundTransparency = 1
+    }):Play()
+
+    task.delay(0.36, function()
+        if Pulse then
+            Pulse:Destroy()
+        end
+    end)
+end
+
 
 local function AddCloseButton(Parent: Instance, Mini: boolean?, Offset: UDim2?)
     local Close: ImageButton = Instance.new("ImageButton")
@@ -1144,7 +1277,7 @@ local function AddCloseButton(Parent: Instance, Mini: boolean?, Offset: UDim2?)
     Close.ImageTransparency = 0.5
     Close.Name = "Close"
     Close.Position = Offset or (Mini and UDim2.new(1, -28, 0, 11) or UDim2.new(1, -35, 0, 9))
-    Close.Size = Mini and UDim2.fromOffset(20, 20) or UDim2.fromOffset(24, 24)
+    Close.Size = MOBILE and UDim2.fromOffset(34, 34) or (Mini and UDim2.fromOffset(20, 20) or UDim2.fromOffset(24, 24))
     Close.Parent = Parent
     AddCorner(Close, UDim.new(1, 0))
 
@@ -1291,6 +1424,45 @@ local function AddTooltip(Gui: GuiObject, Text: string?, CustomText: (() -> stri
         Tooltip.Visible = false
         cakeware.CurrentTooltip = nil
     end)
+
+    -- touch screens never fire MouseEnter, so the tooltip would be unreachable on a phone.
+    -- a short press shows it, the next press anywhere hides it again.
+    if TouchOnly and Gui:IsA("GuiObject") then
+        local Shown = false
+
+        Gui.InputBegan:Connect(function(Input: InputObject)
+            if Input.UserInputType ~= Enum.UserInputType.Touch then return end
+            if not Tooltip or (VisibleCheck and VisibleCheck()) then return end
+
+            if Shown then
+                Tooltip.Visible = false
+                cakeware.CurrentTooltip = nil
+                Shown = false
+                return
+            end
+
+            Tooltip.Text = Text
+            if CustomText then
+                cakeware.CurrentTooltip = Callback
+                Callback()
+            end
+
+            local Point = Input.Position
+            TooltipMoved(Point.X, Point.Y)
+            Tooltip.Visible = #Tooltip.Text > 0
+            Shown = Tooltip.Visible
+
+            if Shown then
+                task.delay(4, function()
+                    if Shown and Tooltip.Visible then
+                        Tooltip.Visible = false
+                        cakeware.CurrentTooltip = nil
+                        Shown = false
+                    end
+                end)
+            end
+        end)
+    end
 end
 
 local function BuildOptionsView(Module, Parent: Instance, Order: number)
@@ -1627,6 +1799,7 @@ local Interface = {
     Width = 886,
     Height = 658,
     Rail = 218,
+    RailMobile = 176,
     Themes = {
         {Name = "Blossom", Start = "e2c7ff", Finish = "527787", Accent = "c4b6ff", Tags = {6, 8, 9, 10}},
         {Name = "Bubblegum", Start = "e68bdc", Finish = "9f99fa", Accent = "ed91ea", Tags = {7, 8, 9}},
@@ -1648,6 +1821,15 @@ local Interface = {
         {Name = "Velvet", Start = "fe5685", Finish = "611743", Accent = "ff78a3", Tags = {1, 9}}
     }
 }
+
+-- a phone screen is small, so the interface is laid out on a narrower logical canvas and the
+-- scale then fills the screen with it. that keeps text at a readable size instead of shrinking
+-- the desktop canvas onto a phone and ending up with 8px labels.
+if MOBILE then
+    Interface.Rail = Interface.RailMobile
+    Interface.Width = 700
+    Interface.Height = 520
+end
 
 function Interface.Theme(Name: string?)
     if Name then
@@ -1713,7 +1895,8 @@ function Interface.Scroll(Parent: Instance, Name: string, Top: number, Bottom: n
     Scroll.CanvasSize = UDim2.new()
     Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
     Scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-    Scroll.ScrollBarThickness = 3
+    -- a 3px scrollbar is impossible to grab with a finger, so phones get a chunky one
+    Scroll.ScrollBarThickness = MOBILE and 8 or 3
     Scroll.ScrollBarImageTransparency = 0.68
     Scroll.Parent = Parent
     return Scroll
@@ -1726,8 +1909,8 @@ function Interface.Action(Parent: Instance, Name: string, Asset: string, X: numb
     Button.BackgroundTransparency = 1
     Button.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Asset}.png`)
     Button.ImageColor3 = CakewareColors.Secondary
-    Button.Position = UDim2.new(0, X, 1, -37)
-    Button.Size = UDim2.fromOffset(20, 20)
+    Button.Position = UDim2.new(0, MOBILE and X - 7 or X, 1, MOBILE and -44 or -37)
+    Button.Size = UDim2.fromOffset(MOBILE and 34 or 20, MOBILE and 34 or 20)
     Button.ScaleType = Enum.ScaleType.Fit
     Button.Parent = Parent
     AddTooltip(Button, Hint)
@@ -1874,6 +2057,7 @@ function Interface.AttachPanel(Panel, Props, Window, Scroll, List, Blur, Stroke,
     local Floating = false
     local Desktop = {Position = Window.Position, Expanded = Props.Expanded == true, Enabled = false}
     local function SetVisible(State)
+        if State and not Window.Visible then AnimatePop(Window, true) end
         Window.Visible = State
         if Panel.Button then
             Panel.Button.Enabled = State
@@ -1954,7 +2138,8 @@ function Interface.CardText(Button: TextButton, Module)
 end
 
 function Interface.FitCard(Button, Editing: boolean, Reserved: number?)
-    local Narrow = cakeware.Categories.Main.Floating
+    -- the floating window is narrow, and so is the phone canvas, so both get the compact card
+    local Narrow = cakeware.Categories.Main.Floating or MOBILE
     local X = Editing and 46 or (Narrow and 10 or 16)
     local HasText = Button.Description.Text ~= ""
     Button.Size = UDim2.new(1, -10, 0, Narrow and 58 or 86)
@@ -2265,6 +2450,7 @@ local function StartNotification(Entry, Title: string, Text: string, Duration: n
     Entry.Object.Size = UDim2.fromOffset(math.max(Bounds.X + 80, GetFontBounds(RemoveTags(Title), 14, UIPallet.FontSemiBold).X + 66, 266), Entry.Height)
     Entry.Progress.BackgroundColor3 = Accent
     Entry.Progress.Size = UDim2.new(1, -20, 0, 2)
+    AnimatePop(Entry.Object, true)
     Entry.Text.Size = UDim2.fromOffset(200, Count * 16.8)
     Entry.TextShadow.LineHeight = Entry.Text.LineHeight
     Entry.TextShadow.Size = Entry.Text.Size
@@ -2287,6 +2473,8 @@ local function StartNotification(Entry, Title: string, Text: string, Duration: n
         if cakeware.ThreadFix then
             setthreadidentity(8)
         end
+
+        AnimatePop(Entry.Object, false)
 
         if Tween.Tween then
             Tween:Tween(Entry.Object, TweenInfo.new(0.4, Enum.EasingStyle.Exponential), {
@@ -2826,7 +3014,11 @@ function cakeware:LoadGUI()
 	ToolBlur = AddBlur(Tooltip)
 	AddCorner(Tooltip)
 	Scale = Instance.new("UIScale")
-	Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	-- phones fit the 886x658 workspace to the short screen edge so text stays readable,
+	-- desktops keep the old resolution based scale
+	Scale.Scale = UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or math.max(MOBILE
+	    and math.clamp(math.min(GUI.AbsoluteSize.X / Interface.Width, GUI.AbsoluteSize.Y / Interface.Height) * 0.97, 0.45, 1.1)
+	    or GUI.AbsoluteSize.X / 1920, 0.4)
 	Scale.Parent = ScaledGUI
 	cakeware.guiscale = Scale
 	ScaledGUI.Size = UDim2.fromScale(1 / Scale.Scale, 1 / Scale.Scale)
@@ -3232,7 +3424,9 @@ function cakeware:LoadGUI()
 	    Function = function(Callback: boolean)
 	        ScaleSlider.Object.Visible = not Callback
 	        if Callback then
-	            Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	            Scale.Scale = UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or math.max(MOBILE
+	                and math.clamp(math.min(GUI.AbsoluteSize.X / Interface.Width, GUI.AbsoluteSize.Y / Interface.Height) * 0.97, 0.45, 1.1)
+	                or GUI.AbsoluteSize.X / 1920, 0.4)
 	        else
 	            Scale.Scale = ScaleSlider.Value
 	        end
@@ -3272,6 +3466,41 @@ function cakeware:LoadGUI()
 	    Tooltip = "Adjusts the update rate of rainbow values",
 	    Suffix = "hz"
 	})
+	
+	cakeware.Animations = GUIPane:CreateToggle({
+	    Name = "Animations",
+	    Default = true,
+	    Function = function(Callback: boolean)
+	        AnimateOn = Callback
+	        if not Callback then
+	            for _, Object: Instance in ScaledGUI:QueryDescendants("UIScale") do
+	                if Object.Name == "AnimScale" then
+	                    Object.Scale = 1
+	                end
+	            end
+	        end
+	    end,
+	    Tooltip = "Window, page, card and hover motion. off is snappier on low end devices"
+	})
+	
+	cakeware.AnimationSpeed = GUIPane:CreateSlider({
+	    Name = "Animation speed",
+	    Min = 0.1,
+	    Max = 3,
+	    Decimal = 10,
+	    Default = 1,
+	    Tooltip = "Scales every interface animation"
+	})
+	
+	cakeware.AutoLoad = GUIPane:CreateToggle({
+	    Name = "Autoload",
+	    Default = not (isfile(`{cakeware.Directory}/profiles/autoload.txt`) and readfile(`{cakeware.Directory}/profiles/autoload.txt`) == "false"),
+	    Function = function(Callback: boolean)
+	        writefile(`{cakeware.Directory}/profiles/autoload.txt`, Callback and "true" or "false")
+	    end,
+	    Tooltip = "Injects cakeware again by itself every time you join a new game\nthis holds even while the menu is closed"
+	})
+	
 	
 	if not UserInputService.KeyboardEnabled or UserInputService.TouchEnabled or shared.CakewareDeveloper then
 	    local HideButton = GUIPane:CreateToggle({
@@ -4483,9 +4712,25 @@ function cakeware:LoadGUI()
 	end))
 	
 	local CursorConnection
+local AnimatedVisible: boolean = ClickGUI.Visible
 	cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
 	    if ClickGUI.Visible then
 	        MountWindows()
+	    end
+
+	    if ClickGUI.Visible ~= AnimatedVisible then
+	        AnimatedVisible = ClickGUI.Visible
+	        if Animate() then
+	            local Info: TweenInfo = AnimInfo()
+	            if ClickGUI.Visible then
+	                ClickGUI.BackgroundTransparency = 1
+	                Tween:Tween(ClickGUI, Info, {BackgroundTransparency = 0.69}, "animdimmer")
+	            else
+	                Tween:Tween(ClickGUI, Info, {BackgroundTransparency = 1}, "animdimmer")
+	            end
+	        elseif not ClickGUI.Visible then
+	            ClickGUI.BackgroundTransparency = 0.69
+	        end
 	    end
 	
 	    cakeware.SearchBar:Refresh()
@@ -4535,7 +4780,9 @@ function cakeware:LoadGUI()
 	    end
 	
 	    if cakeware.Scale.Enabled then
-	        Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	        Scale.Scale = UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or math.max(MOBILE
+	            and math.clamp(math.min(GUI.AbsoluteSize.X / Interface.Width, GUI.AbsoluteSize.Y / Interface.Height) * 0.97, 0.45, 1.1)
+	            or GUI.AbsoluteSize.X / 1920, 0.4)
 	    end
 	end))
 	
@@ -4563,7 +4810,9 @@ function cakeware:LoadGUI()
 	        end
 	    end
 	
-	    ClickGUI.Visible = not ClickGUI.Visible
+	    local Shown: boolean = not ClickGUI.Visible
+	    if cakeware.Categories.Main then AnimatePop(cakeware.Categories.Main.Object, Shown) end
+	    ClickGUI.Visible = Shown
 	    cakeware:BlurCheck()
 	end))
 	
@@ -5157,15 +5406,15 @@ Components = {
 		    Button.AnchorPoint = Vector2.new(0.5, 0.5)
 		    Button.BackgroundColor3 = API.Enabled and Color3.new(0, 0.7, 0) or Color3.new()
 		    Button.BackgroundTransparency = 0.5
-		    Button.Font = Enum.Font.Gotham
+		    Button.Font = UIPallet.Font
 		    Button.Position = UDim2.fromOffset(Position.X, Position.Y)
-		    Button.Size = UDim2.fromOffset(40, 40)
+		    Button.Size = UDim2.fromOffset(MOBILE and 52 or 40, MOBILE and 52 or 40)
 		    Button.Text = API.Name or "Button"
 		    Button.TextColor3 = Color3.new(1, 1, 1)
 		    Button.TextScaled = true
 		    Button.Parent = GUI
 		    local Constraint: UITextSizeConstraint = Instance.new("UITextSizeConstraint")
-		    Constraint.MaxTextSize = 16
+		    Constraint.MaxTextSize = MOBILE and 20 or 16
 		    Constraint.Parent = Button
 		    AddCorner(Button, UDim.new(1, 0))
 		
@@ -5519,7 +5768,7 @@ Components = {
 		Children.CanvasSize = UDim2.new()
 		Children.Name = "Children"
 		Children.Position = UDim2.fromOffset(0, 37)
-		Children.ScrollBarThickness = 2
+		Children.ScrollBarThickness = MOBILE and 8 or 2
 		Children.ScrollBarImageTransparency = 0.75
 		Children.Size = UDim2.new(1, 0, 1, -41)
 		Children.Visible = false
@@ -5847,7 +6096,7 @@ Components = {
 		Window.BackgroundColor3 = UIPallet.Main
 		Window.Name = `{Props.Name}CategoryList`
 		Window.Position = UDim2.fromOffset(240, 46)
-		Window.Size = UDim2.fromOffset(220, 45)
+		Window.Size = UDim2.fromOffset(MOBILE and 260 or 220, MOBILE and 54 or 45)
 		Window.Text = ""
 		Window.Visible = false
 		local Blur = AddBlur(Window)
@@ -5868,7 +6117,7 @@ Components = {
 		Title.Position = UDim2.fromOffset(math.abs(Title.Size.X.Offset), 12)
 		Title.Text = Props.Name
 		Title.TextColor3 = UIPallet.Text
-		Title.TextSize = 19
+		Title.TextSize = MOBILE and 22 or 19
 		Title.TextXAlignment = Enum.TextXAlignment.Left
 		Title.Parent = Window
 		local ArrowButton: TextButton = Instance.new("TextButton")
@@ -5894,7 +6143,7 @@ Components = {
 		Children.BackgroundTransparency = 1
 		Children.BorderSizePixel = 0
 		Children.Visible = false
-		Children.ScrollBarThickness = 2
+		Children.ScrollBarThickness = MOBILE and 8 or 2
 		Children.ScrollBarImageTransparency = 0.75
 		Children.CanvasSize = UDim2.new()
 		Children.Parent = Window
@@ -8268,7 +8517,7 @@ Components = {
 		ColorSlider.AutoButtonColor = false
 		ColorSlider.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
 		ColorSlider.BorderSizePixel = 0
-		ColorSlider.Size = UDim2.new(1, 0, 0, 50)
+		ColorSlider.Size = UDim2.new(1, 0, 0, MOBILE and 58 or 50)
 		ColorSlider.Text = ""
 		ColorSlider.Visible = Props.Visible == nil or Props.Visible
 		ColorSlider.Parent = Children
@@ -8672,7 +8921,7 @@ Components = {
 		Dropdown.AutoButtonColor = false
 		Dropdown.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
 		Dropdown.BorderSizePixel = 0
-		Dropdown.Size = UDim2.new(1, 0, 0, 40)
+		Dropdown.Size = UDim2.new(1, 0, 0, MOBILE and 50 or 40)
 		Dropdown.Text = ""
 		Dropdown.Visible = Props.Visible == nil or Props.Visible
 		Dropdown.Parent = Children
@@ -8952,11 +9201,14 @@ Components = {
 			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 5, 11), UDim2.fromOffset(38, 18))
 		local FooterLine = Interface.Frame(Rail, "Divider", UDim2.new(0, 19, 1, -53), UDim2.new(1, -38, 0, 1), UIPallet.Text)
 		FooterLine.BackgroundTransparency = 0.91
-		local LayoutButton = Interface.Action(Window, "Layout", "profilesicon", 20, "switch between the sidebar and floating windows")
-		local Settings = Interface.Action(Window, "Settings", "settings", 178, "settings")
+		-- the action row is pinned to the right of the rail, so derive the spacing from the rail
+		-- width instead of hard coding desktop pixels (the phone rail is narrower)
+		local ActionX: number = Interface.Rail - 40
+		local LayoutButton = Interface.Action(Window, "Layout", "profilesicon", ActionX - 119, "switch between the sidebar and floating windows")
+		local Settings = Interface.Action(Window, "Settings", "settings", ActionX, "settings")
 		local Invite = cakeware.DiscordInvite
 		if Invite and Invite ~= "" and setclipboard then
-			local Discord = Interface.Action(Window, "Discord", "discord", 139, "copy discord invite")
+			local Discord = Interface.Action(Window, "Discord", "discord", ActionX - 39, "copy discord invite")
 			Discord.MouseButton1Click:Connect(function()
 				setclipboard(Invite)
 				Tooltip.Text = "copied"
@@ -8965,7 +9217,7 @@ Components = {
 
 		function Component:Reflow()
 			local View = GUI.AbsoluteSize / Scale.Scale
-			local Width = self.Floating and Interface.Rail or math.clamp(View.X - 24, 540, Interface.Width)
+			local Width = self.Floating and Interface.Rail or math.clamp(View.X - 24, MOBILE and 430 or 540, Interface.Width)
 			local Height = math.clamp(View.Y - 24, 270, Interface.Height)
 			local Free = Vector2.new(math.max(0, View.X - Width), math.max(0, View.Y - Height))
 			local Origin = self.Floating and Vector2.new(DesktopPosition.X.Offset, DesktopPosition.Y.Offset) or Free / 2 + Offset
@@ -9027,6 +9279,9 @@ Components = {
 				if Page.Controller then
 					if not self.Floating then Page.Controller:ShowPage(Current) end
 				else
+					if Current and not Page.Object.Visible then
+						AnimateList(Page.Object)
+					end
 					Page.Object.Visible = Current
 				end
 				local Button = self.Buttons[Name]
@@ -9158,13 +9413,13 @@ Components = {
 		Button.Text = ""
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Size = UDim2.new(1, Nav and -28 or -10, 0, Nav and 36 or 54)
+		Button.Size = UDim2.new(1, Nav and -28 or -10, 0, Nav and (MOBILE and 44 or 36) or 54)
 		local Order = {Search = -1, Themes = 90, Friends = 91, Profiles = 92, Targets = 93}
 		Button.LayoutOrder = Nav and (Order[Props.Name] or Component.Index) or Component.Index - 100
 		Button.Parent = Children
 		Component.Object = Button
 		local Width = math.ceil(GetFontBounds(Props.Name, 18, UIPallet.Font).X) + 54
-		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), Nav and UDim2.fromOffset(Width, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 9)
+		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), Nav and UDim2.fromOffset(Width, MOBILE and 44 or 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 9)
 		local Gradient = Instance.new("UIGradient")
 		Gradient.Parent = Mark
 		local Glow = AddShadow(Mark, 13, 0.32)
@@ -9193,10 +9448,20 @@ Components = {
 				Glow.Color = API.Accent
 				Gradient.Color = ColorSequence.new(API.Accent, API.Accent:Lerp(API.Tail, 0.5))
 			end
-			Mark.BackgroundColor3 = On and Color3.new(1, 1, 1) or (Hover and CakewareColors.Raised or CakewareColors.Panel)
-			Mark.BackgroundTransparency = On and 0.44 or (Hover and 0.16 or Nav and 1 or 0.15)
-			Label.TextColor3 = (On or Hover) and Color3.new(1, 1, 1) or CakewareColors.Primary
-			Icon.ImageColor3 = On and Label.TextColor3 or CakewareColors.Secondary
+			local Fill: Color3 = On and Color3.new(1, 1, 1) or (Hover and CakewareColors.Raised or CakewareColors.Panel)
+			local Alpha: number = On and 0.44 or (Hover and (Nav and 0.3 or 0.16) or (Nav and 1 or 0.15))
+			local Tint: Color3 = (On or Hover) and Color3.new(1, 1, 1) or CakewareColors.Primary
+			local IconTint: Color3 = On and Tint or CakewareColors.Secondary
+			if Animate() and not (Hover and Nav) then
+				Tween:Tween(Mark, UIPallet.Tween, {BackgroundColor3 = Fill, BackgroundTransparency = Alpha}, "navpaint")
+				Tween:Tween(Label, UIPallet.Tween, {TextColor3 = Tint}, "navpaint")
+				Tween:Tween(Icon, UIPallet.Tween, {ImageColor3 = IconTint}, "navpaint")
+			else
+				Mark.BackgroundColor3 = Fill
+				Mark.BackgroundTransparency = Alpha
+				Label.TextColor3 = Tint
+				Icon.ImageColor3 = IconTint
+			end
 		end
 		function Component:Toggle()
 			if Props.Function then
@@ -9218,7 +9483,10 @@ Components = {
 		end
 		Button.MouseEnter:Connect(function() Hover = true; Component:Paint() end)
 		Button.MouseLeave:Connect(function() Hover = false; Component:Paint() end)
-		Button.MouseButton1Click:Connect(function() Component:Toggle() end)
+		Button.MouseButton1Click:Connect(function()
+			AnimateRipple(Mark, API.Accent)
+			Component:Toggle()
+		end)
 		API.Buttons[Props.Name] = Component
 		Component:Paint()
 		return Component
@@ -9758,7 +10026,7 @@ Components = {
 		Toggle.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
 		Toggle.BorderSizePixel = 0
 		Toggle.FontFace = UIPallet.Font
-		Toggle.Size = UDim2.new(1, -10, 0, 52)
+		Toggle.Size = UDim2.new(1, -10, 0, MOBILE and 60 or 52)
 		Toggle.Text = ""
 		Interface.Label(Toggle, "Title", Props.Name, 18, UDim2.fromOffset(44, 0), UDim2.new(1, -95, 1, 0))
 		Toggle.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
@@ -10024,7 +10292,7 @@ Components = {
 		SettingsChildren.CanvasSize = UDim2.new()
 		SettingsChildren.Name = "Children"
 		SettingsChildren.Position = UDim2.fromOffset(0, 41)
-		SettingsChildren.ScrollBarThickness = 2
+		SettingsChildren.ScrollBarThickness = MOBILE and 8 or 2
 		SettingsChildren.ScrollBarImageTransparency = 0.75
 		SettingsChildren.Size = UDim2.new(1, 0, 1, -45)
 		SettingsChildren.Parent = SettingsPane
@@ -10554,7 +10822,7 @@ Components = {
 		Window.BackgroundColor3 = UIPallet.Main
 		local function Center()
 		    local View = GUI.AbsoluteSize / Scale.Scale
-		    local W, H = math.clamp(View.X - 24, 540, Interface.Width), math.clamp(View.Y - 100, 270, Interface.Height)
+		    local W, H = math.clamp(View.X - 24, MOBILE and 430 or 540, Interface.Width), math.clamp(View.Y - 100, 270, Interface.Height)
 		    Window.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
 		    Window.Size = UDim2.fromOffset(W, H)
 		end
@@ -10629,7 +10897,7 @@ Components = {
 		Children.BorderSizePixel = 0
 		Children.CanvasSize = UDim2.new()
 		Children.Position = UDim2.fromOffset(234, 76)
-		Children.ScrollBarThickness = 2
+		Children.ScrollBarThickness = MOBILE and 8 or 2
 		Children.ScrollBarImageTransparency = 0.75
 		Children.Size = UDim2.new(1, -248, 1, -90)
 		Children.Parent = Window
@@ -10720,6 +10988,7 @@ Components = {
 		function Component:Open(Search: string?)
 		    ClickGUI.Visible = false
 		    Window.Visible = true
+		    AnimatePop(Window, true)
 		    Center()
 		    self:Refresh()
 		
@@ -10856,8 +11125,8 @@ Components = {
 		local DotsButton: TextButton = Instance.new("TextButton")
 		DotsButton.BackgroundTransparency = 1
 		DotsButton.Name = "Dots"
-		DotsButton.Position = UDim2.new(1, -34, 0, 0)
-		DotsButton.Size = UDim2.new(0, 34, 1, 0)
+		DotsButton.Position = UDim2.new(1, MOBILE and -46 or -34, 0, 0)
+		DotsButton.Size = UDim2.new(0, MOBILE and 46 or 34, 1, 0)
 		DotsButton.Text = ""
 		DotsButton.Parent = Button
 		local Dots: ImageLabel = Instance.new("ImageLabel")
@@ -10865,7 +11134,7 @@ Components = {
 		Dots.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/settingdots.png`)
 		Dots.ImageColor3 = Color.Light(UIPallet.Main, 0.37)
 		Dots.Name = "Dots"
-		Dots.Position = UDim2.fromOffset(13, 16)
+		Dots.Position = UDim2.fromOffset(MOBILE and 19 or 13, 16)
 		Dots.Size = UDim2.fromOffset(3, 16)
 		Dots.Parent = DotsButton
 		local Indicators: Frame = Instance.new("Frame")
@@ -11329,7 +11598,9 @@ Components = {
 		        self:Toggle(true)
 		    end
 		
-		    if self.Visible ~= Data.Visible then
+		    -- a profile saved before this module existed has no Visible key. that is not
+		    -- "hidden", it just means the user never touched it, so keep the default.
+		    if Data.Visible ~= nil and self.Visible ~= Data.Visible then
 		        self:SetVisible(Data.Visible, true)
 		    end
 		
@@ -11391,7 +11662,7 @@ Components = {
 		end
 		
 		function Component:SetVisible(IsVisible: boolean, IsLoad: boolean?)
-		    self.Visible = IsVisible
+		    self.Visible = IsVisible == true
 		    EditBox.BackgroundTransparency = IsVisible and 0 or 1
 		    EditBorder.Color = IsVisible and EditBox.BackgroundColor3 or Color.Light(UIPallet.Main, 0.37)
 		
@@ -11493,6 +11764,15 @@ Components = {
 		    Interface.PaintCard(Component, Button, IsHover or ModuleChildren.Visible)
 		    Component.Bind:SetVisible(IsHover or ModuleChildren.Visible)
 		    UpdateIndicators()
+		    if Animate() then
+		        local Pop: UIScale? = Button:FindFirstChild("AnimScale")
+		        if not Pop then
+		            Pop = Instance.new("UIScale")
+		            Pop.Name = "AnimScale"
+		            Pop.Parent = Button
+		        end
+		        Tween:Tween(Pop, UIPallet.Tween, {Scale = 1.012}, "cardhover")
+		    end
 		end)
 		
 		Button.MouseLeave:Connect(function()
@@ -11500,6 +11780,8 @@ Components = {
 		    Interface.PaintCard(Component, Button, IsHover or ModuleChildren.Visible)
 		    Component.Bind:SetVisible(IsHover or ModuleChildren.Visible)
 		    UpdateIndicators()
+		    local Pop: UIScale? = Button:FindFirstChild("AnimScale")
+		    if Pop then Tween:Tween(Pop, UIPallet.Tween, {Scale = 1}, "cardhover") end
 		end)
 		
 		Button.MouseButton1Click:Connect(function()
@@ -11507,6 +11789,7 @@ Components = {
 		        return
 		    end
 		
+		    AnimateRipple(Button)
 		    Component:Toggle()
 		end)
 		
@@ -11741,7 +12024,7 @@ Components = {
 		Children.CanvasSize = UDim2.new()
 		Children.Position = UDim2.fromOffset(0, 37)
 		Children.Size = UDim2.new(1, 0, 1, -41)
-		Children.ScrollBarThickness = 2
+		Children.ScrollBarThickness = MOBILE and 8 or 2
 		Children.ScrollBarImageTransparency = 0.75
 		Children.Visible = false
 		Children.Parent = Window
@@ -13891,7 +14174,7 @@ Components = {
 		end
 
 		local function Resize()
-			Search.Size = Main.Floating and UDim2.fromOffset(336, math.min(58 + List.AbsoluteContentSize.Y / Scale.Scale, 460))
+			Search.Size = Main.Floating and UDim2.fromOffset(math.min(336, GUI.AbsoluteSize.X / Scale.Scale - 24), math.min(58 + List.AbsoluteContentSize.Y / Scale.Scale, 460))
 				or UDim2.fromScale(1, 1)
 		end
 		function Component:SetFloating(State)
@@ -14048,7 +14331,7 @@ Components = {
 		Slider.AutoButtonColor = false
 		Slider.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
 		Slider.BorderSizePixel = 0
-		Slider.Size = UDim2.new(1, 0, 0, 50)
+		Slider.Size = UDim2.new(1, 0, 0, MOBILE and 58 or 50)
 		Slider.Text = ""
 		Slider.Visible = Props.Visible == nil or Props.Visible
 		Slider.Parent = Children
@@ -15204,7 +15487,7 @@ Components = {
 		TwoSlider.AutoButtonColor = false
 		TwoSlider.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
 		TwoSlider.BorderSizePixel = 0
-		TwoSlider.Size = UDim2.new(1, 0, 0, 50)
+		TwoSlider.Size = UDim2.new(1, 0, 0, MOBILE and 58 or 50)
 		TwoSlider.Text = ""
 		TwoSlider.Visible = Props.Visible == nil or Props.Visible
 		TwoSlider.Parent = Children
