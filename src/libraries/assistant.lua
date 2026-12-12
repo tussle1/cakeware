@@ -697,13 +697,7 @@ local WriteJSON = Interface.WriteJSON
 
     local function OpenPane(Name: string?)
         OpenGUI()
-        cakeware.Categories.Main.Settings.Object.Visible = true
-
-        for PaneName: string, Pane: any in cakeware.Settings do
-            if PaneName ~= "Settings" then
-                Pane.Object.Visible = PaneName == Name
-            end
-        end
+        cakeware.Categories.Main:OpenSettings(Name)
     end
 
     local function OpenFavorites()
@@ -829,6 +823,7 @@ local WriteJSON = Interface.WriteJSON
         end
 
         OpenGUI()
+        cakeware.Categories.Main:Select("Search")
         cakeware.SearchBar.Object.TextBox.Text = Entry.Name
         task.wait()
 
@@ -901,6 +896,7 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click this switch to open the Legit menu.",
             Target = function()
                 OpenGUI()
+                cakeware.Categories.Main:Select("Search")
                 return cakeware.SearchBar.Object:FindFirstChild("Legit")
             end,
             Open = function()
@@ -935,10 +931,12 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Type a module name in here.",
             Target = function()
                 OpenGUI()
+                cakeware.Categories.Main:Select("Search")
                 return cakeware.SearchBar.Object
             end,
             Open = function()
                 OpenGUI()
+                cakeware.Categories.Main:Select("Search")
                 cakeware.SearchBar.Object.TextBox:CaptureFocus()
             end
         })
@@ -957,9 +955,7 @@ local WriteJSON = Interface.WriteJSON
                 OpenPane()
             end,
             Close = function()
-                for _, Pane: any in cakeware.Settings do
-                    Pane.Object.Visible = false
-                end
+                if Main.Active == "Settings" then Main:Select("Search") end
             end
         })
         AddPlace({
@@ -1191,7 +1187,7 @@ local WriteJSON = Interface.WriteJSON
                         OpenPane(PaneName)
                     end,
                     Close = function()
-                        Pane.Object.Visible = false
+                        Main:OpenSettings()
                     end
                 })
 
@@ -1412,7 +1408,7 @@ local WriteJSON = Interface.WriteJSON
             Keywords = "theme gui color colors colour colours accent rainbow appearance look",
             Place = "gui theme",
             Answer = function()
-                return `Open the settings from the gear on the main window and pick a color with {Accent("GUI Theme")}, it has a rainbow button too. {Accent("Rainbow Mode")}, {Accent("Rainbow speed")} and {Accent("Rainbow update rate")} in the GUI settings change how the rainbow looks.`
+                return `pick a gradient in {Accent("Themes")} or open settings for a custom color and the rainbow button under {Accent("GUI Theme")}. {Accent("Rainbow Mode")}, {Accent("Rainbow speed")} and {Accent("Rainbow update rate")} in the GUI settings change how the rainbow looks.`
             end
         },
         {
@@ -9779,9 +9775,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 end
             end
 
-            for _, Pane: any in cakeware.Settings do
-                Pane.Object.Visible = false
-            end
+            if cakeware.Categories.Main.Active == "Settings" then cakeware.Categories.Main:Select("Search") end
 
             return {Text = #Names > 0 and `Closed {#Names} tab{#Names == 1 and "" or "s"}: {JoinNames(Names, 10)}.` or "All the tabs are already closed."}
         end
@@ -11504,6 +11498,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     Window = Instance.new("TextButton")
     Window.AutoButtonColor = false
     Window.BackgroundColor3 = UIPallet.Main
+    Window.BackgroundTransparency = 0.05
     Window.Name = "AssistantWindow"
     Window.Position = UDim2.fromOffset(6 + ScreenColumn * 230, ScreenTop)
     Window.Size = UDim2.fromOffset(ChatWidth, 234)
@@ -11516,7 +11511,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     AddDragHandler(Window)
     local WindowStroke: UIStroke = Instance.new("UIStroke")
     WindowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    WindowStroke.Color = Color3.fromRGB(85, 85, 85)
+    WindowStroke.Color = Color.Light(UIPallet.Main, 0.2)
     WindowStroke.Transparency = 0.8
     WindowStroke.Parent = Window
     local Icon: ImageLabel = Instance.new("ImageLabel")
@@ -11532,7 +11527,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     Title.Size = UDim2.new(1, -100, 0, 41)
     Title.Text = AssistantTitle
     Title.TextColor3 = UIPallet.Text
-    Title.TextSize = 13
+    Title.TextSize = 17
     Title.TextXAlignment = Enum.TextXAlignment.Left
     Title.Parent = Window
     local NewChatButton: TextButton = Instance.new("TextButton")
@@ -12013,7 +12008,12 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         cakeware:QueueSave()
     end
 
-    function Assistant:Color() end
+    function Assistant:Color(Hue, Sat, Val)
+        local Accent = Color3.fromHSV(Hue, Sat, Val)
+        WindowStroke.Color = Accent
+        WindowStroke.Transparency = 0.79
+        Title.TextColor3 = Accent:Lerp(UIPallet.Text, 0.7)
+    end
 
     function Assistant:Load(Data)
         if cakeware.ThreadFix then
