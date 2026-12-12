@@ -1,4 +1,4 @@
-if not _G.vape or not getgenv().used_init then
+if not _G.cakeware or not getgenv().used_init then
     return {}
 end
 local Prediction = {}

@@ -12,7 +12,8 @@ end
 local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 local RunService: RunService = cloneref(game:GetService("RunService"))
 local UserInputService: UserInputService = cloneref(game:GetService("UserInputService"))
-local vape = Interface.vape
+local cakeware = Interface.cakeware
+local Invite = cakeware.DiscordInvite ~= "" and cakeware.DiscordInvite or nil
 local AddBlur = Interface.AddBlur
 local AddCorner = Interface.AddCorner
 local AddDragHandler = Interface.AddDragHandler
@@ -22,7 +23,7 @@ local Color = Interface.Color
 local GetFeatureTag = Interface.GetFeatureTag
 local GetFontBounds = Interface.GetFontBounds
 local GetTableSize = Interface.GetTableSize
-local GetVapeAsset = Interface.GetVapeAsset
+local GetCakewareAsset = Interface.GetCakewareAsset
 local GUI: ScreenGui = Interface.GUI
 local IsRendered = Interface.IsRendered
 local LoadJSON = Interface.LoadJSON
@@ -35,8 +36,8 @@ local WriteJSON = Interface.WriteJSON
 
 ;(function()
     local Assistant
-    local AssistantName: string = "shaders v3"
-    local AssistantTitle: string = "AI Assistant"
+    local AssistantName: string = "cakeware"
+    local AssistantTitle: string = "cakeware help"
     local Window: TextButton
     local Chat: ScrollingFrame
     local ChatList: UIListLayout
@@ -230,7 +231,7 @@ local WriteJSON = Interface.WriteJSON
         GUI = {"Reset GUI positions", "Sort GUI"}
     }
 
-    for Word: string in ("a an the is are was were be been being am i im ive me my mine you your youre u ur we our it its this that these those do does did doing done to of in on at by for from with and or but if so as than then there here what whats which who whom where wheres when why how can could should would will shall may might must get got gets make makes please pls plz just really very some any much many more most want wanna need know tell explain about into out up down use using used work works working catvape vape cat module modules thing things something anything stuff way able let lets go also like still show shows not no dont doesnt isnt cant wont"):gmatch("%S+") do
+    for Word: string in ("a an the is are was were be been being am i im ive me my mine you your youre u ur we our it its this that these those do does did doing done to of in on at by for from with and or but if so as than then there here what whats which who whom where wheres when why how can could should would will shall may might must get got gets make makes please pls plz just really very some any much many more most want wanna need know tell explain about into out up down use using used work works working cakeware module modules thing things something anything stuff way able let lets go also like still show shows not no dont doesnt isnt cant wont"):gmatch("%S+") do
         Stopwords[Word] = true
     end
 
@@ -265,7 +266,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function Accent(Text: string): string
-        local Tint: Color3 = Color3.fromHSV(vape.GUIColor.Hue, math.min(vape.GUIColor.Sat, 0.7), math.max(vape.GUIColor.Value, 0.85))
+        local Tint: Color3 = Color3.fromHSV(cakeware.GUIColor.Hue, math.min(cakeware.GUIColor.Sat, 0.7), math.max(cakeware.GUIColor.Value, 0.85))
         return `<font color="#{Tint:ToHex()}">{Text}</font>`
     end
 
@@ -399,7 +400,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function CountModules(): number
-        return GetTableSize(vape.Modules) + GetTableSize(vape.Legit.Modules)
+        return GetTableSize(cakeware.Modules) + GetTableSize(cakeware.Legit.Modules)
     end
 
     local function BuildIndex()
@@ -444,11 +445,11 @@ local WriteJSON = Interface.WriteJSON
             table.insert(Index.Entries, Entry)
         end
 
-        for _, Module: any in vape.Modules do
+        for _, Module: any in cakeware.Modules do
             Add(Module, false)
         end
 
-        for _, Module: any in vape.Legit.Modules do
+        for _, Module: any in cakeware.Legit.Modules do
             Add(Module, true)
         end
 
@@ -610,7 +611,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function FindCategory(Has: {[string]: boolean}): string?
-        for Name: string, Category: any in vape.Categories do
+        for Name: string, Category: any in cakeware.Categories do
             if Category.Type == "Category" and Name ~= "Favorites" and Has[Name:lower()] then
                 return Name
             end
@@ -667,18 +668,18 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function OpenGUI()
-        if vape.Legit.Window.Visible then
-            vape.Legit:Close()
+        if cakeware.Legit.Window.Visible then
+            cakeware.Legit:Close()
         end
 
         if not ClickGUI.Visible then
-            vape.GUIBind.Triggered:Fire(true)
+            cakeware.GUIBind.Triggered:Fire(true)
         end
     end
 
     local function CloseGUI()
         if ClickGUI.Visible then
-            vape.GUIBind.Triggered:Fire(true)
+            cakeware.GUIBind.Triggered:Fire(true)
         end
     end
 
@@ -696,9 +697,9 @@ local WriteJSON = Interface.WriteJSON
 
     local function OpenPane(Name: string?)
         OpenGUI()
-        vape.Categories.Main.Settings.Object.Visible = true
+        cakeware.Categories.Main.Settings.Object.Visible = true
 
-        for PaneName: string, Pane: any in vape.Settings do
+        for PaneName: string, Pane: any in cakeware.Settings do
             if PaneName ~= "Settings" then
                 Pane.Object.Visible = PaneName == Name
             end
@@ -708,11 +709,11 @@ local WriteJSON = Interface.WriteJSON
     local function OpenFavorites()
         OpenGUI()
 
-        local Favorites = vape.Categories.Favorites
+        local Favorites = cakeware.Categories.Favorites
         if Favorites and not Favorites.Standalone then
             Favorites:SetStandalone(true)
-            vape.PaintFavorites()
-            vape:QueueSave()
+            cakeware.PaintFavorites()
+            cakeware:QueueSave()
         end
     end
 
@@ -754,7 +755,7 @@ local WriteJSON = Interface.WriteJSON
         if not Target then return end
 
         local Token: number = HighlightToken
-        local Tint: Color3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, math.max(vape.GUIColor.Value, 0.7))
+        local Tint: Color3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, math.max(cakeware.GUIColor.Value, 0.7))
         local Frame: Frame = Instance.new("Frame")
         Frame.BackgroundColor3 = Tint
         Frame.BackgroundTransparency = 0.85
@@ -808,7 +809,7 @@ local WriteJSON = Interface.WriteJSON
         local Module = Entry.Module
 
         if Entry.Legit then
-            vape.Legit:Open(Entry.Name)
+            cakeware.Legit:Open(Entry.Name)
             if Expand then
                 Module:ShowSettings(false)
             end
@@ -816,7 +817,7 @@ local WriteJSON = Interface.WriteJSON
             return Module.Object
         end
 
-        local Category = vape.Categories[Entry.Category]
+        local Category = cakeware.Categories[Entry.Category]
         if Category and Module.Visible then
             OpenWindow(Category)
             if Expand then
@@ -828,10 +829,10 @@ local WriteJSON = Interface.WriteJSON
         end
 
         OpenGUI()
-        vape.SearchBar.Object.TextBox.Text = Entry.Name
+        cakeware.SearchBar.Object.TextBox.Text = Entry.Name
         task.wait()
 
-        return vape.SearchBar.Object:FindFirstChild(Entry.Name, true)
+        return cakeware.SearchBar.Object:FindFirstChild(Entry.Name, true)
     end
 
     local function RevealOption(Entry, Option): GuiObject?
@@ -874,16 +875,16 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function BuildPlaces()
-        local Main = vape.Categories.Main
+        local Main = cakeware.Categories.Main
         Places = {ById = {}, ByPhrase = {}, ByStem = {}, List = {}}
 
         AddPlace({
             Id = "gui",
-            Aliases = {"menu", "main menu", "main window", "clickgui", "click gui", "catvape", "vape", "catvape menu", "vape menu"},
+            Aliases = {"menu", "main menu", "main window", "clickgui", "click gui", "cakeware", "cakeware menu"},
             Label = "GUI",
             Name = "the GUI",
-            Keywords = "main window menu clickgui catvape vape click",
-            Hint = "This is the main CatVape window.",
+            Keywords = "main window menu clickgui cakeware click",
+            Hint = "this is the cakeware menu",
             Target = function()
                 OpenGUI()
                 return Main.Object
@@ -900,13 +901,13 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click this switch to open the Legit menu.",
             Target = function()
                 OpenGUI()
-                return vape.SearchBar.Object:FindFirstChild("Legit")
+                return cakeware.SearchBar.Object:FindFirstChild("Legit")
             end,
             Open = function()
-                vape.Legit:Open()
+                cakeware.Legit:Open()
             end,
             Close = function()
-                vape.Legit:Close()
+                cakeware.Legit:Close()
             end
         })
         AddPlace({
@@ -918,11 +919,11 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click this to go back to cheat mode.",
             Done = "Back in cheat mode.",
             Target = function()
-                vape.Legit:Open()
-                return vape.SearchBar.LegitReturn
+                cakeware.Legit:Open()
+                return cakeware.SearchBar.LegitReturn
             end,
             Open = function()
-                vape.Legit:Close()
+                cakeware.Legit:Close()
             end
         })
         AddPlace({
@@ -934,11 +935,11 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Type a module name in here.",
             Target = function()
                 OpenGUI()
-                return vape.SearchBar.Object
+                return cakeware.SearchBar.Object
             end,
             Open = function()
                 OpenGUI()
-                vape.SearchBar.Object.TextBox:CaptureFocus()
+                cakeware.SearchBar.Object.TextBox:CaptureFocus()
             end
         })
         AddPlace({
@@ -956,7 +957,7 @@ local WriteJSON = Interface.WriteJSON
                 OpenPane()
             end,
             Close = function()
-                for _, Pane: any in vape.Settings do
+                for _, Pane: any in cakeware.Settings do
                     Pane.Object.Visible = false
                 end
             end
@@ -970,14 +971,14 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click this to open the overlays menu.",
             Target = function()
                 OpenGUI()
-                return vape.Overlays.Button
+                return cakeware.Overlays.Button
             end,
             Open = function()
                 OpenGUI()
-                vape.Overlays:Open()
+                cakeware.Overlays:Open()
             end,
             Close = function()
-                vape.Overlays:Close()
+                cakeware.Overlays:Close()
             end
         })
         AddPlace({
@@ -989,28 +990,28 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click the star to open your Favorites.",
             Target = function()
                 OpenGUI()
-                return vape.Overlays.Object:FindFirstChild("Favorites")
+                return cakeware.Overlays.Object:FindFirstChild("Favorites")
             end,
             Open = OpenFavorites
         })
-        AddPlace({
-            Id = "discord",
-            Aliases = {"discord server", "discord invite", "invite"},
-            Label = "discord",
-            Name = "the Discord button",
-            Keywords = "support invite server community",
-            Hint = "Click this to copy the Discord invite.",
-            Done = "Copied the Discord invite to your clipboard: discord.gg/catvape",
-            Target = function()
-                OpenGUI()
-                return Main.Object:FindFirstChild("Discord")
-            end,
-            Open = function()
-                if setclipboard then
-                    setclipboard("https://discord.gg/catvape")
+        if Invite and setclipboard then
+            AddPlace({
+                Id = "discord",
+                Aliases = {"discord server", "discord invite", "invite"},
+                Label = "discord",
+                Name = "the discord button",
+                Keywords = "support invite server community",
+                Hint = "click to copy the invite",
+                Done = "copied the cakeware invite",
+                Target = function()
+                    OpenGUI()
+                    return Main.Object:FindFirstChild("Discord")
+                end,
+                Open = function()
+                    setclipboard(Invite)
                 end
-            end
-        })
+            })
+        end
         AddPlace({
             Id = "rebind gui",
             Aliases = {"gui key", "gui bind", "gui keybind", "menu key", "menu bind"},
@@ -1020,7 +1021,7 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Click this and press a key to change the GUI key.",
             Target = function()
                 OpenPane()
-                return vape.GUIBind.Object
+                return cakeware.GUIBind.Object
             end
         })
         AddPlace({
@@ -1032,7 +1033,7 @@ local WriteJSON = Interface.WriteJSON
             Hint = "Pick your GUI color here.",
             Target = function()
                 OpenPane()
-                return vape.GUIColor.Object
+                return cakeware.GUIColor.Object
             end
         })
         AddPlace({
@@ -1056,7 +1057,7 @@ local WriteJSON = Interface.WriteJSON
             end
         })
 
-        local Profiles = vape.Categories.Profiles
+        local Profiles = cakeware.Categories.Profiles
         if Profiles then
             AddPlace({
                 Id = "public profiles",
@@ -1071,11 +1072,11 @@ local WriteJSON = Interface.WriteJSON
                 end,
                 Open = function()
                     OpenGUI()
-                    vape.PublicProfiles.Window.Position = UDim2.new(0.5, -356, 0.5, -214)
-                    vape.PublicProfiles.Window.Visible = true
+                    cakeware.PublicProfiles.Window.Position = UDim2.new(0.5, -356, 0.5, -214)
+                    cakeware.PublicProfiles.Window.Visible = true
                 end,
                 Close = function()
-                    vape.PublicProfiles.Window.Visible = false
+                    cakeware.PublicProfiles.Window.Visible = false
                 end
             })
             AddPlace({
@@ -1091,7 +1092,7 @@ local WriteJSON = Interface.WriteJSON
             })
         end
 
-        for Name: string, Category: any in vape.Categories do
+        for Name: string, Category: any in cakeware.Categories do
             if (Category.Type == "Category" and Name ~= "Favorites") or Category.Type == "CategoryList" then
                 AddPlace({
                     Aliases = {`{Name} tab`, `{Name} window`, `{Name} category`, `{Name} menu`},
@@ -1156,7 +1157,7 @@ local WriteJSON = Interface.WriteJSON
                             return Category.Object
                         end
 
-                        vape.Overlays:Open()
+                        cakeware.Overlays:Open()
                         return Category.Button.Object
                     end,
                     Open = function()
@@ -1174,7 +1175,7 @@ local WriteJSON = Interface.WriteJSON
             end
         end
 
-        for PaneName: string, Pane: any in vape.Settings do
+        for PaneName: string, Pane: any in cakeware.Settings do
             if PaneName ~= "Settings" then
                 AddPlace({
                     Aliases = {`{PaneName} tab`, `{PaneName} pane`, `{PaneName} page`},
@@ -1270,10 +1271,10 @@ local WriteJSON = Interface.WriteJSON
             Place = "gui",
             Answer = function()
                 if IsMobile() then
-                    return `Tap the CatVape button at the top of your screen to open or close the GUI. If you turned on {Accent("Hide CatVape Button")}, it is still there, just invisible, so tap the same spot.`
+                    return `tap the cake at the top to open or close the menu. if {Accent("hide cakeware button")} is on tap the same spot`
                 end
 
-                return `Press {Accent(GetKeys(vape.GUIBind.Keys) or "RightShift")} to open or close the GUI. You can change that key with {Accent("Rebind GUI")} in the settings, which open from the gear on the main window.`
+                return `Press {Accent(GetKeys(cakeware.GUIBind.Keys) or "RightShift")} to open or close the GUI. You can change that key with {Accent("Rebind GUI")} in the settings, which open from the gear on the main window.`
             end
         },
         {
@@ -1321,7 +1322,7 @@ local WriteJSON = Interface.WriteJSON
             Keywords = "config configs export import share copy paste clipboard code string load send",
             Place = "export config",
             Answer = function()
-                return `Open {Accent("Profiles")} and click its gear. {Accent("Export config")} copies your whole setup for this game to your clipboard and saves it to {vape.Directory}/profiles/export.txt. To load one, paste it into {Accent("Import config")} and press Enter. That overwrites the profile you are on, so create a new profile first if you want to keep yours.`
+                return `Open {Accent("Profiles")} and click its gear. {Accent("Export config")} copies your whole setup for this game to your clipboard and saves it to {cakeware.Directory}/profiles/export.txt. To load one, paste it into {Accent("Import config")} and press Enter. That overwrites the profile you are on, so create a new profile first if you want to keep yours.`
             end
         },
         {
@@ -1335,14 +1336,14 @@ local WriteJSON = Interface.WriteJSON
             Keywords = "reset default defaults restore wipe fresh config profile",
             Place = "reset current profile",
             Answer = function()
-                return `Open {Accent("Profiles")}, click its gear and press {Accent("Reset current profile")}. That puts the profile you are on back to the defaults and reloads CatVape. If a window just went off screen, use {Accent("Reset GUI positions")} in the GUI settings instead.`
+                return `click the gear in {Accent("Profiles")} then {Accent("Reset current profile")}. if u just lost a window use {Accent("Reset GUI positions")} instead`
             end
         },
         {
             Keywords = "save saving saved autosave persist sync",
             Place = "sync to current profile",
             Answer = function()
-                return `CatVape saves by itself whenever you change something, into the profile you are on. {Accent("Sync to current profile")} in the Profiles gear forces a save right away.`
+                return `cakeware saves your settings as u change them. to save now click the gear in {Accent("Profiles")} then {Accent("Sync to current profile")}`
             end
         },
         {
@@ -1384,7 +1385,7 @@ local WriteJSON = Interface.WriteJSON
             Place = "overlays",
             Answer = function()
                 local Names: {string} = {}
-                for Name: string, Category: any in vape.Categories do
+                for Name: string, Category: any in cakeware.Categories do
                     if Category.Type == "Overlay" then
                         table.insert(Names, Accent(Name))
                     end
@@ -1399,7 +1400,7 @@ local WriteJSON = Interface.WriteJSON
             Place = "legit",
             Answer = function()
                 local Names: {string} = {}
-                for Name: string in vape.Legit.Modules do
+                for Name: string in cakeware.Legit.Modules do
                     table.insert(Names, Name)
                 end
                 table.sort(Names)
@@ -1447,13 +1448,13 @@ local WriteJSON = Interface.WriteJSON
             Keywords = "uninject unload destruct self exit quit reload reinject restart",
             Place = "self destruct",
             Answer = function()
-                return `{Accent("Self destruct")} in the General settings removes CatVape from this game, and {Accent("Reinject")} next to it loads it again.`
+                return `use {Accent("Self destruct")} to close cakeware or {Accent("Reinject")} to reload it`
             end
         },
         {
             Keywords = "update updates updating version outdated newest",
             Answer = function()
-                return `CatVape checks for a new version every time you execute it and downloads it by itself, so just execute it again. Ask me "what's new" to see what changed.`
+                return "ask me whats new to see what changed in this copy of cakeware"
             end
         },
         {
@@ -1465,16 +1466,15 @@ local WriteJSON = Interface.WriteJSON
         },
         {
             Keywords = "error errors errored bug bugs bugged broken crash crashes crashing console f9 issue issues problem report fix",
-            Place = "discord",
             Answer = function()
-                return "If a notification says a module errored, press F9 to open the console and find the line starting with [catvape]. Send that line in the Discord so it can get fixed, the Discord icon on the main window copies the invite."
+                return "press f9 and look for the line that starts with [cakeware]. paste it here so i can read it"
             end
         },
         {
             Keywords = "discord support server community invite contact staff owner made created creator developer developers dev devs",
-            Place = "discord",
+            Place = Invite and setclipboard and "discord" or nil,
             Answer = function()
-                return "Click the Discord icon on the main window, it copies the invite for you: discord.gg/catvape"
+                return Invite and `heres the cakeware discord link {Invite}` or "theres no discord link set for cakeware"
             end
         },
         {
@@ -1492,22 +1492,21 @@ local WriteJSON = Interface.WriteJSON
         },
         {
             Keywords = "paid premium buy purchase price cost license",
-            Place = "discord",
             Answer = function()
-                return "Modules tagged PAID are part of CatVape premium. The Discord has everything about getting it, the icon on the main window copies the invite."
+                return "the paid tag means a feature is marked as premium"
             end
         },
         {
             Keywords = "history chats chat old past previous saved conversation conversations log logs",
             Place = "chat history",
             Answer = function()
-                return `Every chat is saved to {vape.Directory}/profiles/assistantchats.json. Click the clock at the top of this window to see your last 30 chats, click one to pick it back up, or its X to delete it. The pencil starts a new chat.`
+                return `Every chat is saved to {cakeware.Directory}/profiles/assistantchats.json. Click the clock at the top of this window to see your last 30 chats, click one to pick it back up, or its X to delete it. The pencil starts a new chat.`
             end
         },
         {
             Keywords = "mobile phone ipad tablet touch tap android ios",
             Answer = function()
-                return "Tap the CatVape button at the top of your screen to open the GUI. Hold a module for a second, then tap anywhere to place a button for it. Tap that button to toggle the module and hold it for a second to remove it."
+                return "tap the cake at the top to open the menu. hold a module then tap where u want its button. hold the button again to remove it"
             end
         }
     }
@@ -1561,7 +1560,7 @@ local WriteJSON = Interface.WriteJSON
             Modules = {"Killaura", "Reach", "HitBoxes", "SilentAura", "AutoWin"},
             Options = {"Attack range", "Swing range", "Sword reach"},
             Keywords = "sword swords reach range hit hits attack attacks melee swing swings aura normal legit far distance studs miss misses missing land lands register hitreg best max axe battle hammer weapon weapons",
-            Text = "A normal swing reaches about 11.4 studs in front of you, and 14.4 when your cursor is right on the enemy. The game refuses hits from much past the weapon's range, and in CatVape's tests Killaura with Attack range 18 landed hits out to about 17.5 studs, so going above 18 does not help. A few weapons have their own range, like the battle axe (21) and the diamond great hammer (15)."
+            Text = "range depends on the item and the game version. i dont have numbers i can check for this build"
         },
         {
             Game = "BedWars",
@@ -1628,7 +1627,7 @@ local WriteJSON = Interface.WriteJSON
             Game = "BedWars",
             Modules = {"AutoReset"},
             Keywords = "respawn respawns respawning timer time long wait death die dies dead final kill bedless eliminated",
-            Text = "After a normal death you respawn in about 3.6 seconds, going by the matches CatVape measured. Once your bed is gone your next death is final. Players who were already dead when their bed broke still respawn one more time."
+            Text = "if your bed is still there u can respawn. once its gone your next death is final"
         },
         {
             Game = "BedWars",
@@ -1641,7 +1640,7 @@ local WriteJSON = Interface.WriteJSON
             Modules = {"Speed", "Fly", "AutoWin", "LongJump"},
             Accent = {"Move boost"},
             Keywords = "anticheat flag flagged flagging flags detect detected detection detectable bannable ban bans banned lagback lagbacks lagbacked rubberband rubberbanding speed fast faster horizontal vertical sideways teleport teleporting safe limit",
-            Text = "The anticheat watches how fast you move sideways, so keep horizontal speed modest: around 22 held up in CatVape's own matches, and AutoWin's Move boost above 2 gets flagged. Vertical movement is different, even a big teleport straight up is not flagged."
+            Text = "i dont have a tested speed limit for this build"
         },
         {
             Game = "BedWars",
@@ -1770,12 +1769,12 @@ local WriteJSON = Interface.WriteJSON
         {
             Modules = {"ProjectileAimbot", "AutoChargeProj"},
             Keywords = "executor executors solara xeno free paid work works working support supported debug unc sunc best which injector",
-            Text = "CatVape runs best on an executor with a full debug library and good sUNC support. Solara and Xeno have no debug library, so in BedWars modules that hook the game's own controllers, like AutoChargeProj, silently do nothing there. ProjectileAimbot still aims on them by turning your camera for the instant a shot releases, but Auto Charge is unavailable."
+            Text = "some features need functions your setup might not have. i cant tell which ones work just from the name"
         },
         {
             Accent = {"Export config"},
             Keywords = "config configs profile profiles saved save stored store where folder file files location workspace directory",
-            Text = `Profiles are saved in the {vape.Directory}/profiles folder of your executor's workspace, one file per profile for each game, plus a .gui.txt file per game for your window layout. Export config in the Profiles gear gives you the whole setup as text instead.`
+            Text = `Profiles are saved in the {cakeware.Directory}/profiles folder of your executor's workspace, one file per profile for each game, plus a .gui.txt file per game for your window layout. Export config in the Profiles gear gives you the whole setup as text instead.`
         },
         {
             Keywords = "preset presets default legit silent profile profiles new update updates updated download downloaded install fresh didnt",
@@ -1783,12 +1782,12 @@ local WriteJSON = Interface.WriteJSON
         },
         {
             Keywords = "mobile phone ipad tablet android ios touch support supported work works run runs",
-            Text = "Yes, CatVape works on mobile executors. Tap the CatVape button in the top bar to open the GUI, and hold a module for a second to place a button for it on your screen."
+            Text = "on mobile tap the cake at the top to open the menu"
         },
         {
-            Accent = {"Hide CatVape Button"},
+            Accent = {"hide cakeware button"},
             Keywords = "button missing gone hidden disappeared disappear invisible top bar icon mobile phone ipad tablet find anymore",
-            Text = "The CatVape button sits in the top bar on mobile. If it is gone, Hide CatVape Button in the GUI settings is probably on. That only makes it invisible, so tap the same spot to open the GUI and turn the setting off there."
+            Text = "if the cake is missing tap the same spot at the top and turn off hide cakeware button in settings"
         },
         {
             Except = "IllegalSoccer",
@@ -2015,7 +2014,7 @@ local WriteJSON = Interface.WriteJSON
         end)
 
         Chip.MouseButton1Click:Connect(function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
@@ -2026,7 +2025,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function AddMessage(Text: string, FromUser: boolean, Actions: {any}?, Muted: boolean?, Note: string?): (Frame, TextLabel)
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -2153,7 +2152,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function ShowModule(Entry, Option, Expand: boolean?)
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -2548,7 +2547,7 @@ local WriteJSON = Interface.WriteJSON
             table.insert(Steps, `Check its settings, a lot of problems come from them. Ask me "{Entry.Name} settings" to see them.`)
         end
 
-        table.insert(Steps, "If it shows an error, press F9, copy the red line and paste it here, I'll tell you what it means. If it keeps happening, report it in the Discord.")
+        table.insert(Steps, "if u see an error press f9 and paste the red line here")
         table.insert(Lines, Brain.Numbered(Steps))
         table.insert(Lines, Brain.Narrow(Entry, Symptom))
 
@@ -2588,7 +2587,7 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function Changelog(): {string}
-        local Features = isfile(`{vape.Directory}/features.json`) and LoadJSON(`{vape.Directory}/features.json`)
+        local Features = isfile(`{cakeware.Directory}/features.json`) and LoadJSON(`{cakeware.Directory}/features.json`)
         local Text = type(Features) == "table" and Features.text
         if type(Text) ~= "string" then
             return {}
@@ -2783,7 +2782,7 @@ local WriteJSON = Interface.WriteJSON
         end
 
         return {
-            Text = `I am {AssistantName}. I know every module loaded in this game and how the GUI works. Ask me what a module or setting does or where something is, and I will highlight it on your screen.{Ask and " I also know how this game works, like prices, ranges and what gets you flagged." or ""}\n\nI can also do things for you: open windows and menus, turn modules and settings on or off, change values ("set speed mode to cframe"), bind keys ("bind killaura to R"), create or switch profiles, and add friends or targets.`,
+            Text = `ask me about a setting in {AssistantName} and i can show u where it is or what it does. i can also open menus and switch profiles`,
             Actions = Actions
         }
     end
@@ -3045,7 +3044,7 @@ local WriteJSON = Interface.WriteJSON
         local Lower: string = Name:lower()
         local Partial: string?
 
-        for _, Profile: any in vape.Categories.Profiles.List do
+        for _, Profile: any in cakeware.Categories.Profiles.List do
             if Profile.Name:lower() == Lower then
                 return Profile.Name
             elseif not Partial and Profile.Name:lower():sub(1, #Lower) == Lower then
@@ -3058,7 +3057,7 @@ local WriteJSON = Interface.WriteJSON
 
     local function ProfileNames(): string
         local Names: {string} = {}
-        for _, Profile: any in vape.Categories.Profiles.List do
+        for _, Profile: any in cakeware.Categories.Profiles.List do
             table.insert(Names, Accent(Profile.Name))
         end
 
@@ -3066,14 +3065,14 @@ local WriteJSON = Interface.WriteJSON
     end
 
     local function SwitchProfile(Name: string)
-        local Profiles = vape.Categories.Profiles
+        local Profiles = cakeware.Categories.Profiles
         task.delay(0.2, function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
-            vape:Save(Name)
-            vape:Load(true)
+            cakeware:Save(Name)
+            cakeware:Load(true)
             Profiles:ChangeValue()
         end)
     end
@@ -3100,13 +3099,13 @@ local WriteJSON = Interface.WriteJSON
             end
         end
 
-        for _, Pane: any in vape.Settings do
+        for _, Pane: any in cakeware.Settings do
             for Name: string, Component: any in Pane.Options do
                 Consider(Name, Component)
             end
         end
 
-        for _, Category: any in vape.Categories do
+        for _, Category: any in cakeware.Categories do
             if Category.Type == "CategoryList" then
                 for Name: string, Component: any in Category.Options do
                     Consider(Name, Component)
@@ -3183,7 +3182,7 @@ local WriteJSON = Interface.WriteJSON
         local Guide, GuideScore = FindGuide(Query)
 
         if Text == "" then
-            return {Text = "Ask me anything about CatVape.", Actions = Suggestions()}
+            return {Text = "ask me about cakeware", Actions = Suggestions()}
         elseif #Words <= 3 and HasAny(Has, {"hi", "hello", "hey", "yo", "sup", "hiya", "howdy", "heya"}) then
             return Brain.Runners.Greet(nil, Question)
         elseif HasAny(Has, {"thanks", "thank", "ty", "thx", "tysm"}) then
@@ -3772,7 +3771,7 @@ local WriteJSON = Interface.WriteJSON
                 local Counts: {[string]: number} = {}
                 local Names: {string} = {}
                 local Total: number = 0
-                for _, Ent: any in vape.Libraries.entity.List do
+                for _, Ent: any in cakeware.Libraries.entity.List do
                     if Ent.NPC and Ent.Character then
                         local Name: string = Ent.Character.Name
                         if not Counts[Name] then
@@ -3860,7 +3859,7 @@ local WriteJSON = Interface.WriteJSON
                 end)
 
                 local Name: string = Success and type(Info) == "table" and Info.Name or CurrentGame() or "this place"
-                return `You are in {Accent(Escape(Name))} (place {game.PlaceId}). CatVape loaded {CountModules()} modules for it.`
+                return `ur in {Accent(Escape(Name))} (place {game.PlaceId}) with {CountModules()} modules loaded in cakeware`
             end
         },
         {
@@ -3898,17 +3897,17 @@ local WriteJSON = Interface.WriteJSON
         {
             Id = "version",
             Keywords = "version versions outdated date build newest latest update",
-            Needs = {{"version", "versions", "outdated", "date", "newest", "latest", "build", "update"}, {"i", "im", "am", "my", "catvape", "vape", "last", "when", "need", "reexecute", "reinject", "today", "push", "pushed", "guys", "yall"}},
+            Needs = {{"version", "versions", "outdated", "date", "newest", "latest", "build", "update"}, {"i", "im", "am", "my", "cakeware", "last", "when", "need", "reexecute", "reinject", "today", "push", "pushed", "guys", "yall"}},
             Avoid = "new changed changes changelog added patch notes features fixed fix kit kits game roblox how devs",
             SkipModules = true,
             Run = function()
-                if shared.VapeDeveloper then
-                    return "You're in developer mode, so CatVape loads your local files and doesn't update itself."
+                if shared.CakewareDeveloper then
+                    return "dev mode is on so cakeware is using local files"
                 end
 
-                local Commit: string? = isfile(`{vape.Directory}/profiles/commit.txt`) and readfile(`{vape.Directory}/profiles/commit.txt`) or nil
-                local Build: string = Commit and Commit ~= "" and ` You're on build {Accent(Commit:sub(1, 7))}.` or ""
-                return `CatVape checks for a new build every time you execute it and downloads it if there is one, so you're on the newest version as of when you injected, unless the console (F9) showed "Failed to update".{Build} Ask me what's new to see what the latest update changed.`
+                local Commit: string? = isfile(`{cakeware.Directory}/profiles/commit.txt`) and readfile(`{cakeware.Directory}/profiles/commit.txt`) or nil
+                local Build: string = Commit and Commit ~= "" and `cakeware build {Accent(Commit:sub(1, 7))}` or "no build id saved"
+                return `{Build}\nask me whats new to see the changes`
             end
         }
     }
@@ -3950,7 +3949,7 @@ local WriteJSON = Interface.WriteJSON
         ChatScore = 2,
         Dictionary = {
             Checked = {},
-            File = `{vape.Directory}/profiles/assistantwords.txt`,
+            File = `{cakeware.Directory}/profiles/assistantwords.txt`,
             Url = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
         },
         Essentials = {
@@ -3960,7 +3959,7 @@ local WriteJSON = Interface.WriteJSON
         FactFloor = 2,
         FactOver = 3.5,
         FactTopic = 2,
-        File = `{vape.Directory}/profiles/assistant.json`,
+        File = `{cakeware.Directory}/profiles/assistant.json`,
         Memory = {},
         Fillers = {},
         Floor = 0.15,
@@ -3987,7 +3986,7 @@ local WriteJSON = Interface.WriteJSON
 
     Brain.Drop = Brain.Set("the a an my please pls plz just kindly bro dude man lol lmao bruh ngl fr tbh lowkey highkey deadass istg fs kinda sorta literally basically actually really very pretty so super even")
     Brain.Openers = {"what'?s up", "what'?s good", "good morning", "good afternoon", "good evening", "hiya", "heya", "hello", "hey", "hi", "yo", "howdy", "ayo", "sup"}
-    Brain.Addressed = Brain.Set("there again everyone guys bro man dude bot shaders buddy friend all yall")
+    Brain.Addressed = Brain.Set("there again everyone guys bro man dude bot cakeware buddy friend all yall")
     Brain.Trailing = Brain.Set("for me please pls plz now rn asap thanks thx ty quick quickly real right away or nah fr tbh ngl bro bruh lol lmao")
     Brain.Quantifiers = Brain.Set("all every everything each both entire whole")
     Brain.Nouns = Brain.Set("tab tabs window windows category categories menus panel panels section sections page pages")
@@ -4452,7 +4451,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         Count = {
             "how many modules [are there|do you have|are in this game]",
             "(count|number of) modules",
-            "how big is catvape"
+            "how big is cakeware"
         },
         Compare = {
             "(difference|compare) between <module> and <module>",
@@ -4476,11 +4475,11 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         HowTo = {
             "how (do|can|would|should) i (do|use|get|make|change|turn|see|find|share|save|reset|fix|stop|win|play|bind|update|add|remove|hide|move|set|import|export) (this|that|stuff|things|something)",
             "how to (use|get|make|change|see|find|share|save|reset|fix|stop|win|play|bind|update|add|remove|hide|move|set|import|export) (this|stuff|things)",
-            "2*is (this|it|catvape|<it>|<place>) (safe|detectable|undetected|bannable)",
+            "2*is (this|it|cakeware|<it>|<place>) (safe|detectable|undetected|bannable)",
             "will i get banned",
             "why (is|does|cant|wont) (game|gui|script) (lag|work|load|open)",
-            "what is (catvape|vape|legit mode|profile|config)",
-            "how does (this|catvape) work",
+            "what is (cakeware|legit mode|profile|config)",
+            "how does (this|cakeware) work",
             "3*how (do|can|should|would) i (bind|keybind|hide|unhide|favorite|use|enable|disable|turn on|turn off|toggle|find|open|set up|get) <module>",
             "3*how (do|can) i (open|close|get to|find|use|change|reach|turn off|turn on|rebind) <place>",
             "2*how (do|can) i (bind|hide|use|search for|find) [a] (module|modules|thing|something)"
@@ -4521,7 +4520,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         },
         Greet = {
             "(hi|hello|hey|yo|sup|hiya|howdy|heya|hey there|greetings|good morning|good afternoon|good evening)",
-            "(hi|hello|hey|yo) (there|bot|assistant|catvape|shaders|again|everyone)",
+            "(hi|hello|hey|yo) (there|bot|assistant|cakeware|again|everyone)",
             "(anyone|anybody|is anyone) [in] (here|there)"
         },
         Wellbeing = {
@@ -4544,8 +4543,8 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             "where (are you from|do you live)",
             "am i talking to a (human|bot|real person|person|ai)",
             "when were you (made|created|born)",
-            "(is|are) shaders your name",
-            "did (devs|catvape|someone) (make|build|code|create) you"
+            "(is|are) cakeware your name",
+            "did (devs|cakeware|someone) (make|build|code|create) you"
         },
         Thanks = {
             "(thanks|thank you|ty|thx|tysm|thank u|appreciate it|cheers)",
@@ -4651,12 +4650,12 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             "2*(i want|i need|i wanna|im trying|help me|i want something) to",
             "(something|anything|module|a module|a mod) (to|that|for) (help|make|let|stop)",
             "(best|good|which) (module|modules|mods) for",
-            "(does|do) (catvape|you|vape) have (something|a module|anything|a mod|a setting) (for|that|to)",
+            "(does|do) (cakeware|you) have (something|a module|anything|a mod|a setting) (for|that|to)",
             "what (should|do|can) i use (to|for)",
             "what helps (with|me)",
             "how (do|can) i (stop|avoid|prevent|not) (getting|taking|being|dying|falling|losing)",
             "how (do|can) i (get|go|be|see|hit|aim|break|win|move|jump|run|reach|clutch) (faster|higher|further|farther|more|better|through|quicker)",
-            "(can|could) (catvape|you|it) (make me|help me|let me|stop me from)",
+            "(can|could) (cakeware|you|it) (make me|help me|let me|stop me from)",
             "(is it possible|is there way|any way) to",
             "(i want|i need|i wanna) (something|a module|a mod) (that|to|for)",
             "(can|is it possible to) (i|you) (see|find|get|make|do|change) (players|walls|beds|enemies|faster|more)"
@@ -4768,14 +4767,14 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         Greet = {
             {
                 Words = Brain.Set("morning"),
-                Replies = {"Good morning! What are we setting up today?", "Morning! Need help with a module or your config?"},
+                Replies = {"morning what do u need", "morning need help with a setting"},
                 Suggest = true
             },
             {
                 Replies = {
-                    "Hey! Ask me about any module, or tell me what to do, like \"open all tabs\" or \"bind Killaura to R\".",
-                    "Hi! What are we working on today?",
-                    "Hey, good to see you. Need help with a module or your config?"
+                    "yo what do u wanna change",
+                    "hey what do u need",
+                    "yo need help with a setting"
                 },
                 Suggest = true
             }
@@ -4783,47 +4782,47 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         Wellbeing = {
             {
                 Words = Brain.Set("about and"),
-                Replies = {"I'm good too, thanks for asking! What can I help you with?", "Doing great! Anything you need?"}
+                Replies = {"im good what about u", "all good here"}
             },
             {
                 Words = Brain.Set("how hows"),
                 Replies = {
-                    "I'm doing great, thanks for asking! How about you?",
-                    "Pretty good! Just hanging out in your menu. How's your day going?",
-                    "All good here, thanks! How are you doing?"
+                    "im good how about u",
+                    "just here in the menu hows it going",
+                    "all good here what about u"
                 }
             },
             {
                 Words = Brain.Set("doing up what whats"),
                 Replies = {
-                    "Not much, just hanging out in your CatVape menu waiting for questions. What are you up to?",
-                    "Just sitting here in the menu, ready to help. What's up with you?"
+                    "not much whats up",
+                    "just here in the cakeware menu what about u"
                 }
             },
             {
-                Replies = {"Yep, all good here! Thanks for checking. How about you?", "I'm good, thanks! How are you?"}
+                Replies = {"im good how about u", "all good what about u"}
             }
         },
         Identity = {
             {
                 Words = Brain.Set("made make created create coded code built build programmed developer developers dev devs owner owns wrote creator"),
-                Replies = {"The CatVape developers made me. I'm built right into the script's menu."}
+                Replies = {"i came with the menu this fork is based on"}
             },
             {
                 Words = Brain.Set("ai bot real human person chatgpt gpt robot alive sentient fake program openai claude conscious"),
-                Replies = {`I'm a bot, not a real person, and I'm not ChatGPT either. I'm {AssistantName}, a small assistant that runs completely offline inside CatVape, so I only know CatVape and the game you're in. The upside is that I can actually click things for you.`}
+                Replies = {"im the help bot in the cakeware menu. i can read your settings and show u where things are"}
             },
             {
                 Words = Brain.Set("old age born birthday"),
-                Replies = {"I'm brand new, I was only just added to CatVape."}
+                Replies = {"i dont have a birthday im part of the menu"}
             },
             {
                 Words = Brain.Set("where live from"),
-                Replies = {"I live right here in your CatVape menu, and I go wherever your script goes."}
+                Replies = {"im right here in the cakeware menu"}
             },
             {
                 Words = Brain.Set("name called call"),
-                Replies = {`My name is {AssistantName}. I know every module in CatVape and how this game works, so ask away.`}
+                Replies = {`im the help bot for {AssistantName}`}
             },
             {
                 Words = Brain.Set("boy girl male female gender"),
@@ -5028,7 +5027,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             },
             {
                 Words = Brain.Set("friends friend girlfriend boyfriend family crush married dating"),
-                Replies = {"Every CatVape user is my friend, and that includes you."}
+                Replies = {"yeah were cool"}
             },
             {
                 Words = Brain.Set("bedwars roblox game games play soccer tower"),
@@ -5036,21 +5035,21 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             },
             {
                 Words = Brain.Set("think opinion"),
-                Replies = {"I don't really have opinions. I'm better with facts about CatVape and this game."}
+                Replies = {"i can tell u how cakeware works but i dont have opinions"}
             },
             {
                 Words = Brain.Set("fun"),
                 Replies = {"Answering questions in your menu. It's more fun than it sounds."}
             },
             {
-                Replies = {"I don't really have a life outside this menu, but I know a lot about CatVape and this game. Ask me anything about them."}
+                Replies = {"im here to help with cakeware and the game ur in"}
             }
         },
         Screenshot = {
             {
                 Replies = {
-                    "I can't see images or your screen. I can read CatVape directly though, so ask me what's on or about a module's settings and I'll check the real values.",
-                    "Pictures don't reach me, sorry. Tell me which module it's about and I'll read its live settings instead."
+                    "i cant see your screen but i can read your cakeware settings",
+                    "i cant see pics here. tell me which setting u mean"
                 },
                 Chips = {"What modules are on?"}
             }
@@ -5058,15 +5057,15 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         Code = {
             {
                 Replies = {
-                    "I don't write scripts or code. What I can do is explain how any CatVape module works and run things for you, like turning modules on or changing values. Tell me what you're trying to do and I'll find the module for it.",
-                    "Writing code isn't something I do. I'm here to explain CatVape and set it up for you, so tell me the goal and I'll point you to the module that does it."
+                    "i dont write code but i can explain what a setting does",
+                    "i can help u find things in cakeware but i cant write scripts"
                 }
             }
         },
         Offtopic = {
             {
                 Words = Brain.Set("weather rain raining temperature forecast sunny"),
-                Replies = {"I can't check the weather, I don't use the internet. I only know CatVape and the game you're in."}
+                Replies = {"i cant check the weather from here"}
             },
             {
                 Words = Brain.Set("won election president stock stocks crypto bitcoin nba nfl basketball richest famous celebrity"),
@@ -5082,16 +5081,16 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             },
             {
                 Words = Brain.Set("meaning universe"),
-                Replies = {"42, or so I've heard. I'm much better with CatVape questions."}
+                Replies = {"42 i guess"}
             },
             {
                 Words = Brain.Set("recommend watch movie movies song songs music anime show"),
-                Replies = {"I don't know much outside CatVape, so no recommendations from me, sorry."}
+                Replies = {"i dont know enough about that to pick one"}
             },
             {
                 Replies = {
-                    "That's outside what I know. I run offline inside CatVape, so I only know CatVape and the game you're in.",
-                    "I don't know that one. I only know CatVape and the game you're in, and I can't look things up online."
+                    "i only know cakeware and the game ur in",
+                    "i dont know that one and i cant look it up here"
                 },
                 Suggest = true
             }
@@ -5564,7 +5563,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                     Killaura = "Target particles=off; Max targets=1; Max angle=360; Swing range=18; Require mouse down=off; Show target=on; Face target=off; Attack range=18; Size=0.2",
                     LongJump = "Speed=37; Camera Direction=on",
                     MemoryFixer = "Sync events=on; Interval=30; Notify=on",
-                    NickHider = "Hide chat tags=on; Hide others=off; Name=discord.gg/catvape; Hide kit=off; Hide level=off",
+                    NickHider = "Hide chat tags=on; Hide others=off; Name=cakeware; Hide kit=off; Hide level=off",
                     NameTags = "Inventory=off; Priority Only=on; Use Displayname=on; Drawing=off; Player Distance=0 to 64; Distance=on; Show Rank=on; Equipment=off; Font=Arial; Health=off; Show Enchant=on; Transparency=0.5; Scale=1; Distance Check=off",
                     NoFall = "Damage=0",
                     Nuker = "Break Lucky Block=off; Player check=off; Legit mode=off; Update rate=120; Break Iron Ore=off; Animation Mode=No Animation; Break Hive=off; Auto Tool=off; View angle=60; Break Bed=on; Break range=30; Custom Healthbar=on; Closest break=off; Break mode=Health; Break speed=0.25; Break Tesla=on; Self Break=off; Show Healthbar & Effects=on; Limit to items=off",
@@ -5688,7 +5687,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         afk = Brain.Set("idle afk"),
         gui = Brain.Set("menu gui inventory")
     }
-    Brain.ModuleWords = {"module", "modules", "mod", "mods", "something", "anything", "catvape", "vape", "setting", "settings", "script", "cheat", "cheats", "hack", "hacks", "feature", "features", "thing", "smth"}
+    Brain.ModuleWords = {"module", "modules", "mod", "mods", "something", "anything", "cakeware", "setting", "settings", "script", "cheat", "cheats", "hack", "hacks", "feature", "features", "thing", "smth"}
     Brain.Markers = {
         Compare = Brain.Set("vs versus difference different differences better best which or compare comparison instead prefer rather same similar"),
         Together = Brain.Set("together both conflict conflicts conflicting clash clashes clashing interfere interferes compatible combine combo alongside fine ok okay safe mess stack stacks cancel cancels overlap overlaps combined while block blocks blocking before first plus eat eats steal steals override overrides fires"),
@@ -5801,7 +5800,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 local Name: string? = Text:match("[Ww]ait[Ff]or[Cc]hild%([\"']([^\"']+)") or Text:match("on '([^']+)'")
                 return `A script is still waiting for {Name and Accent(Escape(Name)) or "something"} to show up after 5 seconds.`
             end,
-            Cause = "It's only a warning, not a crash, and if it doesn't mention CatVape it's usually the game's own script."
+            Cause = "thats a warning not a crash. check if the line mentions cakeware"
         },
         {
             Find = {"unable to cast"},
@@ -5882,7 +5881,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         {
             Find = {"syntax error", "malformed number", "unexpected symbol", "expected '", "expected identifier", "incomplete statement"},
             Explain = "The code has a typo (a syntax error), so it couldn't load at all.",
-            Cause = "If it's CatVape, the download may have been cut off, so execute it again to download it fresh."
+            Cause = "one of the cakeware files might be missing or cut off"
         },
         {
             Find = {"requested module experienced an error"},
@@ -5890,9 +5889,9 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             Cause = "The real error is usually the line right above it in the console."
         }
     }
-    Brain.ErrorHints = {"error", "http", "status", "request", "[catvape]", "stack", "script", "console", "warning", "failed"}
-    Brain.GoalPatterns = {"which module (.+)$", "what module (.+)$", "which mod (.+)$", "can catvape (.+)$", "want it to (.+)$", "gotta (.+)$", "have to (.+)$", "wanna (.+)$", "want to (.+)$", "need to (.+)$", "trying to (.+)$", "tryna (.+)$", "lets? me (.+)$", "helps? me (.+)$", "makes? me (.+)$", "how do i (.+)$", "how can i (.+)$", "how to (.+)$", "use to (.+)$", "use for (.+)$", "module that (.+)$", "module to (.+)$", "module for (.+)$", "something that (.+)$", "something to (.+)$", "anything that (.+)$", "anything to (.+)$", "thing that (.+)$"}
-    Brain.GoalFiller = Brain.Set("i im me my you your is are there a an the any some something anything smth module modules mod mods one setting thing things which what that to for want wanna need lets let helps help makes make can could do does should use using catvape vape have has how way get rn pls please bro just automatically auto always take taking get getting being keep keeps")
+    Brain.ErrorHints = {"error", "http", "status", "request", "[cakeware]", "stack", "script", "console", "warning", "failed"}
+    Brain.GoalPatterns = {"which module (.+)$", "what module (.+)$", "which mod (.+)$", "can cakeware (.+)$", "want it to (.+)$", "gotta (.+)$", "have to (.+)$", "wanna (.+)$", "want to (.+)$", "need to (.+)$", "trying to (.+)$", "tryna (.+)$", "lets? me (.+)$", "helps? me (.+)$", "makes? me (.+)$", "how do i (.+)$", "how can i (.+)$", "how to (.+)$", "use to (.+)$", "use for (.+)$", "module that (.+)$", "module to (.+)$", "module for (.+)$", "something that (.+)$", "something to (.+)$", "anything that (.+)$", "anything to (.+)$", "thing that (.+)$"}
+    Brain.GoalFiller = Brain.Set("i im me my you your is are there a an the any some something anything smth module modules mod mods one setting thing things which what that to for want wanna need lets let helps help makes make can could do does should use using cakeware have has how way get rn pls please bro just automatically auto always take taking get getting being keep keeps")
     Brain.Direct = Brain.Set("More Simpler Recommend Tradeoff Effect Interaction Using")
     Brain.ControlCache = {}
     Brain.LobbyPlace = 6872265039
@@ -6600,19 +6599,19 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         end
 
         local Mentioned = FindMentions(Normalize(Question):split(" "))
-        local Ours: boolean = Mentioned[1] ~= nil or Lower:find("catvape", 1, true) ~= nil or Lower:find("catsix", 1, true) ~= nil
+        local Ours: boolean = Mentioned[1] ~= nil or Lower:find("cakeware", 1, true) ~= nil
         if Mentioned[1] then
             LastTopic = Mentioned[1].Key
             table.insert(Lines, `It came from {Accent(Mentioned[1].Name)}, so that's the module to look at.`)
         elseif Ours then
-            table.insert(Lines, "It came from CatVape.")
+            table.insert(Lines, "that line came from cakeware")
         elseif Lower:find("playerscripts", 1, true) or Lower:find("replicatedstorage", 1, true) or Lower:find("replicatedfirst", 1, true) or Lower:find("starterplayer", 1, true) then
-            table.insert(Lines, "That line comes from the game's own scripts, not CatVape, so you can ignore it.")
+            table.insert(Lines, "that line came from the game not cakeware")
         elseif Lower:find("coregui", 1, true) or Lower:find("corepackages", 1, true) or Lower:find("corescripts", 1, true) then
-            table.insert(Lines, "That line comes from Roblox itself, not CatVape.")
+            table.insert(Lines, "that line came from roblox not cakeware")
         elseif Read(Known.Executor) then
             local Success, Name = pcall(identifyexecutor)
-            table.insert(Lines, Success and Name and `You're on {Accent(tostring(Name))}, so that's an executor limit, not a CatVape bug.` or "That's an executor limit, not a CatVape bug.")
+            table.insert(Lines, Success and Name and `looks like a limit in {Accent(tostring(Name))} not cakeware` or "looks like a limit in your setup not cakeware")
         else
             table.insert(Lines, "I can't tell which script it came from without the rest of the line, so paste the whole thing if you want me to narrow it down.")
         end
@@ -6625,7 +6624,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
             table.insert(Steps, Mentioned[1] and `Turn {Accent(Mentioned[1].Name)} off and on again.` or "Turn the module off and on again.")
             table.insert(Steps, "If it keeps coming back, rejoin and execute again.")
-            table.insert(Steps, "If it still happens, report it in the Discord with the full line.")
+            table.insert(Steps, "if it happens again save the full error")
             for i: number, Step: string in Steps do
                 Steps[i] = `{i}. {Step}`
             end
@@ -6727,7 +6726,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         local Culprits = Brain.Culprits(Tokens)
         local First = Culprits[1]
         if not First then
-            return {Text = "Nothing you have on matches that, so it's probably the game rather than CatVape. Which module were you using when it happened?"}
+            return {Text = "i cant match that to anything u have on in cakeware. what were u using when it happened"}
         end
 
         local Lines: {string} = {`{Brain.CulpritLine(First, "")} That sounds like what you're seeing.`}
@@ -6803,7 +6802,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 table.insert(Steps, `Turn {Accent(Culprit.Entry.Name)} off for a moment and see if it stops.`)
                 table.insert(Entries, Culprit.Entry)
             else
-                table.insert(Lines, `None of the modules you have on are {Symptom.Doing}, so it's probably not CatVape.{Symptom.Quiet and ` {Symptom.Quiet}` or ""}`)
+                table.insert(Lines, `none of the modules u have on are {Symptom.Doing} so it might not be cakeware{Symptom.Quiet and `\n{Symptom.Quiet}` or ""}`)
             end
         end
 
@@ -6891,7 +6890,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             table.insert(Steps, `If you've been playing for a long time or reinjected a few times, rejoin, memory builds up.{Fixing}`)
         end
 
-        table.insert(Steps, "If nothing changes with everything off, it's the game or your device, not CatVape.")
+        table.insert(Steps, "if it still happens with everything off it might be the game or your device")
         table.insert(Lines, Brain.Numbered(Steps))
 
         local Booster = Index.Keys.fpsbooster
@@ -7139,7 +7138,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             end
 
             if Uses.Hook then
-                table.insert(Lines, "It changes some of the game's own code, so a game update can break it until CatVape is updated.")
+                table.insert(Lines, "a game update can break this until cakeware gets an update too")
             end
 
             if Uses.Frame then
@@ -7484,7 +7483,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
         if #Picked == 0 then
             local Closest = Results[1] and Results[1].Score >= 2 and Results[1].Entry
-            table.insert(Lines, `I'm not certain CatVape has a module for that{CurrentGame() and " in this game" or ""}.{Closest and ` The closest I can find is {Accent(Closest.Name)}, but it may not be what you're after.` or ""}`)
+            table.insert(Lines, `i couldnt find that in cakeware{CurrentGame() and " for this game" or ""}{Closest and `\nthe closest match is {Accent(Closest.Name)}` or ""}`)
             if Fact and Score >= Brain.FactOver then
                 table.insert(Lines, FactText(Fact))
             end
@@ -7957,7 +7956,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         if Style == "Default" then
             table.insert(Lines, `Reset {Accent(Entry.Name)} to its default settings:`)
         elseif Text then
-            table.insert(Lines, `Set {Accent(Entry.Name)} up for {Name} play, using the values from CatVape's {Brain.Presets[Style]} preset{Only and ` (it's the only preset that runs {Entry.Name})` or ""}:`)
+            table.insert(Lines, `set up {Accent(Entry.Name)} for {Name} with the {Brain.Presets[Style]} preset{Only and " (the only preset with this module on)" or ""}`)
         else
             table.insert(Lines, `I don't have a tested {Name} setup for {Accent(Entry.Name)}, so these are starting points from what each setting does:`)
         end
@@ -8029,7 +8028,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             return {Text = "I don't have a setup I trust for this game yet, so I'd rather not build a profile from guesses. I can set up single modules for you instead."}
         end
 
-        local Profiles = vape.Categories.Profiles
+        local Profiles = cakeware.Categories.Profiles
         local Name: string = Brain.StyleName(Style)
         local Base: string = Slots.Name or Name
         local Profile: string = Base
@@ -8039,15 +8038,15 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             Suffix += 1
         end
 
-        local Previous: string = vape.Profile
+        local Previous: string = cakeware.Profile
         Profiles:ChangeValue(Profile)
         task.delay(0.2, function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
-            vape:Save(Profile)
-            vape:Load(true)
+            cakeware:Save(Profile)
+            cakeware:Load(true)
             Profiles:ChangeValue()
 
             local Tuned: number = 0
@@ -8063,9 +8062,9 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 end
             end
 
-            vape:Save()
+            cakeware:Save()
             Reply({
-                Text = `{Accent(Profile)} is ready and you're on it. {Recipe and `It's built from CatVape's {Brain.Presets[Style]} preset` or `I don't have a tested preset for this game, so it has the core modules with {Name} starting values`}: {#Names} module{#Names == 1 and "" or "s"} on ({Accent(JoinNames(Names, 8))}), and {Tuned} module{Tuned == 1 and "" or "s"} set up for {Name} play. Speed, Fly and LongJump stay off, put them on a bind.`,
+                Text = `{Accent(Profile)} is ready and selected\n{Recipe and `based on the {Brain.Presets[Style]} preset` or `using the defaults for {Name}`}\n{#Names} module{#Names == 1 and "" or "s"} on ({Accent(JoinNames(Names, 8))}) and {Tuned} set up for {Name}\nSpeed Fly and LongJump are off`,
                 Actions = {
                     {
                         Text = `Back to {Previous}`,
@@ -8681,7 +8680,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                         Add(I, J, (Place or Loose).Category and "category" or (Place or Loose).Component and "setting" or "place", Place or Loose, Place and 0 or -0.05)
                     end
 
-                    for _, Profile: any in vape.Categories.Profiles and vape.Categories.Profiles.List or {} do
+                    for _, Profile: any in cakeware.Categories.Profiles and cakeware.Categories.Profiles.List or {} do
                         if Profile.Name:lower() == Spaced then
                             Add(I, J, "profile", Profile.Name, -0.1)
                         end
@@ -9757,7 +9756,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
     function Brain.Windows(Kind: string)
         local Windows = {}
-        for Name: string, Category: any in vape.Categories do
+        for Name: string, Category: any in cakeware.Categories do
             if (Category.Type == "Category" and Name ~= "Favorites") or (Kind == "Close" and Category.Type == "CategoryList") then
                 table.insert(Windows, {Name = Name, Category = Category, Order = table.find(Brain.WindowOrder, Name) or 99})
             end
@@ -9780,7 +9779,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 end
             end
 
-            for _, Pane: any in vape.Settings do
+            for _, Pane: any in cakeware.Settings do
                 Pane.Object.Visible = false
             end
 
@@ -10044,10 +10043,10 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
     function Brain.Bind(Slots)
         if Slots.Target == "GUI" then
-            local Old: {string} = table.clone(vape.GUIBind.Keys)
-            vape.GUIBind:SetBind({Slots.Key})
+            local Old: {string} = table.clone(cakeware.GUIBind.Keys)
+            cakeware.GUIBind:SetBind({Slots.Key})
             Brain.Remember("changed the GUI key", function()
-                vape.GUIBind:SetBind(Old)
+                cakeware.GUIBind:SetBind(Old)
             end)
 
             return {Text = `The GUI now opens with {Accent(Slots.Key)}.`, Actions = Brain.WithUndo()}
@@ -10111,7 +10110,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     end
 
     function Brain.Profile(Intent: string, Slots)
-        local Profiles = vape.Categories.Profiles
+        local Profiles = cakeware.Categories.Profiles
         local Name: string = Slots.Name
 
         if Intent == "ProfileCreate" then
@@ -10139,7 +10138,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 })
             }
         elseif Intent == "ProfileSwitch" then
-            if Name == vape.Profile then
+            if Name == cakeware.Profile then
                 return {Text = `You are already on {Accent(Name)}.`}
             end
 
@@ -10149,7 +10148,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
         if Name == "default" then
             return {Text = "The default profile cannot be deleted."}
-        elseif Name == vape.Profile then
+        elseif Name == cakeware.Profile then
             return {Text = `You are on {Accent(Name)} right now, switch to another profile first.`}
         end
 
@@ -10213,7 +10212,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             return {Text = `Turned on {#Changed} core module{#Changed == 1 and "" or "s"}, so these are all on now: {Listed}. Speed, Fly and Nuker stay off, they are better on a bind.`, Actions = #Changed > 0 and Brain.WithUndo() or nil}
         end
 
-        local Profiles = vape.Categories.Profiles
+        local Profiles = cakeware.Categories.Profiles
         local Base: string = Slots.Name or "essentials"
         local Name: string = Base
         local Suffix: number = 2
@@ -10222,15 +10221,15 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             Suffix += 1
         end
 
-        local Previous: string = vape.Profile
+        local Previous: string = cakeware.Profile
         Profiles:ChangeValue(Name)
         task.delay(0.2, function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
-            vape:Save(Name)
-            vape:Load(true)
+            cakeware:Save(Name)
+            cakeware:Load(true)
             Profiles:ChangeValue()
 
             for _, Entry: any in Index.Entries do
@@ -10239,7 +10238,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
                 end
             end
 
-            vape:Save()
+            cakeware:Save()
             Reply({
                 Text = `{Accent(Name)} is ready and you are on it. Only the core modules are on: {Listed}. Speed, Fly and Nuker are off, they are better on a bind.`,
                 Actions = {
@@ -10258,7 +10257,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     end
 
     function Brain.List(Intent: string, Slots)
-        local Category = vape.Categories[Slots.List]
+        local Category = cakeware.Categories[Slots.List]
         local Name: string = Slots.Player.Name
 
         if Intent == "ListRemove" then
@@ -10343,7 +10342,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     function Brain.WindowsReply()
         local Lines: {string} = {}
         for _, Name: string in Brain.WindowOrder do
-            local Category = vape.Categories[Name]
+            local Category = cakeware.Categories[Name]
             if Category and Category.Type == "Category" then
                 local Count: number = 0
                 for _, Entry: any in Index.Entries do
@@ -10482,7 +10481,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             end
         end
 
-        return {Text = "Ask me anything about CatVape.", Actions = Suggestions()}
+        return {Text = "ask me about cakeware", Actions = Suggestions()}
     end
 
     function Brain.OffTopic(Decision, Question: string): boolean
@@ -10784,7 +10783,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             return Brain.Profile("ProfileDelete", Slots)
         end,
         ProfileList = function()
-            return {Text = `You have {ProfileNames()}, and you are on {Accent(vape.Profile)}.`, Actions = PlaceActions(GetPlace("profiles"))}
+            return {Text = `You have {ProfileNames()}, and you are on {Accent(cakeware.Profile)}.`, Actions = PlaceActions(GetPlace("profiles"))}
         end,
         ProfileSwitch = function(Slots)
             return Brain.Profile("ProfileSwitch", Slots)
@@ -11145,7 +11144,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     function Brain.RunLookup(Lookup, Tokens)
         local Success, Text = pcall(Lookup.Run, Tokens)
         if not Success or type(Text) ~= "string" then
-            warn(`[catvape] Assistant could not read {Lookup.Id} : {Text}`)
+            warn(`[cakeware] Assistant could not read {Lookup.Id} : {Text}`)
             return {Text = "I could not read that from the game right now."}
         end
 
@@ -11392,7 +11391,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
         local Decision = Brain.Understand(Question)
         if Decision.Kind == "Empty" then
-            return {Text = "Ask me anything about CatVape.", Actions = Suggestions()}
+            return {Text = "ask me about cakeware", Actions = Suggestions()}
         elseif Decision.Kind == "Elsewhere" then
             Brain.LastIntent = nil
             return Brain.ElsewhereReply(Decision.Absent, Decision.Tokens)
@@ -11437,7 +11436,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     end
 
     function Send(Question: string)
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -11448,7 +11447,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         local Thinking, ThinkingLabel = AddMessage("Thinking.", false, nil, true)
         local Animating: boolean = true
         task.spawn(function()
-            if vape.ThreadFix then
+            if cakeware.ThreadFix then
                 setthreadidentity(8)
             end
 
@@ -11468,7 +11467,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         local Took: number = os.clock() - Started
         Animating = false
         if not Success then
-            warn(`[catvape] Assistant errored answering "{Question}" : {Result}`)
+            warn(`[cakeware] Assistant errored answering "{Question}" : {Result}`)
             Result = {Text = "Something went wrong answering that, check your console."}
         end
 
@@ -11479,21 +11478,15 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     Assistant = {
         Collapsed = false,
         GameGreetings = {
-            BedWars = {"Which bed are we breaking first?", "Ready to win some games?", "Let's get your config match ready."},
-            IllegalSoccer = {"Ready to score some goals?", "Want to tune your shots?"},
-            TowerOfHell = {"Ready to climb the tower?"}
+            BedWars = {"what do u wanna change for bedwars"},
+            IllegalSoccer = {"ready for a game"},
+            TowerOfHell = {"ready to climb"}
         },
         Greetings = {
-            "What should we work on?",
-            "What can I help with?",
-            "Where should we start?",
-            "What's on your mind?",
-            "Ready when you are.",
-            "What are we setting up today?",
-            "Need a hand with something?",
-            "Ask me anything about CatVape.",
-            "What's the plan?",
-            "How can I help?"
+            "what do u wanna change",
+            "need help finding a setting",
+            "yo whats up",
+            "ask me about cakeware"
         },
         Mode = "Landing",
         Name = "Assistant",
@@ -11528,14 +11521,14 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     WindowStroke.Parent = Window
     local Icon: ImageLabel = Instance.new("ImageLabel")
     Icon.BackgroundTransparency = 1
-    Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/vape.png`)
+    Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`) or ""
     Icon.Position = UDim2.fromOffset(11, 12)
     Icon.Size = UDim2.fromOffset(16, 16)
     Icon.Parent = Window
     local Title: TextLabel = Instance.new("TextLabel")
     Title.BackgroundTransparency = 1
     Title.FontFace = UIPallet.Font
-    Title.Position = UDim2.fromOffset(34, 0)
+    Title.Position = UDim2.fromOffset(Icon.Image ~= "" and 34 or 11, 0)
     Title.Size = UDim2.new(1, -100, 0, 41)
     Title.Text = AssistantTitle
     Title.TextColor3 = UIPallet.Text
@@ -11551,7 +11544,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     AddTooltip(NewChatButton, "New chat")
     local NewChatIcon: ImageLabel = Instance.new("ImageLabel")
     NewChatIcon.BackgroundTransparency = 1
-    NewChatIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/editlarge.png`)
+    NewChatIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/editlarge.png`)
     NewChatIcon.ImageColor3 = Color3.fromRGB(140, 140, 140)
     NewChatIcon.Position = UDim2.fromOffset(6, 14)
     NewChatIcon.Size = UDim2.fromOffset(12, 12)
@@ -11566,7 +11559,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     AddTooltip(HistoryButton, "Chat history")
     local HistoryIcon: ImageLabel = Instance.new("ImageLabel")
     HistoryIcon.BackgroundTransparency = 1
-    HistoryIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/legit_clock.png`)
+    HistoryIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_clock.png`)
     HistoryIcon.ImageColor3 = Color3.fromRGB(140, 140, 140)
     HistoryIcon.Position = UDim2.fromOffset(6, 14)
     HistoryIcon.Size = UDim2.fromOffset(12, 12)
@@ -11579,7 +11572,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     ArrowButton.Parent = Window
     local Arrow: ImageLabel = Instance.new("ImageLabel")
     Arrow.BackgroundTransparency = 1
-    Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/downexpand.png`)
+    Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/downexpand.png`)
     Arrow.ImageColor3 = Color3.fromRGB(140, 140, 140)
     Arrow.Position = UDim2.fromOffset(9, 18)
     Arrow.Size = UDim2.fromOffset(9, 4)
@@ -11596,7 +11589,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     Greeting.FontFace = UIPallet.Font
     Greeting.Position = UDim2.fromOffset(0, 60)
     Greeting.Size = UDim2.new(1, 0, 0, 28)
-    Greeting.Text = "What should we work on?"
+    Greeting.Text = "what do u wanna change"
     Greeting.TextColor3 = UIPallet.Text
     Greeting.TextSize = 20
     Greeting.Parent = Window
@@ -11644,7 +11637,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     HistoryEmpty.BackgroundTransparency = 1
     HistoryEmpty.FontFace = UIPallet.Font
     HistoryEmpty.Size = UDim2.new(1, 0, 0, 60)
-    HistoryEmpty.Text = "No saved chats yet, your conversations show up here."
+    HistoryEmpty.Text = "no saved chats yet"
     HistoryEmpty.TextColor3 = Color.Dark(UIPallet.Text, 0.45)
     HistoryEmpty.TextSize = 12
     HistoryEmpty.Visible = false
@@ -11663,7 +11656,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     InputBox.ClipsDescendants = true
     InputBox.FontFace = UIPallet.Font
     InputBox.PlaceholderColor3 = Color.Dark(UIPallet.Text, 0.4)
-    InputBox.PlaceholderText = "Ask CatVape anything"
+    InputBox.PlaceholderText = "ask about cakeware"
     InputBox.Text = ""
     InputBox.TextColor3 = UIPallet.Text
     InputBox.TextSize = 14
@@ -11712,7 +11705,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
 
     History = {
         Chats = {},
-        File = `{vape.Directory}/profiles/assistantchats.json`,
+        File = `{cakeware.Directory}/profiles/assistantchats.json`,
         Limit = 30
     }
 
@@ -11885,7 +11878,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             local RemoveIcon: ImageLabel = Instance.new("ImageLabel")
             RemoveIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             RemoveIcon.BackgroundTransparency = 1
-            RemoveIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/closemini.png`)
+            RemoveIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/closemini.png`)
             RemoveIcon.ImageColor3 = Color3.fromRGB(140, 140, 140)
             RemoveIcon.Position = UDim2.fromScale(0.5, 0.5)
             RemoveIcon.Size = UDim2.fromOffset(14, 14)
@@ -11900,7 +11893,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             end)
 
             Row.MouseButton1Click:Connect(function()
-                if vape.ThreadFix then
+                if cakeware.ThreadFix then
                     setthreadidentity(8)
                 end
 
@@ -11916,7 +11909,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
             end)
 
             Remove.MouseButton1Click:Connect(function()
-                if vape.ThreadFix then
+                if cakeware.ThreadFix then
                     setthreadidentity(8)
                 end
 
@@ -11932,7 +11925,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         end
 
         local Hour: number = tonumber(os.date("%H")) or 12
-        table.insert(Pool, Hour < 5 and "Up late? What should we work on?" or Hour < 12 and "Good morning, what should we work on?" or Hour < 18 and "Good afternoon, what can I do for you?" or "Good evening, what are we doing tonight?")
+        table.insert(Pool, Hour < 5 and "still up" or Hour < 12 and "morning what do u need" or Hour < 18 and "yo what do u need" or "what are we doing tonight")
         Greeting.Text = Pool[math.random(1, #Pool)]
     end
 
@@ -11958,7 +11951,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         local Listing: boolean = self.Mode == "History"
         local Height: number = 41
 
-        Title.Text = Listing and "Chat history" or AssistantTitle
+        Title.Text = Listing and "chat history" or AssistantTitle
         HistoryIcon.ImageColor3 = Listing and UIPallet.Text or Color3.fromRGB(140, 140, 140)
         Arrow.Rotation = Open and 0 or 180
         Divider.Visible = Open
@@ -12017,13 +12010,13 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     function Assistant:Collapse()
         self.Collapsed = not self.Collapsed
         self:Layout()
-        vape:QueueSave()
+        cakeware:QueueSave()
     end
 
     function Assistant:Color() end
 
     function Assistant:Load(Data)
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -12048,8 +12041,8 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         }
     end
 
-    vape.Categories.Assistant = Assistant
-    vape:Clean(ClearHighlight)
+    cakeware.Categories.Assistant = Assistant
+    cakeware:Clean(ClearHighlight)
     History.Load()
     RefreshGreeting()
     Assistant:Layout()
@@ -12059,7 +12052,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         Brain.Memory = {}
         Brain.Model = nil
         WriteJSON(Brain.File, {})
-        vape:CreateNotification(AssistantName, "Forgot every answer it learned from your choices", 5)
+        cakeware:CreateNotification(AssistantName, "cleared saved answers", 5)
     end
 
     local function Submit()
@@ -12109,10 +12102,10 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
         end)
     end
 
-    vape:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
+    cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
         if not ClickGUI.Visible then return end
 
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 
@@ -12129,7 +12122,7 @@ someone somebody anyone anybody everyone everybody nobody something anything eve
     end))
 
     ChatList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
 

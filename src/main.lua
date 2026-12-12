@@ -1,17 +1,17 @@
 local License = ... or {}
-if shared.vapedeveloper ~= nil then
-    shared.VapeDeveloper = shared.vapedeveloper
+if shared.cakewaredeveloper ~= nil then
+    shared.CakewareDeveloper = shared.cakewaredeveloper
 end
-local Directory: string = shared.VapeDeveloper and "catprivate" or "catsix"
+local Directory: string = shared.CakewareDeveloper and "cakeware_dev" or "cakeware"
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
-if shared.vapeloading and coroutine.status(shared.vapeloading) ~= "dead" then
+if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
     return
 end
-shared.vapeloading = coroutine.running()
-if shared.vape then
-    shared.vape:Uninject()
+shared.cakewareloading = coroutine.running()
+if shared.cakeware then
+    shared.cakeware:Uninject()
 end
 License.Key = License.Key or "_key"
 local Executor: string = identifyexecutor ~= nil and ({identifyexecutor()})[1] or ""
@@ -22,17 +22,6 @@ for _, Folder: string in {Directory, `{Directory}/games`, `{Directory}/profiles`
     if not isfolder(Folder) then
         makefolder(Folder)
     end
-end
-
-if not shared.VapeDeveloper and isfolder("catrewrite") and isfolder("catrewrite/profiles") then
-    for _, v: string in listfiles("catrewrite/profiles") do
-        if not v:find("commit.txt") then
-            local OldPath: string = v
-            v = v:gsub("catrewrite", Directory)
-            writefile(v, readfile(OldPath))
-        end
-    end
-    delfolder("catrewrite/profiles")
 end
 
 getgenv().matchDodgeActive = isfile(`{Directory}/profiles/matchdodge.txt`) and readfile(`{Directory}/profiles/matchdodge.txt`) == "true"
@@ -70,11 +59,11 @@ if (getgenv().matchDodgeActive or getgenv().regionLockActive) and not getgenv().
     end)
 end
 
-local vape, RunPremium
+local cakeware, RunPremium
 local loadstring = function(...)
     local Chunk, Error = loadstring(...)
-    if Error and vape then
-        vape:CreateNotification("Vape", `Failed to load : {Error}`, 30, "alert")
+    if Error and cakeware then
+        cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
     end
     return Chunk
 end
@@ -127,7 +116,7 @@ local function DownloadFile(FilePath: string, Reader)
             error(Response)
         end
         if FilePath:find(".lua") then
-            Response = `--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n{Response}`
+            Response = `-- cakeware cache\n{Response}`
         end
         writefile(FilePath, Response)
     end
@@ -135,17 +124,17 @@ local function DownloadFile(FilePath: string, Reader)
 end
 
 local function FinishLoading()
-    vape.Init = nil
-    vape:Load()
-    shared.vapeloading = nil
+    cakeware.Init = nil
+    cakeware:Load()
+    shared.cakewareloading = nil
 
     local TeleportedServers: boolean?
-    vape:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
-        if (not TeleportedServers) and (not shared.VapeIndependent) then
+    cakeware:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
+        if (not TeleportedServers) and (not shared.CakewareIndependent) then
             TeleportedServers = true
             local TeleportScript: string = [[
-				shared.vapereload = true
-				loadstring(readfile('catsix/main.lua'), 'main')(_scriptconfig)
+				shared.cakewarereload = true
+				loadstring(readfile('cakeware/main.lua'), 'main')(_scriptconfig)
 			]]
             local TeleportConfig: string = HttpService:JSONEncode(License)
             TeleportConfig = TeleportConfig:gsub('":true', "=true"):gsub('{"', "{")
@@ -153,22 +142,23 @@ local function FinishLoading()
             TeleportConfig = TeleportConfig:gsub("%[", "{"):gsub("%]", "}")
             TeleportScript = TeleportScript:gsub("_key", tostring(License.Key or "_key"))
             TeleportScript = TeleportScript:gsub("_scriptconfig", TeleportConfig)
-            if shared.VapeDeveloper then
-                TeleportScript = `shared.VapeDeveloper = true\n{TeleportScript}`
+            if shared.CakewareDeveloper then
+                TeleportScript = `shared.CakewareDeveloper = true\n{TeleportScript}`
             end
-            if shared.VapeCustomProfile then
-                TeleportScript = `shared.VapeCustomProfile = "{shared.VapeCustomProfile}"\n{TeleportScript}`
+            if shared.CakewareCustomProfile then
+                TeleportScript = `shared.CakewareCustomProfile = "{shared.CakewareCustomProfile}"\n{TeleportScript}`
             end
-            vape:Save()
+            cakeware:Save()
             queue_on_teleport(TeleportScript)
         end
     end))
 
-    if not shared.vapereload then
-        vape:CreateNotification("Finished Loading", (getgenv().catuser and `Authenticated as {getgenv().catuser} with {getgenv().catrole}, ` or "") .. (vape.VapeButton and "Press the button in the top right" or `Press {table.concat(vape.GUIBind and vape.GUIBind.Keys or {"RightShift"}, " + "):upper()}`) .. " to open GUI", 5)
+    if not shared.cakewarereload then
+        local OpenMenu = cakeware.CakewareButton and "tap the cake at the top" or `press {table.concat(cakeware.GUIBind and cakeware.GUIBind.Keys or {"RightShift"}, " + ")}`
+        cakeware:CreateNotification("cakeware", OpenMenu .. " to open the menu", 5)
         task.delay(0.05, function()
             if shared.updated then
-                vape:CreateNotification("Cat", `Script has updated from {(shared.updated or ""):sub(1, 8)} to {(readfile(`{Directory}/profiles/commit.txt`) or ""):sub(1, 8)}`, 10, "info")
+                cakeware:CreateNotification("cakeware", `updated from {(shared.updated or ""):sub(1, 8)} to {(readfile(`{Directory}/profiles/commit.txt`) or ""):sub(1, 8)}`, 10, "info")
             end
         end)
     end
@@ -182,10 +172,10 @@ local Gui: string = "new"
 if not isfolder(`{Directory}/assets/{Gui}`) then
     makefolder(`{Directory}/assets/{Gui}`)
 end
-vape, RunPremium = loadstring(DownloadFile(`{Directory}/guis/{Gui}.lua`), "gui")(License)
-shared.vape = vape
-shared.vapesmooth = false
-_G.vape = vape
+cakeware, RunPremium = loadstring(DownloadFile(`{Directory}/guis/{Gui}.lua`), "gui")(License)
+shared.cakeware = cakeware
+shared.cakewaresmooth = false
+_G.cakeware = cakeware
 getgenv().used_init = true
 
 if hookmetamethod and not getgenv().run and CanHook then
@@ -193,7 +183,7 @@ if hookmetamethod and not getgenv().run and CanHook then
     local Old
     Old = hookmetamethod(game, "__namecall", newcclosure(function(self, Remote, ...)
         if not checkcaller() and getnamecallmethod() == "FireServer" then
-            if typeof(Remote) == "Instance" and Remote.Name == "TabFreezeAnticheat_ClientToServerReport" and shared.vapeloading then
+            if typeof(Remote) == "Instance" and Remote.Name == "TabFreezeAnticheat_ClientToServerReport" and shared.cakewareloading then
                 return
             end
         end
@@ -201,13 +191,13 @@ if hookmetamethod and not getgenv().run and CanHook then
     end))
 end
 
-if shared.maincat then
+if shared.maincakeware then
     redirect()
-    Players.LocalPlayer:Kick("Your script is outdated, get new one at discord.gg/catvape")
+    Players.LocalPlayer:Kick("this copy of cakeware is out of date")
     return
 end
 
-if not shared.VapeIndependent then
+if not shared.CakewareIndependent then
     loadstring(DownloadFile(`{Directory}/games/universal.lua`), "universal")(License)
     if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
         loadstring(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
@@ -215,6 +205,6 @@ if not shared.VapeIndependent then
     loadstring(DownloadFile(`{Directory}/libraries/main.lua`), "main")(License)
     FinishLoading()
 else
-    vape.Init = FinishLoading
-    return vape
+    cakeware.Init = FinishLoading
+    return cakeware
 end

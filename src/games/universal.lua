@@ -1,8 +1,8 @@
-local vape = shared.vape
+local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Error = loadstring(...)
-    if Error and vape then
-        vape:CreateNotification("Vape", `Failed to load : {Error}`, 30, "alert")
+    if Error and cakeware then
+        cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
     end
     return Chunk
 end
@@ -19,13 +19,13 @@ local function DownloadFile(Path: string, Func)
     end
     if not Cached then
         local Success, Response = pcall(function()
-            return (select(2, pcall(function() return readfile(`src/{select(1, Path:gsub(`^{vape.Directory}/`, ""))}`) end)))
+            return (select(2, pcall(function() return readfile(`src/{select(1, Path:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
         end)
         if not Success or Response == nil or (typeof(Response) == "string" and Response:sub(1, 1) == "<") then
             error("missing or invalid: " .. Path)
         end
         if Path:find(".lua") then
-            Response = `--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n{Response}`
+            Response = `-- cakeware cache\n{Response}`
         end
         writefile(Path, Response)
     else
@@ -36,7 +36,7 @@ end
 local Run = function(Func)
     Func()
 
-    vape.YieldBuild()
+    cakeware.YieldBuild()
 end
 local queue_on_teleport = queue_on_teleport or function() end
 local cloneref = cloneref or function(Reference: Instance)
@@ -67,11 +67,11 @@ local Camera: Camera = workspace.CurrentCamera or workspace:FindFirstChildWhichI
 local LocalPlayer: Player = Players.LocalPlayer
 local AssetFunction = getcustomasset
 
-local Tween = vape.Libraries.tween
-local TargetInfo = vape.Libraries.targetinfo
-local GetFontBounds = vape.Libraries.getfontbounds
-local GetVapeAsset = vape.Libraries.getvapeasset
-local UIPallet = vape.Libraries.uipallet
+local Tween = cakeware.Libraries.tween
+local TargetInfo = cakeware.Libraries.targetinfo
+local GetFontBounds = cakeware.Libraries.getfontbounds
+local GetCakewareAsset = cakeware.Libraries.getcakewareasset
+local UIPallet = cakeware.Libraries.uipallet
 
 local TargetStrafeVector, SpiderShift, WaypointFolder
 local Spider = {Enabled = false}
@@ -83,7 +83,7 @@ local function AddBlur(Parent: Instance)
     Blur.Size = UDim2.new(1, 89, 1, 52)
     Blur.Position = UDim2.fromOffset(-48, -31)
     Blur.BackgroundTransparency = 1
-    Blur.Image = GetVapeAsset(`{vape.Directory}/assets/new/blur.png`)
+    Blur.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/blur.png`)
     Blur.ScaleType = Enum.ScaleType.Slice
     Blur.SliceCenter = Rect.new(52, 31, 261, 502)
     Blur.Parent = Parent
@@ -105,10 +105,10 @@ local function CalculateMoveVector(Vector: Vector3)
 end
 
 local function IsFriend(Player: Player, Recolor: boolean?)
-    if vape.Categories.Friends.Options["Use friends"].Enabled then
-        local Friend: boolean? = table.find(vape.Categories.Friends.ListEnabled, Player.Name) and true
+    if cakeware.Categories.Friends.Options["Use friends"].Enabled then
+        local Friend: boolean? = table.find(cakeware.Categories.Friends.ListEnabled, Player.Name) and true
         if Recolor then
-            Friend = Friend and vape.Categories.Friends.Options["Recolor visuals"].Enabled
+            Friend = Friend and cakeware.Categories.Friends.Options["Recolor visuals"].Enabled
         end
         return Friend
     end
@@ -116,7 +116,7 @@ local function IsFriend(Player: Player, Recolor: boolean?)
 end
 
 local function IsTarget(Player: Player)
-    return table.find(vape.Categories.Targets.ListEnabled, Player.Name) and true
+    return table.find(cakeware.Categories.Targets.ListEnabled, Player.Name) and true
 end
 
 local function CanClick()
@@ -133,7 +133,7 @@ local function CanClick()
             return false
         end
     end
-    return (not vape.gui.ScaledGui.ClickGui.Visible) and (not UserInputService:GetFocusedTextBox())
+    return (not cakeware.gui.ScaledGui.ClickGui.Visible) and (not UserInputService:GetFocusedTextBox())
 end
 
 local function GetTableSize(Table: {[any]: any})
@@ -149,7 +149,7 @@ local function GetTool()
 end
 
 local function SendNotification(...)
-    return vape:CreateNotification(...)
+    return cakeware:CreateNotification(...)
 end
 
 -- Places this build has a game module for. Every entry point loads this file, so the check lives
@@ -162,12 +162,12 @@ local SupportedPlaces: {[number]: boolean} = {
     [8560631822] = true,
     [139566161526375] = true
 }
-if shared.catvapesupported == nil then
-    shared.catvapesupported = SupportedPlaces[game.PlaceId] == true
+if shared.cakewaresupported == nil then
+    shared.cakewaresupported = SupportedPlaces[game.PlaceId] == true
 end
 
-if not shared.catvapesupported then
-    -- vape.Notifications is only built inside vape:Load, and this file loads before it, so the toast
+if not shared.cakewaresupported then
+    -- cakeware.Notifications is only built inside cakeware:Load, and this file loads before it, so the toast
     -- has to wait for that: calling CreateNotification from here indexes a nil container and would
     -- abort the rest of this file instead of showing anything.
     local Notified: boolean = false
@@ -177,13 +177,13 @@ if not shared.catvapesupported then
         end
         Notified = true
         pcall(function()
-            vape:CreateNotification("Vape", `Game not supported ({game.PlaceId})`, 15, "alert")
+            cakeware:CreateNotification("cakeware", `Game not supported ({game.PlaceId})`, 15, "alert")
         end)
     end
 
-    local Load = vape.Load
+    local Load = cakeware.Load
     if type(Load) == "function" then
-        vape.Load = function(self, ...)
+        cakeware.Load = function(self, ...)
             local Result = Load(self, ...)
             Notify()
             return Result
@@ -233,12 +233,12 @@ end
 local Visited, Attempted, TeleportSwitch = {}, {}, false
 local CacheExpire, Cache = tick()
 local function HopServer(Pointer: string?, Filter: string)
-    Visited = shared.vapeserverhoplist and shared.vapeserverhoplist:split("/") or {}
+    Visited = shared.cakewareserverhoplist and shared.cakewareserverhoplist:split("/") or {}
     if not table.find(Visited, game.JobId) then
         table.insert(Visited, game.JobId)
     end
     if not Pointer then
-        SendNotification("Vape", "Searching for an available server.", 2)
+        SendNotification("cakeware", "looking for a server", 2)
     end
 
     local Success, HttpData = pcall(function()
@@ -251,7 +251,7 @@ local function HopServer(Pointer: string?, Filter: string)
                 CacheExpire, Cache = tick() + 60, HttpData
                 table.insert(Attempted, v.id)
 
-                SendNotification("Vape", "Found! Teleporting.", 5)
+                SendNotification("cakeware", "found one joining now", 5)
                 SafeTeleport(game.PlaceId, v.id)
                 return
             end
@@ -260,17 +260,17 @@ local function HopServer(Pointer: string?, Filter: string)
         if Data.nextPageCursor then
             HopServer(Data.nextPageCursor, Filter)
         else
-            SendNotification("Vape", "Failed to find an available server.", 5, "warning")
+            SendNotification("cakeware", "no servers found", 5, "warning")
         end
     else
-        SendNotification("Vape", `Failed to grab servers. ({Data and Data.errors[1].message or "no data"})`, 5, "warning")
+        SendNotification("cakeware", `Failed to grab servers. ({Data and Data.errors[1].message or "no data"})`, 5, "warning")
     end
 end
 
-vape:Clean(LocalPlayer.OnTeleport:Connect(function()
+cakeware:Clean(LocalPlayer.OnTeleport:Connect(function()
     if not TeleportSwitch then
         TeleportSwitch = true
-        queue_on_teleport(`shared.vapeserverhoplist = '{table.concat(Visited, "/")}'\nshared.vapeserverhopprevious = '{game.JobId}'`)
+        queue_on_teleport(`shared.cakewareserverhoplist = '{table.concat(Visited, "/")}'\nshared.cakewareserverhopprevious = '{game.JobId}'`)
     end
 end))
 
@@ -305,10 +305,10 @@ local function MotorMove(Target: BasePart, Offset: CFrame)
     task.delay(0, Part.Destroy, Part)
 end
 
-local Hash = loadstring(DownloadFile(`{vape.Directory}/libraries/hash.lua`), "hash")()
-local PredictionLib = loadstring(DownloadFile(`{vape.Directory}/libraries/prediction.lua`), "prediction")()
-Entity = loadstring(DownloadFile(`{vape.Directory}/libraries/entity.lua`), "entitylibrary")()
-local Render = loadstring(DownloadFile(`{vape.Directory}/libraries/render.lua`), "render")()
+local Hash = loadstring(DownloadFile(`{cakeware.Directory}/libraries/hash.lua`), "hash")()
+local PredictionLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/prediction.lua`), "prediction")()
+Entity = loadstring(DownloadFile(`{cakeware.Directory}/libraries/entity.lua`), "entitylibrary")()
+local Render = loadstring(DownloadFile(`{cakeware.Directory}/libraries/render.lua`), "render")()
 local Whitelist = {
     alreadychecked = {},
     customtags = {},
@@ -329,12 +329,12 @@ local Whitelist = {
     localprio = 0,
     said = {}
 }
-vape.Libraries.entity = Entity
-vape.Libraries.whitelist = Whitelist
-vape.Libraries.prediction = PredictionLib
-vape.Libraries.hash = Hash
-vape.Libraries.render = Render
-vape.Libraries.auraanims = {
+cakeware.Libraries.entity = Entity
+cakeware.Libraries.whitelist = Whitelist
+cakeware.Libraries.prediction = PredictionLib
+cakeware.Libraries.hash = Hash
+cakeware.Libraries.render = Render
+cakeware.Libraries.auraanims = {
     Normal = {
         {CFrame = CFrame.new(-0.17, -0.14, -0.12) * CFrame.Angles(math.rad(-53), math.rad(50), math.rad(-64)), Time = 0.1},
         {CFrame = CFrame.new(-0.55, -0.59, -0.1) * CFrame.Angles(math.rad(-161), math.rad(54), math.rad(-6)), Time = 0.08},
@@ -450,7 +450,7 @@ Run(function()
         if not select(2, Whitelist:get(Ent.Player)) then
             return false
         end
-        if vape.Settings.Modules.Options["Teams by server"].Enabled then
+        if cakeware.Settings.Modules.Options["Teams by server"].Enabled then
             if not LocalPlayer.Team then
                 return true
             end
@@ -467,28 +467,28 @@ Run(function()
 
     Entity.getEntityColor = function(Ent)
         Ent = Ent.Player
-        if not (Ent and vape.Settings.Modules.Options["Use team color"].Enabled) then
+        if not (Ent and cakeware.Settings.Modules.Options["Use team color"].Enabled) then
             return
         end
         if IsFriend(Ent, true) then
-            return Color3.fromHSV(vape.Categories.Friends.Options["Friends color"].Hue, vape.Categories.Friends.Options["Friends color"].Sat, vape.Categories.Friends.Options["Friends color"].Value)
+            return Color3.fromHSV(cakeware.Categories.Friends.Options["Friends color"].Hue, cakeware.Categories.Friends.Options["Friends color"].Sat, cakeware.Categories.Friends.Options["Friends color"].Value)
         end
         return tostring(Ent.TeamColor) ~= "White" and Ent.TeamColor.Color or nil
     end
 
-    vape:Clean(function()
+    cakeware:Clean(function()
         Entity.kill()
         Entity = nil
     end)
-    vape:Clean(Render.uninstall)
-    vape:Clean(vape.Categories.Friends.Update.Event:Connect(function()
+    cakeware:Clean(Render.uninstall)
+    cakeware:Clean(cakeware.Categories.Friends.Update.Event:Connect(function()
         Entity.refresh()
     end))
-    vape:Clean(vape.Categories.Targets.Update.Event:Connect(function()
+    cakeware:Clean(cakeware.Categories.Targets.Update.Event:Connect(function()
         Entity.refresh()
     end))
-    vape:Clean(Entity.Events.LocalAdded:Connect(UpdateVelocity))
-    vape:Clean(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    cakeware:Clean(Entity.Events.LocalAdded:Connect(UpdateVelocity))
+    cakeware:Clean(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
         Camera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA("Camera")
     end))
 end)
@@ -562,9 +562,9 @@ Run(function()
             self:hook()
 
             if self.localprio == 0 then
-                OldUninject = vape.Uninject
-                vape.Uninject = function()
-                    SendNotification("Vape", "No escaping the private members :)", 10)
+                OldUninject = cakeware.Uninject
+                cakeware.Uninject = function()
+                    SendNotification("cakeware", "No escaping the private members :)", 10)
                 end
             end
         end
@@ -619,7 +619,7 @@ Run(function()
             return OldChat(Data, ...)
         end)
 
-        vape:Clean(function()
+        cakeware:Clean(function()
             hookfunction(Func, OldChat)
         end)
     end
@@ -634,7 +634,7 @@ Run(function()
             if getcallbackvalue and restorefunction and hookfunction then
                 local Old
                 task.spawn(function()
-                    vape:Clean(function()
+                    cakeware:Clean(function()
                         if Old then
                             restorefunction(Old)
                             Old = nil
@@ -670,7 +670,7 @@ Run(function()
                         end
 
                         task.wait(0.1)
-                    until vape.Loaded == nil
+                    until cakeware.Loaded == nil
                 end)
             end
         elseif ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents") then
@@ -753,7 +753,7 @@ Run(function()
         if Success then
             return SendToast({
                 toastTitle = Text,
-                iconImage = GetVapeAsset(`{vape.Directory}/assets/new/vape.png`),
+                iconImage = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`),
                 swipeUpDismiss = true,
                 onActivated = function() end
             })
@@ -765,10 +765,10 @@ Run(function()
         Container.AnchorPoint = Vector2.new(0.5, 0)
         Container.BackgroundTransparency = 1
         Container.Text = ""
-        if vape.ThreadFix then
+        if cakeware.ThreadFix then
             setthreadidentity(8)
         end
-        Container.Parent = vape.gui
+        Container.Parent = cakeware.gui
         local Constraint: UISizeConstraint = Instance.new("UISizeConstraint")
         Constraint.MinSize = Vector2.new(24, 60)
         Constraint.MaxSize = Vector2.new(600, math.huge)
@@ -827,7 +827,8 @@ Run(function()
         IconFrame.Parent = MainFrame
         local Icon: ImageLabel = Instance.new("ImageLabel")
         Icon.Size = UDim2.fromOffset(36, 36)
-        Icon.Image = GetVapeAsset(`{vape.Directory}/assets/new/vape.png`)
+        Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`) or ""
+        IconFrame.Visible = Icon.Image ~= ""
         Icon.BackgroundTransparency = 1
         Icon.Parent = IconFrame
         Constraint.MaxSize = Vector2.new(math.max(GetFontBounds(Text, 20, TextLabel.FontFace).X + 80, 600), math.huge)
@@ -837,7 +838,7 @@ Run(function()
         })
 
         task.delay(20, function()
-            if vape.Loaded ~= nil then
+            if cakeware.Loaded ~= nil then
                 Tween:Tween(Container, TweenInfo.new(0.3), {
                     Position = UDim2.new(0.5, 0, 0, -60)
                 })
@@ -865,7 +866,7 @@ Run(function()
 
         if not First or Whitelist.textdata ~= Whitelist.olddata then
             if not First then
-                Whitelist.olddata = isfile(`{vape.Directory}/profiles/whitelist.json`) and readfile(`{vape.Directory}/profiles/whitelist.json`) or nil
+                Whitelist.olddata = isfile(`{cakeware.Directory}/profiles/whitelist.json`) and readfile(`{cakeware.Directory}/profiles/whitelist.json`) or nil
             end
 
             local Decoded, Result = pcall(function()
@@ -887,21 +888,21 @@ Run(function()
                 Whitelist.connection = Players.PlayerAdded:Connect(function(Player: Player)
                     Whitelist:playeradded(Player, true)
                 end)
-                vape:Clean(Whitelist.connection)
+                cakeware:Clean(Whitelist.connection)
             end
 
             for _, v: Player in Players:GetPlayers() do
                 Whitelist:playeradded(v)
             end
 
-            if Entity.Running and vape.Loaded then
+            if Entity.Running and cakeware.Loaded then
                 Entity.refresh()
             end
 
             if Whitelist.textdata ~= Whitelist.olddata then
                 Whitelist.olddata = Whitelist.textdata
                 pcall(function()
-                    writefile(`{vape.Directory}/profiles/whitelist.json`, Whitelist.textdata)
+                    writefile(`{cakeware.Directory}/profiles/whitelist.json`, Whitelist.textdata)
                 end)
             end
         end
@@ -972,13 +973,13 @@ Run(function()
                 return
             end
             if Arguments[1]:lower() == "all" then
-                for Name: string, Module: any in vape.Modules do
+                for Name: string, Module: any in cakeware.Modules do
                     if Name ~= "Panic" and Name ~= "ServerHop" and Name ~= "Rejoin" then
                         Module:Toggle()
                     end
                 end
             else
-                for Name: string, Module: any in vape.Modules do
+                for Name: string, Module: any in cakeware.Modules do
                     if Name:lower() == Arguments[1]:lower() then
                         Module:Toggle()
                         break
@@ -996,12 +997,12 @@ Run(function()
         end,
         uninject = function()
             if OldUninject then
-                if vape.ThreadFix then
+                if cakeware.ThreadFix then
                     setthreadidentity(8)
                 end
-                OldUninject(vape)
+                OldUninject(cakeware)
             else
-                vape:Uninject()
+                cakeware:Uninject()
             end
         end,
         void = function()
@@ -1017,10 +1018,10 @@ Run(function()
                 return
             end
             task.wait(10)
-        until vape.Loaded == nil
+        until cakeware.Loaded == nil
     end)
 
-    vape:Clean(function()
+    cakeware:Clean(function()
         table.clear(Whitelist.commands)
         table.clear(Whitelist.data)
         table.clear(Whitelist)
@@ -1043,7 +1044,7 @@ Run(function()
 	local ShowTarget
 	local MoveConstant: Vector2 = Vector2.new(1, 0.77) * math.rad(0.5)
 	
-	AimAssist = vape.Categories.Combat:CreateModule({
+	AimAssist = cakeware.Categories.Combat:CreateModule({
 	    Name = "AimAssist",
 	    Function = function(Callback: boolean)
 	        if CircleObject then
@@ -1058,7 +1059,7 @@ Run(function()
 	                    CircleObject.Position = UserInputService:GetMouseLocation()
 	                end
 	
-	                if RightClicked and not vape.gui.ScaledGui.ClickGui.Visible then
+	                if RightClicked and not cakeware.gui.ScaledGui.ClickGui.Visible then
 	                    Ent = Entity.EntityMouse({
 	                        Range = FOV.Value,
 	                        Part = Part.Value,
@@ -1139,7 +1140,7 @@ Run(function()
 	            CircleObject = Drawing.new("Circle")
 	            CircleObject.Filled = CircleFilled.Enabled
 	            CircleObject.Color = Color3.fromHSV(CircleColor.Hue, CircleColor.Sat, CircleColor.Value)
-	            CircleObject.Position = vape.gui.AbsoluteSize / 2
+	            CircleObject.Position = cakeware.gui.AbsoluteSize / 2
 	            CircleObject.Radius = FOV.Value
 	            CircleObject.NumSides = 100
 	            CircleObject.Thickness = CircleThickness.Value
@@ -1226,7 +1227,7 @@ Run(function()
 	local Mode
 	local CPS
 	
-	AutoClicker = vape.Categories.Combat:CreateModule({
+	AutoClicker = cakeware.Categories.Combat:CreateModule({
 	    Name = "AutoClicker",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -1238,7 +1239,7 @@ Run(function()
 	                    end
 	                else
 	                    if mouse1click and (isrbxactive or iswindowactive)() then
-	                        if not vape.gui.ScaledGui.ClickGui.Visible then
+	                        if not cakeware.gui.ScaledGui.ClickGui.Visible then
 	                            (Mode.Value == "Click" and mouse1click or mouse2click)()
 	                        end
 	                    end
@@ -1307,7 +1308,7 @@ Run(function()
 	    end
 	end
 	
-	MurderMystery = vape.Categories.Combat:CreateModule({
+	MurderMystery = cakeware.Categories.Combat:CreateModule({
 	    Name = "MurderMystery",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -1315,11 +1316,11 @@ Run(function()
 	
 	            Entity.getEntityColor = function(Ent)
 	                Ent = Ent.Player
-	                if not (Ent and vape.Settings.Modules.Options["Use team color"].Enabled) then
+	                if not (Ent and cakeware.Settings.Modules.Options["Use team color"].Enabled) then
 	                    return
 	                end
 	                if IsFriend(Ent, true) then
-	                    return Color3.fromHSV(vape.Categories.Friends.Options["Friends color"].Hue, vape.Categories.Friends.Options["Friends color"].Sat, vape.Categories.Friends.Options["Friends color"].Value)
+	                    return Color3.fromHSV(cakeware.Categories.Friends.Options["Friends color"].Hue, cakeware.Categories.Friends.Options["Friends color"].Sat, cakeware.Categories.Friends.Options["Friends color"].Value)
 	                end
 	                return Murderer == Ent and Color3.new(1, 0.3, 0.3) or Sheriff == Ent and Color3.new(0, 0.5, 1) or nil
 	            end
@@ -1466,7 +1467,7 @@ Run(function()
     Hooks.FindPartOnRay = Hooks.FindPartOnRayWithIgnoreList
     Hooks.ViewportPointToRay = Hooks.ScreenPointToRay
 
-    SilentAim = vape.Categories.Combat:CreateModule({
+    SilentAim = cakeware.Categories.Combat:CreateModule({
         Name = "SilentAim",
         Function = function(Callback: boolean)
             if CircleObject then
@@ -1676,7 +1677,7 @@ Run(function()
                 CircleObject = Drawing.new("Circle")
                 CircleObject.Filled = CircleFilled.Enabled
                 CircleObject.Color = Color3.fromHSV(CircleColor.Hue, CircleColor.Sat, CircleColor.Value)
-                CircleObject.Position = vape.gui.AbsoluteSize / 2
+                CircleObject.Position = cakeware.gui.AbsoluteSize / 2
                 CircleObject.Radius = Range.Value
                 CircleObject.NumSides = 100
                 CircleObject.Thickness = CircleThickness.Value
@@ -1794,7 +1795,7 @@ Run(function()
 	    end
 	end
 	
-	TriggerBot = vape.Categories.Combat:CreateModule({
+	TriggerBot = cakeware.Categories.Combat:CreateModule({
 	    Name = "TriggerBot",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -1867,7 +1868,7 @@ Run(function()
 	RayCheck.RespectCanCollide = true
 	local Part: Part?
 	
-	AntiFall = vape.Categories.Blatant:CreateModule({
+	AntiFall = cakeware.Categories.Blatant:CreateModule({
 	    Name = "AntiFall",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2073,7 +2074,7 @@ Run(function()
         end
     }
 
-    Fly = vape.Categories.Blatant:CreateModule({
+    Fly = cakeware.Categories.Blatant:CreateModule({
         Name = "Fly",
         Function = function(Callback: boolean)
             if Platform then
@@ -2348,7 +2349,7 @@ Run(function()
 	local AutoDisable
 	
 	local function Jump()
-	    if not vape.MovementOwner then
+	    if not cakeware.MovementOwner then
 	        local Root: BasePart = Entity.character.RootPart
 	
 	        if Mode.Value == "Velocity" then
@@ -2374,7 +2375,7 @@ Run(function()
 	    end
 	end
 	
-	HighJump = vape.Categories.Blatant:CreateModule({
+	HighJump = cakeware.Categories.Blatant:CreateModule({
 	    Name = "HighJump",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2423,7 +2424,7 @@ Run(function()
 	local Expand
 	local Modified: {[BasePart]: Vector3} = {}
 	
-	HitBoxes = vape.Categories.Blatant:CreateModule({
+	HitBoxes = cakeware.Categories.Blatant:CreateModule({
 	    Name = "HitBoxes",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2480,13 +2481,13 @@ Run(function()
 	local RayParams: RaycastParams = RaycastParams.new()
 	RayParams.FilterType = Enum.RaycastFilterType.Exclude
 	
-	InfiniteJump = vape.Categories.Blatant:CreateModule({
+	InfiniteJump = cakeware.Categories.Blatant:CreateModule({
 	    Name = "InfiniteJump",
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            local Jumps: number = 0
 	            InfiniteJump:Clean(UserInputService.JumpRequest:Connect(function()
-	                if vape.MovementOwner then
+	                if cakeware.MovementOwner then
 	                    Jumps = 0
 	                    return
 	                end
@@ -2502,7 +2503,7 @@ Run(function()
 	
 	            local OldY: number? = nil
 	            repeat
-	                if vape.MovementOwner then
+	                if cakeware.MovementOwner then
 	                    OldY = nil
 	                elseif Entity.isAlive and TPDown.Enabled and Entity.character.AirTime then
 	                    local Root, AirLeft = Entity.character.RootPart, (tick() - Entity.character.AirTime)
@@ -2543,7 +2544,7 @@ Run(function()
 	local AnimationTrack: AnimationTrack?
 	local Proper: boolean = true
 	
-	Invisible = vape.Categories.Blatant:CreateModule({
+	Invisible = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Invisible",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2614,7 +2615,7 @@ Run(function()
 	local RayParams: RaycastParams = RaycastParams.new()
 	RayParams.FilterType = Enum.RaycastFilterType.Include
 	
-	Jesus = vape.Categories.Blatant:CreateModule({
+	Jesus = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Jesus",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2666,7 +2667,7 @@ Run(function()
 	Overlay.FilterType = Enum.RaycastFilterType.Include
 	local Particles, Boxes, AttackDelay = {}, {}, tick()
 	
-	Killaura = vape.Categories.Blatant:CreateModule({
+	Killaura = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Killaura",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -2812,10 +2813,10 @@ Run(function()
 	                Box.Size = Vector3.new(3, 5, 3)
 	                Box.CFrame = CFrame.new(0, -0.5, 0)
 	                Box.ZIndex = 0
-	                if vape.ThreadFix then
+	                if cakeware.ThreadFix then
 	                    setthreadidentity(8)
 	                end
-	                Box.Parent = vape.gui
+	                Box.Parent = cakeware.gui
 	                Boxes[i] = Box
 	            end
 	        else
@@ -2940,7 +2941,7 @@ Run(function()
 	local Value
 	local AutoDisable
 	
-	LongJump = vape.Categories.Blatant:CreateModule({
+	LongJump = cakeware.Categories.Blatant:CreateModule({
 	    Name = "LongJump",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3008,7 +3009,7 @@ Run(function()
 	local RayCheck: RaycastParams = RaycastParams.new()
 	RayCheck.RespectCanCollide = true
 	
-	MouseTP = vape.Categories.Blatant:CreateModule({
+	MouseTP = cakeware.Categories.Blatant:CreateModule({
 	    Name = "MouseTP",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3244,15 +3245,15 @@ Run(function()
 	}
 	Functions.Motor = Functions.CFrame
 	
-	Phase = vape.Categories.Blatant:CreateModule({
+	Phase = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Phase",
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Phase:Clean(RunService.Stepped:Connect(function()
-	                local Pilot = vape.Modules.AutoWin
+	                local Pilot = cakeware.Modules.AutoWin
 	                if Pilot and Pilot.Enabled then
 	                    Restore()
-	                elseif Entity.isAlive and not vape.MovementOwner then
+	                elseif Entity.isAlive and not cakeware.MovementOwner then
 	                    Functions[Mode.Value]()
 	                end
 	            end))
@@ -3302,14 +3303,14 @@ Run(function()
 	local AutoJumpValue
 	local W, S, A, D = 0, 0, 0, 0
 	
-	Speed = vape.Categories.Blatant:CreateModule({
+	Speed = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Speed",
 	    Function = function(Callback: boolean)
 	        FrictionTable.Speed = Callback and CustomProperties.Enabled or nil
 	        UpdateVelocity()
 	        if Callback then
 	            Speed:Clean(RunService.PreSimulation:Connect(function(Delta: number)
-	                if Entity.isAlive and not Fly.Enabled and not vape.Modules.LongJump.Enabled then
+	                if Entity.isAlive and not Fly.Enabled and not cakeware.Modules.LongJump.Enabled then
 	                    local State: Enum.HumanoidStateType = Entity.character.Humanoid:GetState()
 	                    if State == Enum.HumanoidStateType.Climbing then
 	                        return
@@ -3505,7 +3506,7 @@ Run(function()
 	    FilterCamera, FilterCharacter, FilterTruss, FilterCount = Camera, Character, Truss, #Entity.List
 	end
 	
-	Spider = vape.Categories.Blatant:CreateModule({
+	Spider = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Spider",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3514,9 +3515,9 @@ Run(function()
 	            end
 	
 	            Spider:Clean(RunService.PreSimulation:Connect(function(Delta: number)
-	                if Entity.isAlive and not vape.MovementOwner then
+	                if Entity.isAlive and not cakeware.MovementOwner then
 	                    local Root: BasePart = Entity.character.RootPart
-	                    local Pilot = vape.Modules.AutoWin
+	                    local Pilot = cakeware.Modules.AutoWin
 	                    local Piloted: boolean = Pilot ~= nil and Pilot.Enabled == true
 	                    local Climb: Vector3 = if Piloted then Pilot.Climb or Vector3.zero else Vector3.zero
 	
@@ -3613,7 +3614,7 @@ Run(function()
 	local Value
 	local AngularVelocity
 	
-	SpinBot = vape.Categories.Blatant:CreateModule({
+	SpinBot = cakeware.Categories.Blatant:CreateModule({
 	    Name = "SpinBot",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3678,12 +3679,12 @@ Run(function()
 	local Terrain: Terrain = cloneref(workspace:FindFirstChildWhichIsA("Terrain"))
 	local LastRegion: Region3 = Region3.new(Vector3.zero, Vector3.zero)
 	
-	Swim = vape.Categories.Blatant:CreateModule({
+	Swim = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Swim",
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Swim:Clean(RunService.PreSimulation:Connect(function(Delta: number)
-	                if Entity.isAlive and not vape.MovementOwner then
+	                if Entity.isAlive and not cakeware.MovementOwner then
 	                    local Root: BasePart = Entity.character.RootPart
 	                    local Moving: boolean = Entity.character.Humanoid.MoveDirection ~= Vector3.zero
 	                    local RootVelocity: Vector3 = Root.AssemblyLinearVelocity
@@ -3697,7 +3698,7 @@ Run(function()
 	                        Terrain:FillRegion(NewRegion, 4, Enum.Material.Water)
 	                        LastRegion = NewRegion
 	                    end
-	                elseif vape.MovementOwner and Terrain and LastRegion.Size ~= Vector3.zero then
+	                elseif cakeware.MovementOwner and Terrain and LastRegion.Size ~= Vector3.zero then
 	                    Terrain:ReplaceMaterial(LastRegion, 4, Enum.Material.Water, Enum.Material.Air)
 	                    LastRegion = Region3.new(Vector3.zero, Vector3.zero)
 	                end
@@ -3722,7 +3723,7 @@ Run(function()
 	RayCheck.RespectCanCollide = true
 	local Module, Old
 	
-	TargetStrafe = vape.Categories.Blatant:CreateModule({
+	TargetStrafe = cakeware.Categories.Blatant:CreateModule({
 	    Name = "TargetStrafe",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3736,10 +3737,10 @@ Run(function()
 	            end
 	
 	            Old = Module.moveFunction
-	            local FlyMod, Ang, OldEnt = vape.Modules.Fly or {Enabled = false}
+	            local FlyMod, Ang, OldEnt = cakeware.Modules.Fly or {Enabled = false}
 	            Module.moveFunction = function(self, Vector: Vector3, Face: boolean)
 	                local WallCheck: boolean = Targets.Walls.Enabled
-	                local Ent = not vape.MovementOwner and not UserInputService:IsKeyDown(Enum.KeyCode.S) and Entity.EntityPosition({
+	                local Ent = not cakeware.MovementOwner and not UserInputService:IsKeyDown(Enum.KeyCode.S) and Entity.EntityPosition({
 	                    Range = SearchRange.Value,
 	                    Wallcheck = WallCheck,
 	                    Part = "RootPart",
@@ -3841,7 +3842,7 @@ Run(function()
 	local Timer
 	local Value
 	
-	Timer = vape.Categories.Blatant:CreateModule({
+	Timer = cakeware.Categories.Blatant:CreateModule({
 	    Name = "Timer",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3877,10 +3878,10 @@ Run(function()
 	local DistanceLimit
 	local Reference = {}
 	local Folder: Folder = Instance.new("Folder")
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    setthreadidentity(8)
 	end
-	Folder.Parent = vape.gui
+	Folder.Parent = cakeware.gui
 	
 	local function Added(Ent)
 	    if not Targets.Players.Enabled and Ent.Player then
@@ -3892,7 +3893,7 @@ Run(function()
 	    if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	        return
 	    end
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -3903,7 +3904,7 @@ Run(function()
 	    Arrow.BackgroundTransparency = 1
 	    Arrow.BorderSizePixel = 0
 	    Arrow.Visible = false
-	    Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/arrowmodule.png`)
+	    Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/arrowmodule.png`)
 	    Arrow.ImageColor3 = Entity.getEntityColor(Ent) or Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
 	    Arrow.Parent = Folder
 	    Reference[Ent] = Arrow
@@ -3912,7 +3913,7 @@ Run(function()
 	local function Removed(Ent)
 	    local Arrow: ImageLabel? = Reference[Ent]
 	    if Arrow then
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -3929,7 +3930,7 @@ Run(function()
 	end
 	
 	local function Loop()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -3953,7 +3954,7 @@ Run(function()
 	    end
 	end
 	
-	Arrows = vape.Categories.Render:CreateModule({
+	Arrows = cakeware.Categories.Render:CreateModule({
 	    Name = "Arrows",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -3970,7 +3971,7 @@ Run(function()
 	                end
 	                Added(Ent)
 	            end))
-	            Arrows:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	            Arrows:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                ColorFunc(Color.Hue, Color.Sat, Color.Value)
 	            end))
 	            Arrows:Clean(RunService.RenderStepped:Connect(Loop))
@@ -4236,7 +4237,7 @@ Run(function()
 	    end
 	
 	    if Property == "Image" then
-	        if Object:IsDescendantOf(vape.gui) then
+	        if Object:IsDescendantOf(cakeware.gui) then
 	            return
 	        end
 	        Watch(Object)
@@ -4311,7 +4312,7 @@ Run(function()
 	    end
 	end
 	
-	BlurryTextures = vape.Categories.Render:CreateModule({
+	BlurryTextures = cakeware.Categories.Render:CreateModule({
 	    Name = "BlurryTextures",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -4402,10 +4403,10 @@ Run(function()
 	local Walls
 	local Reference = {}
 	local Folder: Folder = Instance.new("Folder")
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    setthreadidentity(8)
 	end
-	Folder.Parent = vape.gui
+	Folder.Parent = cakeware.gui
 	
 	local function Added(Ent)
 	    if not Targets.Players.Enabled and Ent.Player then
@@ -4417,7 +4418,7 @@ Run(function()
 	    if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	        return
 	    end
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -4456,7 +4457,7 @@ Run(function()
 	
 	local function Removed(Ent)
 	    if Reference[Ent] then
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	        if type(Reference[Ent]) == "table" then
@@ -4471,7 +4472,7 @@ Run(function()
 	    end
 	end
 	
-	Chams = vape.Categories.Render:CreateModule({
+	Chams = cakeware.Categories.Render:CreateModule({
 	    Name = "Chams",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -4482,7 +4483,7 @@ Run(function()
 	                end
 	                Added(Ent)
 	            end))
-	            Chams:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	            Chams:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                for Ent: any, v: any in Reference do
 	                    local EntityColor: Color3 = Entity.getEntityColor(Ent) or Color3.fromHSV(FillColor.Hue, FillColor.Sat, FillColor.Value)
 	                    if type(v) == "table" then
@@ -4666,7 +4667,7 @@ Run(function()
 	        if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	            return
 	        end
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -4740,7 +4741,7 @@ Run(function()
 	        if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	            return
 	        end
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -4776,7 +4777,7 @@ Run(function()
 	        if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	            return
 	        end
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -4805,7 +4806,7 @@ Run(function()
 	    Drawing2D = function(Ent)
 	        local EntityESP = Reference[Ent]
 	        if EntityESP then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	
@@ -4826,7 +4827,7 @@ Run(function()
 	    Drawing2D = function(Ent)
 	        local EntityESP = Reference[Ent]
 	        if EntityESP then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	
@@ -4905,7 +4906,7 @@ Run(function()
 	
 	local ESPLoop = {
 	    Drawing2D = function()
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -4966,7 +4967,7 @@ Run(function()
 	        end
 	    end,
 	    Drawing3D = function()
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -5023,7 +5024,7 @@ Run(function()
 	        end
 	    end,
 	    DrawingSkeleton = function()
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -5050,7 +5051,7 @@ Run(function()
 	    end
 	}
 	
-	ESP = vape.Categories.Render:CreateModule({
+	ESP = cakeware.Categories.Render:CreateModule({
 	    Name = "ESP",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -5082,7 +5083,7 @@ Run(function()
 	            end
 	
 	            if ColorFunc[MethodUsed] then
-	                ESP:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	                ESP:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                    ColorFunc[MethodUsed](Color.Hue, Color.Sat, Color.Value)
 	                end))
 	            end
@@ -5245,7 +5246,7 @@ Run(function()
 	    Flag = false
 	end
 	
-	Fullbright = vape.Categories.Render:CreateModule({
+	Fullbright = cakeware.Categories.Render:CreateModule({
 	    Name = "Fullbright",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -5568,7 +5569,7 @@ Run(function()
 	    SetWeights(Lighting:GetSunDirection().Y)
 	    Amount = GetAmount()
 	
-	    local Bright: any = vape.Modules.Fullbright
+	    local Bright: any = cakeware.Modules.Fullbright
 	    local Locked: boolean = Bright ~= nil and Bright.Enabled
 	    for _, Drive: any in Drives do
 	        if not (Locked and Drive.Object == Lighting and FullbrightOwned[Drive.Property]) then
@@ -5577,7 +5578,7 @@ Run(function()
 	    end
 	end
 	
-	BetterLighting = vape.Categories.Render:CreateModule({
+	BetterLighting = cakeware.Categories.Render:CreateModule({
 	    Name = "BetterLighting",
 	    Function = function(Callback: boolean)
 	        if not Callback or not BetterLighting.Enabled then
@@ -5658,11 +5659,11 @@ Run(function()
 	local ChairAnimation
 	local Chair: MeshPart?
 	
-	GamingChair = vape.Categories.Render:CreateModule({
+	GamingChair = cakeware.Categories.Render:CreateModule({
 	    Name = "GamingChair",
 	    Function = function(Callback: boolean)
 	        if Callback then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	            Chair = Instance.new("MeshPart")
@@ -5765,7 +5766,7 @@ Run(function()
 	                    ChairFan.AssemblyLinearVelocity = Vector3.zero
 	                    ChairFan.CFrame = Chair.CFrame * CFrame.new(0.047, -1.873, 0) * CFrame.Angles(0, math.rad(tick() * 180 % 360), math.rad(180))
 	                    local Moving: boolean = Entity.character.Humanoid:GetState() == Enum.HumanoidStateType.Running and Entity.character.Humanoid.MoveDirection ~= Vector3.zero
-	                    local Flying = vape.Modules.Fly and vape.Modules.Fly.Enabled or vape.Modules.LongJump and vape.Modules.LongJump.Enabled or (vape.Modules.InfiniteFly or {}).Enabled
+	                    local Flying = cakeware.Modules.Fly and cakeware.Modules.Fly.Enabled or cakeware.Modules.LongJump and cakeware.Modules.LongJump.Enabled or (cakeware.Modules.InfiniteFly or {}).Enabled
 	                    if MovingSound.TimePosition > 1.9 then
 	                        MovingSound.TimePosition = 0.2
 	                    end
@@ -5874,7 +5875,7 @@ end)
 Run(function()
 	local Health
 	
-	Health = vape.Categories.Render:CreateModule({
+	Health = cakeware.Categories.Render:CreateModule({
 	    Name = "Health",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -5886,14 +5887,14 @@ Run(function()
 	            Label.Text = "100 ❤️"
 	            Label.TextSize = 18
 	            Label.Font = Enum.Font.Arial
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
-	            Label.Parent = vape.gui
+	            Label.Parent = cakeware.gui
 	            Health:Clean(Label)
 	
 	            repeat
-	                if vape.ThreadFix then
+	                if cakeware.ThreadFix then
 	                    setthreadidentity(8)
 	                end
 	
@@ -5915,7 +5916,7 @@ Run(function()
 	local Background
 	local BackgroundColor
 	local Rows: {any} = {}
-	local Color = vape.Libraries.color
+	local Color = cakeware.Libraries.color
 	local Signature: string = ""
 	local Accent: Color3 = Color3.new()
 	local Padding: number = 10
@@ -5975,11 +5976,11 @@ Run(function()
 	end
 	
 	local function UpdateAccent()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    local NewAccent: Color3 = Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)
+	    local NewAccent: Color3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 	    if NewAccent == Accent then
 	        return
 	    end
@@ -5996,12 +5997,12 @@ Run(function()
 	end
 	
 	local function Refresh()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
 	    local Found: {any} = {}
-	    for Name: string, Module: any in vape.Modules do
+	    for Name: string, Module: any in cakeware.Modules do
 	        local Bind: any = Module.Bind
 	        if Bind and #Bind.Keys > 0 then
 	            table.insert(Found, {
@@ -6071,9 +6072,9 @@ Run(function()
 	    Holder.Size = UDim2.fromOffset(math.max(MinWidth, TitleWidth + Padding * 2, Content + Padding * 2), TitleHeight + math.max(#Found, 1) * RowHeight + 8)
 	end
 	
-	Keybinds = vape:CreateOverlay({
+	Keybinds = cakeware:CreateOverlay({
 	    Name = "Keybinds",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_keybinds.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_keybinds.png`),
 	    Size = UDim2.fromOffset(16, 16),
 	    Position = UDim2.fromOffset(12, 12),
 	    Function = function(Callback: boolean)
@@ -6131,12 +6132,12 @@ Run(function()
 	Holder.Name = "Holder"
 	Holder.Size = UDim2.fromOffset(MinWidth, TitleHeight + RowHeight + 8)
 	Holder.Parent = Keybinds.Children
-	vape:Clean(Keybinds.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-	    if vape.ThreadFix then
+	cakeware:Clean(Keybinds.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    local OnRight: boolean = Keybinds.Children.AbsolutePosition.X > (vape.gui.AbsoluteSize.X / 2)
+	    local OnRight: boolean = Keybinds.Children.AbsolutePosition.X > (cakeware.gui.AbsoluteSize.X / 2)
 	    Holder.Position = UDim2.fromScale(OnRight and 1 or 0, 0)
 	    Holder.AnchorPoint = Vector2.new(OnRight and 1 or 0, 0)
 	end))
@@ -6174,20 +6175,20 @@ Run(function()
 	local Maximum
 	local Smoothing
 	
-	MotionBlur = vape.Categories.Render:CreateModule({
+	MotionBlur = cakeware.Categories.Render:CreateModule({
 	    Name = "MotionBlur",
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            local Blur: BlurEffect = Instance.new("BlurEffect")
 	            Blur.Size = 0
 	            Blur.Parent = Lighting
-	            vape.BlurEffects = vape.BlurEffects or {}
-	            table.insert(vape.BlurEffects, Blur)
+	            cakeware.BlurEffects = cakeware.BlurEffects or {}
+	            table.insert(cakeware.BlurEffects, Blur)
 	            MotionBlur:Clean(Blur)
 	            MotionBlur:Clean(function()
-	                local Index: number? = table.find(vape.BlurEffects, Blur)
+	                local Index: number? = table.find(cakeware.BlurEffects, Blur)
 	                if Index then
-	                    table.remove(vape.BlurEffects, Index)
+	                    table.remove(cakeware.BlurEffects, Index)
 	                end
 	            end)
 	
@@ -6256,10 +6257,10 @@ Run(function()
 	local DistanceLimit
 	local Strings, Sizes, Reference = {}, {}, {}
 	local Folder: Folder = Instance.new("Folder")
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    setthreadidentity(8)
 	end
-	Folder.Parent = vape.gui
+	Folder.Parent = cakeware.gui
 	local MethodUsed: string
 	
 	local Added = {
@@ -6273,7 +6274,7 @@ Run(function()
 	        if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	            return
 	        end
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -6348,7 +6349,7 @@ Run(function()
 	    Normal = function(Ent)
 	        local NameTag = Reference[Ent]
 	        if NameTag then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	            Reference[Ent] = nil
@@ -6360,7 +6361,7 @@ Run(function()
 	    Drawing = function(Ent)
 	        local NameTag = Reference[Ent]
 	        if NameTag then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	            Reference[Ent] = nil
@@ -6380,7 +6381,7 @@ Run(function()
 	    Normal = function(Ent)
 	        local NameTag = Reference[Ent]
 	        if NameTag then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	            Sizes[Ent] = nil
@@ -6403,7 +6404,7 @@ Run(function()
 	    Drawing = function(Ent)
 	        local NameTag = Reference[Ent]
 	        if NameTag then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	            Sizes[Ent] = nil
@@ -6443,7 +6444,7 @@ Run(function()
 	
 	local Loop = {
 	    Normal = function()
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -6479,7 +6480,7 @@ Run(function()
 	        end
 	    end,
 	    Drawing = function()
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -6518,7 +6519,7 @@ Run(function()
 	    end
 	}
 	
-	NameTags = vape.Categories.Render:CreateModule({
+	NameTags = cakeware.Categories.Render:CreateModule({
 	    Name = "NameTags",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -6550,7 +6551,7 @@ Run(function()
 	            end
 	
 	            if ColorFunc[MethodUsed] then
-	                NameTags:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	                NameTags:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                    ColorFunc[MethodUsed](Color.Hue, Color.Sat, Color.Value)
 	                end))
 	            end
@@ -6710,7 +6711,7 @@ Run(function()
 	local Models: {[BasePart]: Part} = {}
 	
 	local function AddMesh(Ent)
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	    local Root: BasePart = Ent.RootPart
@@ -6740,7 +6741,7 @@ Run(function()
 	    end
 	end
 	
-	PlayerModel = vape.Categories.Render:CreateModule({
+	PlayerModel = cakeware.Categories.Render:CreateModule({
 	    Name = "PlayerModel",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -6840,7 +6841,7 @@ Run(function()
 	    if (not Ent.Targetable) and (not Ent.Friend) then
 	        return
 	    end
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -6863,7 +6864,7 @@ Run(function()
 	local function Removed(Ent)
 	    local Dot: Frame? = Reference[Ent]
 	    if Dot then
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	        Reference[Ent] = nil
@@ -6871,9 +6872,9 @@ Run(function()
 	    end
 	end
 	
-	Radar = vape:CreateOverlay({
+	Radar = cakeware:CreateOverlay({
 	    Name = "Radar",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/radaricon.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/radaricon.png`),
 	    Size = UDim2.fromOffset(14, 14),
 	    Position = UDim2.fromOffset(12, 13),
 	    Function = function(Callback: boolean)
@@ -6891,7 +6892,7 @@ Run(function()
 	                end
 	                Added(Ent)
 	            end))
-	            Radar:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	            Radar:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                for Ent: any, v: Frame in Reference do
 	                    v.BackgroundColor3 = Entity.getEntityColor(Ent) or Color3.fromHSV(PlayerColor.Hue, PlayerColor.Sat, PlayerColor.Value)
 	                end
@@ -7013,10 +7014,10 @@ Run(function()
 	local FillTransparency
 	local Reference: {[Instance]: BoxHandleAdornment} = {}
 	local Folder: Folder = Instance.new("Folder")
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    setthreadidentity(8)
 	end
-	Folder.Parent = vape.gui
+	Folder.Parent = cakeware.gui
 	
 	local function Add(Object: Instance)
 	    if not table.find(List.ListEnabled, Object.Name) then
@@ -7036,7 +7037,7 @@ Run(function()
 	    end
 	end
 	
-	Search = vape.Categories.Render:CreateModule({
+	Search = cakeware.Categories.Render:CreateModule({
 	    Name = "Search",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7103,9 +7104,9 @@ Run(function()
 	local InfoLabel: TextLabel
 	local InfoStroke: UIStroke
 	
-	SessionInfo = vape:CreateOverlay({
+	SessionInfo = cakeware:CreateOverlay({
 	    Name = "Session Info",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/textguiicon.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/textguiicon.png`),
 	    Size = UDim2.fromOffset(16, 12),
 	    Position = UDim2.fromOffset(12, 14),
 	    Function = function(Callback: boolean)
@@ -7114,26 +7115,26 @@ Run(function()
 	            SessionInfo:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
 	                if not TeleportedServers then
 	                    TeleportedServers = true
-	                    queue_on_teleport(`shared.vapesessioninfo = '{HttpService:JSONEncode(vape.Libraries.sessioninfo.Objects)}'`)
+	                    queue_on_teleport(`shared.cakewaresessioninfo = '{HttpService:JSONEncode(cakeware.Libraries.sessioninfo.Objects)}'`)
 	                end
 	            end))
 	
-	            if shared.vapesessioninfo then
-	                for Name: string, v: any in HttpService:JSONDecode(shared.vapesessioninfo) do
-	                    if vape.Libraries.sessioninfo.Objects[Name] and v.Saved then
-	                        vape.Libraries.sessioninfo.Objects[Name].Value = v.Value
+	            if shared.cakewaresessioninfo then
+	                for Name: string, v: any in HttpService:JSONDecode(shared.cakewaresessioninfo) do
+	                    if cakeware.Libraries.sessioninfo.Objects[Name] and v.Saved then
+	                        cakeware.Libraries.sessioninfo.Objects[Name].Value = v.Value
 	                    end
 	                end
 	            end
 	
 	            repeat
-	                if vape.Libraries.sessioninfo then
+	                if cakeware.Libraries.sessioninfo then
 	                    local Lines = {""}
 	                    if Title.Enabled then
 	                        Lines[1] = TitleOffset.Enabled and '<b>Session Info</b>\n<font size="4"> </font>' or "<b>Session Info</b>"
 	                    end
 	
-	                    for Name: string, v: any in vape.Libraries.sessioninfo.Objects do
+	                    for Name: string, v: any in cakeware.Libraries.sessioninfo.Objects do
 	                        Lines[v.Index] = not table.find(Hide.ListEnabled, Name) and `{Name}: {v.Function(v.Value)}` or false
 	                    end
 	
@@ -7176,8 +7177,8 @@ Run(function()
 	Hide = SessionInfo:CreateTextList({
 	    Name = "Blacklist",
 	    Tooltip = "Name of entry to hide.",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/blockedicon.png`),
-	    Tab = GetVapeAsset(`{vape.Directory}/assets/new/blockedtab.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/blockedicon.png`),
+	    Tab = GetCakewareAsset(`{cakeware.Directory}/assets/new/blockedtab.png`),
 	    TabSize = UDim2.fromOffset(21, 16),
 	    Color = Color3.fromRGB(250, 50, 56)
 	})
@@ -7241,11 +7242,11 @@ Run(function()
 	InfoHolder.BackgroundColor3 = Color3.new()
 	InfoHolder.BackgroundTransparency = 0.5
 	InfoHolder.Parent = SessionInfo.Children
-	vape:Clean(SessionInfo.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-	    if vape.ThreadFix then
+	cakeware:Clean(SessionInfo.Children:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
-	    local NewSide: boolean = SessionInfo.Children.AbsolutePosition.X > (vape.gui.AbsoluteSize.X / 2)
+	    local NewSide: boolean = SessionInfo.Children.AbsolutePosition.X > (cakeware.gui.AbsoluteSize.X / 2)
 	    InfoHolder.Position = UDim2.fromScale(NewSide and 1 or 0, 0)
 	    InfoHolder.AnchorPoint = Vector2.new(NewSide and 1 or 0, 0)
 	end))
@@ -7270,7 +7271,7 @@ Run(function()
 	InfoStroke.Color = Color3.fromHSV(0.44, 1, 1)
 	InfoStroke.Parent = InfoHolder
 	AddBlur(InfoHolder)
-	vape.Libraries.sessioninfo = {
+	cakeware.Libraries.sessioninfo = {
 	    Objects = {},
 	    AddItem = function(self, Name: string, StartValue, Func, Saved)
 	        Func, Saved = Func or function(Val) return Val end, Saved == nil or Saved
@@ -7285,7 +7286,7 @@ Run(function()
 	        }
 	    end
 	}
-	vape.Libraries.sessioninfo:AddItem("Time Played", os.clock(), function(Value: number)
+	cakeware.Libraries.sessioninfo:AddItem("Time Played", os.clock(), function(Value: number)
 	    return os.date("!%X", math.floor(os.clock() - Value))
 	end)
 end)
@@ -7314,7 +7315,7 @@ Run(function()
 	    if Teammates.Enabled and (not Ent.Targetable) and (not Ent.Friend) then
 	        return
 	    end
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -7328,7 +7329,7 @@ Run(function()
 	local function Removed(Ent)
 	    local Tracer = Reference[Ent]
 	    if Tracer then
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	        Reference[Ent] = nil
@@ -7350,11 +7351,11 @@ Run(function()
 	end
 	
 	local function Loop()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
-	    local ScreenSize: Vector2 = vape.gui.AbsoluteSize
+	    local ScreenSize: Vector2 = cakeware.gui.AbsoluteSize
 	    local StartVector: Vector2 = StartPosition.Value == "Mouse" and UserInputService:GetMouseLocation() or Vector2.new(ScreenSize.X / 2, (StartPosition.Value == "Middle" and ScreenSize.Y / 2 or ScreenSize.Y))
 	
 	    local LocalPosition = Entity.isAlive and Entity.character.RootPart.Position
@@ -7387,7 +7388,7 @@ Run(function()
 	    end
 	end
 	
-	Tracers = vape.Categories.Render:CreateModule({
+	Tracers = cakeware.Categories.Render:CreateModule({
 	    Name = "Tracers",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7404,7 +7405,7 @@ Run(function()
 	                end
 	                Added(Ent)
 	            end))
-	            Tracers:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+	            Tracers:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 	                ColorFunc(Color.Hue, Color.Sat, Color.Value)
 	            end))
 	            Tracers:Clean(RunService.RenderStepped:Connect(Loop))
@@ -7514,12 +7515,12 @@ Run(function()
 	local Scale
 	local Background
 	WaypointFolder = Instance.new("Folder")
-	if vape.ThreadFix then
+	if cakeware.ThreadFix then
 	    setthreadidentity(8)
 	end
-	WaypointFolder.Parent = vape.gui
+	WaypointFolder.Parent = cakeware.gui
 	
-	Waypoints = vape.Categories.Render:CreateModule({
+	Waypoints = cakeware.Categories.Render:CreateModule({
 	    Name = "Waypoints",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7629,7 +7630,7 @@ Run(function()
 	local FirstPerson
 	local OldMax, OldMin
 	
-	ZoomUnlocker = vape.Categories.Render:CreateModule({
+	ZoomUnlocker = cakeware.Categories.Render:CreateModule({
 	    Name = "ZoomUnlocker",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7699,7 +7700,7 @@ Run(function()
 	    end
 	end
 	
-	AnimationPlayer = vape.Categories.Utility:CreateModule({
+	AnimationPlayer = cakeware.Categories.Utility:CreateModule({
 	    Name = "AnimationPlayer",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7764,7 +7765,7 @@ end)
 Run(function()
 	local AntiRagdoll
 	
-	AntiRagdoll = vape.Categories.Utility:CreateModule({
+	AntiRagdoll = cakeware.Categories.Utility:CreateModule({
 	    Name = "AntiRagdoll",
 	    Function = function(Callback: boolean)
 	        if Entity.isAlive then
@@ -7785,7 +7786,7 @@ Run(function()
 	local AutoRejoin
 	local Sort
 	
-	AutoRejoin = vape.Categories.Utility:CreateModule({
+	AutoRejoin = cakeware.Categories.Utility:CreateModule({
 	    Name = "AutoRejoin",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7815,7 +7816,7 @@ Run(function()
 	local AutoSendLength
 	local OldPhysicsRate, OldSenderRate
 	
-	Blink = vape.Categories.Utility:CreateModule({
+	Blink = cakeware.Categories.Utility:CreateModule({
 	    Name = "Blink",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7885,7 +7886,7 @@ Run(function()
 	local RandomList: {string} = {}
 	local OldChat
 	
-	ChatSpammer = vape.Categories.Utility:CreateModule({
+	ChatSpammer = cakeware.Categories.Utility:CreateModule({
 	    Name = "ChatSpammer",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -7992,7 +7993,7 @@ Run(function()
 	    end
 	end
 	
-	Disabler = vape.Categories.Utility:CreateModule({
+	Disabler = cakeware.Categories.Utility:CreateModule({
 	    Name = "Disabler",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8010,12 +8011,12 @@ Run(function()
 	local ConfirmTime: number = tick()
 	local Panic
 	
-	Panic = vape.Categories.Utility:CreateModule({
+	Panic = cakeware.Categories.Utility:CreateModule({
 	    Name = "Panic",
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            if ConfirmTime > tick() then
-	                for _, v: any in vape.Modules do
+	                for _, v: any in cakeware.Modules do
 	                    if v.Enabled then
 	                        v:Toggle()
 	                    end
@@ -8034,7 +8035,7 @@ end)
 Run(function()
 	local Rejoin
 	
-	Rejoin = vape.Categories.Utility:CreateModule({
+	Rejoin = cakeware.Categories.Utility:CreateModule({
 	    Name = "Rejoin",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8052,7 +8053,7 @@ Run(function()
 	local ServerHop
 	local Sort
 	
-	ServerHop = vape.Categories.Utility:CreateModule({
+	ServerHop = cakeware.Categories.Utility:CreateModule({
 	    Name = "ServerHop",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8071,9 +8072,9 @@ Run(function()
 	ServerHop:CreateButton({
 	    Name = "Rejoin Previous Server",
 	    Function = function()
-	        SendNotification("ServerHop", shared.vapeserverhopprevious and "Rejoining previous server..." or "Cannot find previous server", 5)
-	        if shared.vapeserverhopprevious then
-	            SafeTeleport(game.PlaceId, shared.vapeserverhopprevious)
+	        SendNotification("ServerHop", shared.cakewareserverhopprevious and "Rejoining previous server..." or "Cannot find previous server", 5)
+	        if shared.cakewareserverhopprevious then
+	            SafeTeleport(game.PlaceId, shared.cakewareserverhopprevious)
 	        end
 	    end
 	})
@@ -8082,7 +8083,7 @@ end)
 Run(function()
 	local Connections = {}
 	
-	vape.Categories.World:CreateModule({
+	cakeware.Categories.World:CreateModule({
 	    Name = "Anti-AFK",
 	    Function = function(Callback: boolean)
 	        for _, Connection: any in getconnections(LocalPlayer.Idled) do
@@ -8099,7 +8100,7 @@ Run(function()
 	local RandomKey, Module, Old = HttpService:GenerateGUID(false)
 	local Controls, TouchUp = nil, 0
 	
-	Freecam = vape.Categories.World:CreateModule({
+	Freecam = cakeware.Categories.World:CreateModule({
 	    Name = "Freecam",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8194,7 +8195,7 @@ Run(function()
 	local Value
 	local Changed, Old = false
 	
-	Gravity = vape.Categories.World:CreateModule({
+	Gravity = cakeware.Categories.World:CreateModule({
 	    Name = "Gravity",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8255,7 +8256,7 @@ end)
 Run(function()
 	local Parkour
 	
-	Parkour = vape.Categories.World:CreateModule({
+	Parkour = cakeware.Categories.World:CreateModule({
 	    Name = "Parkour",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8303,7 +8304,7 @@ Run(function()
 	    end
 	end
 	
-	PromptChanger = vape.Categories.World:CreateModule({
+	PromptChanger = cakeware.Categories.World:CreateModule({
 	    Name = "PromptChanger",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8403,7 +8404,7 @@ Run(function()
 	RayCheck.RespectCanCollide = true
 	local Module, Old
 	
-	vape.Categories.World:CreateModule({
+	cakeware.Categories.World:CreateModule({
 	    Name = "SafeWalk",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8487,7 +8488,7 @@ Run(function()
 	    end
 	end
 	
-	Wallhop = vape.Categories.World:CreateModule({
+	Wallhop = cakeware.Categories.World:CreateModule({
 	    Name = "Wallhop",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8543,7 +8544,7 @@ Run(function()
 	    end
 	end
 	
-	Xray = vape.Categories.World:CreateModule({
+	Xray = cakeware.Categories.World:CreateModule({
 	    Name = "Xray",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -8633,10 +8634,10 @@ Run(function()
 	    end
 	end
 	
-	Atmosphere = vape.Legit:CreateModule({
+	Atmosphere = cakeware.Legit:CreateModule({
 	    Name = "Atmosphere",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_atmosphere.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_atmosphere.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            for _, v: Instance in Lighting:GetChildren() do
@@ -8733,10 +8734,10 @@ Run(function()
 	local FadeOut
 	local Trail, Point, Point2
 	
-	Breadcrumbs = vape.Legit:CreateModule({
+	Breadcrumbs = cakeware.Legit:CreateModule({
 	    Name = "Breadcrumbs",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_breadcrumbs.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_breadcrumbs.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Point = Instance.new("Attachment")
@@ -8855,10 +8856,10 @@ Run(function()
 	    Motor.Parent = Part
 	end
 	
-	Cape = vape.Legit:CreateModule({
+	Cape = cakeware.Legit:CreateModule({
 	    Name = "Cape",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_cape.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_cape.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Part = Instance.new("Part")
@@ -8878,7 +8879,7 @@ Run(function()
 	
 	            if Texture.Value:find(".webm") then
 	                local Decal: VideoFrame = Instance.new("VideoFrame")
-	                Decal.Video = GetVapeAsset(Texture.Value)
+	                Decal.Video = GetCakewareAsset(Texture.Value)
 	                Decal.Size = UDim2.fromScale(1, 1)
 	                Decal.BackgroundTransparency = 1
 	                Decal.Looped = true
@@ -8926,13 +8927,13 @@ Run(function()
 	local Color
 	local Hat: MeshPart?
 	
-	ChinaHat = vape.Legit:CreateModule({
+	ChinaHat = cakeware.Legit:CreateModule({
 	    Name = "China Hat",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_chinahat.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_chinahat.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	
@@ -9059,7 +9060,7 @@ Run(function()
 	end
 	
 	local function Update()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -9102,10 +9103,10 @@ Run(function()
 	    Hand.Rotation = (Hour * 30) + (Now.min / 2)
 	end
 	
-	Clock = vape.Legit:CreateModule({
+	Clock = cakeware.Legit:CreateModule({
 	    Name = "Clock",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_clock.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_clock.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            repeat
@@ -9279,7 +9280,7 @@ Run(function()
 	local Holder, Strip, HeadingLabel
 	
 	local function Update()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -9340,10 +9341,10 @@ Run(function()
 	    end
 	end
 	
-	Compass = vape.Legit:CreateModule({
+	Compass = cakeware.Legit:CreateModule({
 	    Name = "Compass",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_compass.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_compass.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Compass:Clean(RunService.RenderStepped:Connect(Update))
@@ -9402,7 +9403,7 @@ Run(function()
 	local Arrow: ImageLabel = Instance.new("ImageLabel")
 	Arrow.AnchorPoint = Vector2.new(0.5, 0)
 	Arrow.BackgroundTransparency = 1
-	Arrow.Image = GetVapeAsset(`{vape.Directory}/assets/new/compassarrow.png`)
+	Arrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/compassarrow.png`)
 	Arrow.Position = UDim2.fromOffset(StripCentre, 15)
 	Arrow.Size = UDim2.fromOffset(19, 32)
 	Arrow.Parent = Strip
@@ -9444,7 +9445,7 @@ Run(function()
 	local Last = {}
 	local PositiveColor: Color3 = Color3.fromRGB(5, 134, 105)
 	local NegativeColor: Color3 = Color3.fromRGB(250, 50, 56)
-	local TriangleArrow: string = GetVapeAsset(`{vape.Directory}/assets/new/triangle.png`)
+	local TriangleArrow: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/triangle.png`)
 	local DigitWidth: number = GetFontBounds("0", 19, UIPallet.Font).X
 	local Holder, Horizontal, Vertical
 	local HorizontalMaterial, VerticalMaterial
@@ -9492,7 +9493,7 @@ Run(function()
 	end
 	
 	local function Update()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -9558,10 +9559,10 @@ Run(function()
 	    Holder.Size = UDim2.fromOffset(Offset + 24, 70)
 	end
 	
-	Coords = vape.Legit:CreateModule({
+	Coords = cakeware.Legit:CreateModule({
 	    Name = "Coords",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_coords.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_coords.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Coords:Clean(RunService.RenderStepped:Connect(Update))
@@ -10084,7 +10085,7 @@ Run(function()
 	end
 	
 	local function LocalAdded(Ent)
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -10104,12 +10105,12 @@ Run(function()
 	    end
 	end
 	
-	Disguise = vape.Legit:CreateModule({
+	Disguise = cakeware.Legit:CreateModule({
 	    Name = "Disguise",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_disguise.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_disguise.png`),
 	    Function = function(Callback: boolean)
-	        if vape.ThreadFix then
+	        if cakeware.ThreadFix then
 	            setthreadidentity(8)
 	        end
 	
@@ -10187,7 +10188,7 @@ Run(function()
 	    end
 	
 	    if Applied > 0 then
-	        SendNotification("Vape", `Applied {Applied} fflag{Applied == 1 and "" or "s"}, join a new game for them to take effect`, 12, "info")
+	        SendNotification("cakeware", `Applied {Applied} fflag{Applied == 1 and "" or "s"}, join a new game for them to take effect`, 12, "info")
 	    end
 	end
 	
@@ -10198,7 +10199,7 @@ Run(function()
 	    end)
 	
 	    if not Success or typeof(Json) ~= "table" then
-	        SendNotification("Vape", `{Source} is not valid fflag json`, 12, "warning")
+	        SendNotification("cakeware", `{Source} is not valid fflag json`, 12, "warning")
 	        return
 	    end
 	
@@ -10222,18 +10223,18 @@ Run(function()
 	    end
 	
 	    List:ChangeValue()
-	    SendNotification("Vape", `Took {AddedCount} fflag{AddedCount == 1 and "" or "s"} from {Source}{DroppedCount > 0 and `, dropped {DroppedCount} it did not recognise` or ""}`, 12, AddedCount > 0 and "info" or "warning")
+	    SendNotification("cakeware", `Took {AddedCount} fflag{AddedCount == 1 and "" or "s"} from {Source}{DroppedCount > 0 and `, dropped {DroppedCount} it did not recognise` or ""}`, 12, AddedCount > 0 and "info" or "warning")
 	end
 	
-	FFlag = vape.Legit:CreateModule({
+	FFlag = cakeware.Legit:CreateModule({
 	    Name = "FFlagEditor",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_fflageditor.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_fflageditor.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Apply()
 	        else
-	            SendNotification("Vape", "Inorder to disable fflags you have applied, You need to restart roblox", 20, "info")
+	            SendNotification("cakeware", "Inorder to disable fflags you have applied, You need to restart roblox", 20, "info")
 	        end
 	    end
 	})
@@ -10256,12 +10257,12 @@ Run(function()
 	FFlag:CreateButton({
 	    Name = "Import from file",
 	    Function = function()
-	        if not isfile(`{vape.Directory}/fflags.json`) then
-	            SendNotification("Vape", `No {vape.Directory}/fflags.json to read`, 12, "warning")
+	        if not isfile(`{cakeware.Directory}/fflags.json`) then
+	            SendNotification("cakeware", `No {cakeware.Directory}/fflags.json to read`, 12, "warning")
 	            return
 	        end
 	
-	        Ingest(readfile(`{vape.Directory}/fflags.json`), `{vape.Directory}/fflags.json`)
+	        Ingest(readfile(`{cakeware.Directory}/fflags.json`), `{cakeware.Directory}/fflags.json`)
 	    end
 	})
 	FFlag:CreateButton({
@@ -10284,13 +10285,13 @@ Run(function()
 	        if Success and UnpackFlags(Blob) == Plain then
 	            Copied, Packed = Blob, true
 	        end
-	        writefile(`{vape.Directory}/fflags.json`, Plain)
+	        writefile(`{cakeware.Directory}/fflags.json`, Plain)
 	
 	        if setclipboard then
 	            setclipboard(Copied)
 	        end
 	
-	        SendNotification("Vape", Packed and `Wrote {vape.Directory}/fflags.json and copied {#Copied} characters to your clipboard, {math.floor(#Copied / #Plain * 100)}% of the raw json` or `Wrote {vape.Directory}/fflags.json and copied the raw json, packing it did not read back so it was left alone`, 12, Packed and "info" or "warning")
+	        SendNotification("cakeware", Packed and `Wrote {cakeware.Directory}/fflags.json and copied {#Copied} characters to your clipboard, {math.floor(#Copied / #Plain * 100)}% of the raw json` or `Wrote {cakeware.Directory}/fflags.json and copied the raw json, packing it did not read back so it was left alone`, 12, Packed and "info" or "warning")
 	    end
 	})
 	FFlag:CreateButton({
@@ -10299,7 +10300,7 @@ Run(function()
 	        table.clear(List.List)
 	        table.clear(List.ListEnabled)
 	        List:ChangeValue()
-	        SendNotification("Vape", "Cleared the list, restart roblox to drop the flags already applied", 20, "info")
+	        SendNotification("cakeware", "Cleared the list, restart roblox to drop the flags already applied", 20, "info")
 	    end
 	})
 end)
@@ -10309,10 +10310,10 @@ Run(function()
 	local Value
 	local OldFOV: number
 	
-	FOV = vape.Legit:CreateModule({
+	FOV = cakeware.Legit:CreateModule({
 	    Name = "FOV",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_fov.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_fov.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            OldFOV = Camera.FieldOfView
@@ -10338,10 +10339,10 @@ Run(function()
 	local FPS
 	local Label: TextLabel
 	
-	FPS = vape.Legit:CreateModule({
+	FPS = cakeware.Legit:CreateModule({
 	    Name = "FPS",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_fps.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_fps.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            local Frames: {number} = {}
@@ -10417,10 +10418,10 @@ Run(function()
 	local LeftClicks: {number} = {}
 	local RightClicks: {number} = {}
 	local ArrowIcons: {[string]: string} = {
-	    W = GetVapeAsset(`{vape.Directory}/assets/new/key_up.png`),
-	    A = GetVapeAsset(`{vape.Directory}/assets/new/key_left.png`),
-	    S = GetVapeAsset(`{vape.Directory}/assets/new/key_down.png`),
-	    D = GetVapeAsset(`{vape.Directory}/assets/new/key_right.png`)
+	    W = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_up.png`),
+	    A = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_left.png`),
+	    S = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_down.png`),
+	    D = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_right.png`)
 	}
 	local Keybinds: {[Enum.KeyCode]: string} = {
 	    [Enum.KeyCode.W] = "W",
@@ -10560,7 +10561,7 @@ Run(function()
 	end
 	
 	local function Update()
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -10578,7 +10579,7 @@ Run(function()
 	end
 	
 	local function InputChanged(Input: InputObject, Pressed: boolean)
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	
@@ -10602,10 +10603,10 @@ Run(function()
 	    end
 	end
 	
-	Keystrokes = vape.Legit:CreateModule({
+	Keystrokes = cakeware.Legit:CreateModule({
 	    Name = "Keystrokes",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_keystrokes.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_keystrokes.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Keystrokes:Clean(UserInputService.InputBegan:Connect(function(Input: InputObject)
@@ -10708,19 +10709,19 @@ Run(function()
 	MouseIcons.Parent = Holder
 	LeftMouseIcon = Instance.new("ImageLabel")
 	LeftMouseIcon.BackgroundTransparency = 1
-	LeftMouseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/key_lmb.png`)
+	LeftMouseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_lmb.png`)
 	LeftMouseIcon.ImageColor3 = ReleasedBackground
 	LeftMouseIcon.Name = "LMB"
 	LeftMouseIcon.Size = UDim2.fromOffset(50.2, 48)
 	LeftMouseIcon.Parent = MouseIcons
 	RightMouseIcon = LeftMouseIcon:Clone()
-	RightMouseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/key_rmb.png`)
+	RightMouseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_rmb.png`)
 	RightMouseIcon.Name = "RMB"
 	RightMouseIcon.Position = UDim2.fromOffset(40, 0)
 	RightMouseIcon.Parent = MouseIcons
 	MiddleMouseIcon = Instance.new("ImageLabel")
 	MiddleMouseIcon.BackgroundTransparency = 1
-	MiddleMouseIcon.Image = GetVapeAsset(`{vape.Directory}/assets/new/key_mmb.png`)
+	MiddleMouseIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/key_mmb.png`)
 	MiddleMouseIcon.ImageColor3 = Color3.fromRGB(225, 225, 225)
 	MiddleMouseIcon.Name = "MMB"
 	MiddleMouseIcon.Position = UDim2.fromOffset(43, 14)
@@ -10760,10 +10761,10 @@ Run(function()
 	local Memory
 	local Label: TextLabel
 	
-	Memory = vape.Legit:CreateModule({
+	Memory = cakeware.Legit:CreateModule({
 	    Name = "Memory",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_memory.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_memory.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            repeat
@@ -10810,10 +10811,10 @@ Run(function()
 	local Ping
 	local Label: TextLabel
 	
-	Ping = vape.Legit:CreateModule({
+	Ping = cakeware.Legit:CreateModule({
 	    Name = "Ping",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_ping.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_ping.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            repeat
@@ -10909,10 +10910,10 @@ Run(function()
 	    end
 	end
 	
-	SongBeats = vape.Legit:CreateModule({
+	SongBeats = cakeware.Legit:CreateModule({
 	    Name = "Song Beats",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_songbeats.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_songbeats.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            SongObject = Instance.new("Sound")
@@ -11000,10 +11001,10 @@ Run(function()
 	local Speedmeter
 	local Label: TextLabel
 	
-	Speedmeter = vape.Legit:CreateModule({
+	Speedmeter = cakeware.Legit:CreateModule({
 	    Name = "Speedmeter",
 	    Category = "HUD",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_speedmeter.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_speedmeter.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            repeat
@@ -11053,10 +11054,10 @@ Run(function()
 	local Value
 	local Old: string?
 	
-	TimeChanger = vape.Legit:CreateModule({
+	TimeChanger = cakeware.Legit:CreateModule({
 	    Name = "Time Changer",
 	    Category = "Game",
-	    Icon = GetVapeAsset(`{vape.Directory}/assets/new/legit_timechanger.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/legit_timechanger.png`),
 	    Function = function(Callback: boolean)
 	        if Callback then
 	            Old = Lighting.TimeOfDay

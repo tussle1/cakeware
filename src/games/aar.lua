@@ -15,9 +15,7 @@
 	  7. expose shared.AAR (safeLoad, Diagnose, Report, shutdown)
 
 	Config: everything tunable lives in CONFIG below.
-	FILL: CONFIG.Source.BaseUrl - raw file base URL of the repo that serves
-	      games/guis/libraries (default points at the CatV6-but-better GitHub
-	      raw; change if you mirror elsewhere).
+	cakeware has no remote repair source set
 
 	FAILURE-MODE TABLE
 	| symptom                        | cause                       | AAR action                                  |
@@ -34,15 +32,15 @@
 local CONFIG = {
 	Debug = false,                       -- verbose logging when true
 	Source = {
-		BaseUrl = "https://raw.githubusercontent.com/amack7002-code/CatV6-but-better/main/src", -- FILL: change if mirrored
+		BaseUrl = nil,
 		MaxDownloadBytes = 4 * 1024 * 1024,  -- 4MB size gate
 		MaxRetries = 4,
 		RetryBaseWait = 1.5,                 -- seconds, exponential backoff
 	},
 	Paths = {
-		Root = "catsix",
-		Vault = "catsix/.aarvault",
-		State = "catsix/profiles/aar-state.json",
+		Root = "cakeware",
+		Vault = "cakeware/.aarvault",
+		State = "cakeware/profiles/aar-state.json",
 	},
 	SelfTest = {
 		Folders = {"games", "guis", "libraries"},
@@ -64,7 +62,7 @@ local CONFIG = {
 	Memory = {
 		Interval = 30,                   -- snapshot period (s)
 		GrowthFactor = 1.5,              -- flagged if count exceeds baseline * factor
-		ModuleTag = "SlopOwner_",
+		ModuleTag = "CakewareOwner_",
 	},
 	State = {
 		MaxBytes = 64 * 1024,            -- rotation cap
@@ -266,6 +264,7 @@ end
 
 -- ========== refetch playbook ==========
 local function Refetch(RelPath: string)
+	if not CONFIG.Source.BaseUrl then return Fail("download", "no remote repair source set") end
 	if not Fs.writefile then return Fail("io", "no writefile") end
 	local Url = CONFIG.Source.BaseUrl .. "/" .. RelPath
 	for Attempt = 1, CONFIG.Source.MaxRetries do

@@ -1,11 +1,11 @@
 --!nocheck
--- slop build - Projectile Lead Sync (bedwars)
+-- cakeware Projectile Lead Sync (bedwars)
 -- Tracks every enemy's network position in a rolling buffer, and when a
 -- projectile launches, re-aims it at where the target WILL be - including
 -- half-ping compensation so the hit lands the frame you see it.
-local vape = shared.vape
-if not vape then return end
-if shared.catvapesupported == false then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
+if shared.cakewaresupported == false then return end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -16,7 +16,7 @@ run = run or function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] leadsync error: " .. tostring(Err))
+			warn("[cakeware] leadsync error: " .. tostring(Err))
 		end
 	end)
 end
@@ -106,8 +106,8 @@ run(function()
 	local function HookLaunch()
 		pcall(function()
 			local Launcher = require(ReplicatedStorage.TS.controllers["projectile"]["projectile-launcher-controller"]).ProjectileLauncherController
-			if Launcher.__slopLeadHook then return end
-			Launcher.__slopLeadHook = true
+			if Launcher.__cakewareLeadHook then return end
+			Launcher.__cakewareLeadHook = true
 
 			local Old = Launcher.launchProjectileWithValues
 			Launcher.launchProjectileWithValues = function(self, Data, ...)
@@ -153,7 +153,7 @@ run(function()
 		end)
 	end
 
-	ProjectileLeadSync = vape.Categories.Combat:CreateModule({
+	ProjectileLeadSync = cakeware.Categories.Combat:CreateModule({
 		Name = "Projectile Lead Sync",
 		Function = function(Callback: boolean)
 			if Callback then

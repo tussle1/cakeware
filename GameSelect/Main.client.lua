@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The Hollow Lobby - "Select a Game" menu
-	Apple Liquid Glass style, calm Halloween night theme.
+	cakeware game menu
+	glass cards and a halloween theme
 	StarterGui > GameSelectGui > Main (LocalScript)
 ]]
 
@@ -105,65 +105,65 @@ local THEME = {
 	modes = {
 		{
 			id = "classic",
-			title = "Classic",
+			title = "classic",
 			subtitle = "7 queues",
-			tag = "Recommended",
+			tag = "recommended",
 			glyph = "bed",
 			art = 0,
 		},
 		{
 			id = "luckyblock",
-			title = "Lucky Block",
-			subtitle = "Chaos awaits",
-			tag = "Fun",
+			title = "lucky block",
+			subtitle = "random drops",
+			tag = "fun",
 			glyph = "lucky",
 			art = 0,
 		},
 		{
 			id = "arcade",
-			title = "Arcade",
-			subtitle = "Quick matches",
-			tag = "Fast",
+			title = "arcade",
+			subtitle = "quick matches",
+			tag = "fast",
 			glyph = "arcade",
 			art = 0,
 		},
 		{
 			id = "duos",
-			title = "Duos Event",
+			title = "duos event",
 			subtitle = "6/6 in party",
-			tag = "Event",
+			tag = "event",
 			glyph = "key",
 			art = 0,
 			stacked = true,
 		},
 		{
 			id = "squads",
-			title = "Squads Event",
-			subtitle = "Ends in 2d 14h",
+			title = "squads event",
+			subtitle = "ends in 2d 14h",
 			glyph = "clock",
 			art = 0,
 			stacked = true,
 		},
 		{
 			id = "customs",
-			title = "Customs",
-			subtitle = "Join, host, or browse",
+			title = "customs",
+			subtitle = "join or host",
 			glyph = "custom",
 			art = 0,
 			tile = true,
 		},
 		{
 			id = "practice",
-			title = "Practice",
-			subtitle = "Clutch drills",
+			title = "practice",
+			subtitle = "clutch drills",
 			glyph = "practice",
 			art = 0,
 			tile = true,
 		},
 		{
 			id = "tutorial",
-			title = "Tutorial",
-			subtitle = "Learn the island",
+			title = "tutorial",
+			subtitle = "learn the basics",
 			glyph = "tutorial",
 			art = 0,
 			tile = true,
@@ -278,9 +278,9 @@ type LightingSnapshot = {
 
 local function ApplyLighting(Container: Instance): LightingSnapshot
 	local Snapshot: LightingSnapshot = {}
-	local ExistingBlur = Container:FindFirstChild("HollowBlur")
-	local ExistingDof = Container:FindFirstChild("HollowDof")
-	local ExistingCC = Container:FindFirstChild("HollowCC")
+	local ExistingBlur = Container:FindFirstChild("CakewareBlur")
+	local ExistingDof = Container:FindFirstChild("CakewareDof")
+	local ExistingCC = Container:FindFirstChild("CakewareCC")
 
 	local Blur: BlurEffect
 	if ExistingBlur and ExistingBlur:IsA("BlurEffect") then
@@ -288,7 +288,7 @@ local function ApplyLighting(Container: Instance): LightingSnapshot
 		Snapshot.blurSize = Blur.Size
 	else
 		Blur = Instance.new("BlurEffect")
-		Blur.Name = "HollowBlur"
+		Blur.Name = "CakewareBlur"
 		Blur.Size = 0
 		Blur.Parent = Container
 		Snapshot.blurSize = nil
@@ -301,7 +301,7 @@ local function ApplyLighting(Container: Instance): LightingSnapshot
 		Snapshot.dofNear = Dof.NearIntensity
 	else
 		Dof = Instance.new("DepthOfFieldEffect")
-		Dof.Name = "HollowDof"
+		Dof.Name = "CakewareDof"
 		Dof.FarIntensity = 0
 		Dof.FocusDistance = 0
 		Dof.InFocusRadius = 0
@@ -318,7 +318,7 @@ local function ApplyLighting(Container: Instance): LightingSnapshot
 		Snapshot.ccContrast = CC.Contrast
 	else
 		CC = Instance.new("ColorCorrectionEffect")
-		CC.Name = "HollowCC"
+		CC.Name = "CakewareCC"
 		CC.TintColor = Color3.new(1, 1, 1)
 		CC.Saturation = 0
 		CC.Brightness = 0
@@ -336,9 +336,9 @@ end
 
 local function RestoreLighting(Snapshot: LightingSnapshot)
 	local Info = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local Blur = Lighting:FindFirstChild("HollowBlur")
-	local Dof = Lighting:FindFirstChild("HollowDof")
-	local CC = Lighting:FindFirstChild("HollowCC")
+	local Blur = Lighting:FindFirstChild("CakewareBlur")
+	local Dof = Lighting:FindFirstChild("CakewareDof")
+	local CC = Lighting:FindFirstChild("CakewareCC")
 
 	if Blur and Blur:IsA("BlurEffect") then
 		local Goal: {[string]: any} = {Size = Snapshot.blurSize or 0}
@@ -363,14 +363,14 @@ local function RestoreLighting(Snapshot: LightingSnapshot)
 
 	task.delay(0.3, function()
 		pcall(function()
-			if Snapshot.blurSize == nil and Lighting:FindFirstChild("HollowBlur") then
-				Lighting.HollowBlur:Destroy()
+			if Snapshot.blurSize == nil and Lighting:FindFirstChild("CakewareBlur") then
+				Lighting.CakewareBlur:Destroy()
 			end
-			if Snapshot.dofFar == nil and Lighting:FindFirstChild("HollowDof") then
-				Lighting.HollowDof:Destroy()
+			if Snapshot.dofFar == nil and Lighting:FindFirstChild("CakewareDof") then
+				Lighting.CakewareDof:Destroy()
 			end
-			if Snapshot.ccTint == nil and Lighting:FindFirstChild("HollowCC") then
-				Lighting.HollowCC:Destroy()
+			if Snapshot.ccTint == nil and Lighting:FindFirstChild("CakewareCC") then
+				Lighting.CakewareCC:Destroy()
 			end
 		end)
 	end)
@@ -806,16 +806,16 @@ local function UpdateDescription(Mode: ModeConfig)
 	end
 	Title.TextColor3 = CardRegistry[1] and MODES[1] and THEME.theme.textPrimary or THEME.theme.textPrimary
 	local Lines: {[string]: string} = {
-		classic = "The island remembers every fall. Seven queues, one bed, no excuses.",
-		luckyblock = "Every block is a coin flip. Some flip back.",
-		arcade = "Short rounds, loud endings. Warm up or burn out.",
-		duos = "The moon is full and the party is full. Bring exactly one friend.",
-		squads = "Four candles, four players, one very long night.",
-		customs = "Your rules, your lobby, your regrets. Join, host, or browse.",
-		practice = "Clutch drills against shadows that never miss. The bed is already gone.",
-		tutorial = "Learn the island before it learns you.",
+		classic = "pick one of the 7 classic queues",
+		luckyblock = "break lucky blocks and see what u get",
+		arcade = "play a quick round",
+		duos = "team up with a friend",
+		squads = "play in a team of 4",
+		customs = "make ur own game or join one",
+		practice = "work on ur clutches",
+		tutorial = "learn how to play",
 	}
-	local Text = Lines[Mode.id] or "A quiet corner of the Hollow."
+	local Text = Lines[Mode.id] or Mode.subtitle
 	for Index, Label in DescriptionParts do
 		local Goal = Index == 1 and Text or ""
 		TrackTween(TweenService:Create(Label, TweenInfo.new(0.15), {TextTransparency = 1}))
@@ -831,7 +831,7 @@ end
 
 local function BuildUI()
 	local Gui = Instance.new("ScreenGui")
-	Gui.Name = "HollowLobby"
+	Gui.Name = "CakewareLobby"
 	Gui.IgnoreGuiInset = true
 	Gui.ResetOnSpawn = false
 	Gui.DisplayOrder = 50
@@ -840,7 +840,7 @@ local function BuildUI()
 	ScreenGui = Gui
 
 	DimFrame = Instance.new("Frame")
-	DimFrame.Name = "HollowDim"
+	DimFrame.Name = "CakewareDim"
 	DimFrame.Size = UDim2.fromScale(1, 1)
 	DimFrame.BackgroundColor3 = THEME.theme.dim
 	DimFrame.BackgroundTransparency = 1
@@ -878,7 +878,7 @@ local function BuildUI()
 
 	-- header
 	MakeTextLabel(MainFrame, {
-		text = "T H E   H O L L O W   L O B B Y",
+		text = "cakeware",
 		size = UDim2.fromScale(0.5, 0.06),
 		position = UDim2.fromScale(0.5, 0.02),
 		color = THEME.theme.textSecondary,
@@ -888,7 +888,7 @@ local function BuildUI()
 	})
 
 	local Title = MakeTextLabel(MainFrame, {
-		text = "Select a game",
+		text = "pick a game",
 		size = UDim2.fromScale(0.6, 0.14),
 		position = UDim2.fromScale(0.5, 0.06),
 		color = THEME.theme.textPrimary,
@@ -923,7 +923,7 @@ local function BuildUI()
 	-- stacked event cards
 	local DuosCard = BuildCard(Panel.body, MODES[4], UDim2.fromScale(0.755, 0.06), UDim2.fromScale(0.19, 0.27), 400)
 	if DuosCard.pillText then
-		DuosCard.pillText.Text = "Event · 6/6"
+		DuosCard.pillText.Text = "event 6/6"
 	end
 	BuildCard(Panel.body, MODES[5], UDim2.fromScale(0.755, 0.35), UDim2.fromScale(0.19, 0.26), 500)
 
@@ -944,7 +944,7 @@ local function BuildUI()
 	Desc.body.ZIndex = 5
 
 	DescriptionTitle = MakeTextLabel(Desc.body, {
-		text = "Hover a mode",
+		text = "pick a mode",
 		size = UDim2.fromScale(0.9, 0.34),
 		position = UDim2.fromScale(0.5, 0.08),
 		color = THEME.theme.textPrimary,
@@ -1237,7 +1237,7 @@ function onModeSelected(ModeId: string)
 		end)
 	elseif not RemoteWarned then
 		RemoteWarned = true
-		warn("[HollowLobby] SelectMode RemoteEvent not found in ReplicatedStorage - selection not sent")
+		warn("[cakeware] SelectMode RemoteEvent not found in ReplicatedStorage - selection not sent")
 	end
 end
 
@@ -1343,7 +1343,7 @@ function OpenMenu()
 end
 
 -- input: keyboard + gamepad
-ContextActionService:BindAction("HollowNavigate", function(_, State, Input)
+ContextActionService:BindAction("CakewareNavigate", function(_, State, Input)
 	if not isOpen then
 		return Enum.ContextActionResult.Pass
 	end

@@ -1,21 +1,21 @@
 --!nocheck
--- slop build - extras: modules merged from open-source sources, rebranded
-local vape = shared.vape
-if not vape then return end
+-- cakeware extras from open source modules
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 -- Minigames category (used by MurderMystery); created only if missing
-if not vape.Categories.Minigames then
-	local GetVapeAsset = vape.Libraries and vape.Libraries.getvapeasset or function(path) return path end
-	vape:CreateCategory({
+if not cakeware.Categories.Minigames then
+	local GetCakewareAsset = cakeware.Libraries and cakeware.Libraries.getcakewareasset or function(path) return path end
+	cakeware:CreateCategory({
 		Name = 'Minigames',
-		Icon = GetVapeAsset(vape.Directory .. "/assets/new/star.png"),
+		Icon = GetCakewareAsset(cakeware.Directory .. "/assets/new/star.png"),
 		Size = UDim2.fromOffset(14, 14)
 	})
 end
 
 -- ===================== shared helpers (bedwars core infrastructure) =====================
 local function bufferCall(method, event, message, details)
-	warn('[catvape] '..tostring(message))
+	warn('[cakeware] '..tostring(message))
 end
 
 local function errorTrace(err)
@@ -60,16 +60,16 @@ end
 --[[ Registration yields a frame once it has held the game thread for FRAME_BUDGET. Every
 module here and in bedwars.lua used to be built back to back -- the modules, their options
 and the GUI objects behind all of it -- in one uninterrupted stretch, which is one long
-freeze on every inject and reinject. VapeSmoothBoot already yields between every block and
+freeze on every inject and reinject. CakewareSmoothBoot already yields between every block and
 the whole file is written to survive that, so this is the same yield, taken only when the
 frame is actually spent: a boot that fits in a frame is exactly as fast as before. ]]
 local FRAME_BUDGET = 0.012
 local lastBootYield = os.clock()
--- A reinject replaces shared.vape; the blocks of the boot it superseded then stop building.
-local bootVape = shared.vape
+-- A reinject replaces shared.cakeware; the blocks of the boot it superseded then stop building.
+local bootCakeware = shared.cakeware
 local run = function(func)
-	if shared.vape ~= bootVape then return end
-	if shared.VapeSmoothBoot or os.clock() - lastBootYield > FRAME_BUDGET then
+	if shared.cakeware ~= bootCakeware then return end
+	if shared.CakewareSmoothBoot or os.clock() - lastBootYield > FRAME_BUDGET then
 		task.wait()
 		lastBootYield = os.clock()
 	end
@@ -82,7 +82,7 @@ end
 local cloneref = cloneref or function(obj)
 	return obj
 end
-local vapeEvents = setmetatable({}, {
+local cakewareEvents = setmetatable({}, {
 	__index = function(self, index)
 		local result = rawget(self, index)
 		if result == nil then
@@ -129,8 +129,8 @@ end
 local gameCamera = workspace.CurrentCamera
 local lplr = svc.playersService.LocalPlayer
 
-local vape = shared.vape
-local entitylib = vape.Libraries.entity
+local cakeware = shared.cakeware
+local entitylib = cakeware.Libraries.entity
 
 -- forward fallback: readHealth may be defined later in this file; early entity
 -- rebuilds need it the moment LocalAdded fires
@@ -143,19 +143,19 @@ if not entitylib.readHealth then
 		return 100, 100
 	end
 end
-local sessioninfo = vape.Libraries.sessioninfo
-local uipallet = vape.Libraries.uipallet
-local color = vape.Libraries.color
-local whitelist = vape.Libraries.whitelist
-local getfontsize = vape.Libraries.getfontsize
+local sessioninfo = cakeware.Libraries.sessioninfo
+local uipallet = cakeware.Libraries.uipallet
+local color = cakeware.Libraries.color
+local whitelist = cakeware.Libraries.whitelist
+local getfontsize = cakeware.Libraries.getfontsize
 
--- Is Catvape's menu open: newgui's field (safe from any thread), the Instance only as fallback.
+-- Is cakeware's menu open: newgui's field (safe from any thread), the Instance only as fallback.
 local function clickGuiOpen()
-	local open = vape.ClickGuiOpen
+	local open = cakeware.ClickGuiOpen
 	if open ~= nil then return open == true end
-	if vape.ThreadFix then pcall(setthreadidentity, 8) end
+	if cakeware.ThreadFix then pcall(setthreadidentity, 8) end
 	local ok, visible = pcall(function()
-		return vape.gui.ScaledGui.ClickGui.Visible
+		return cakeware.gui.ScaledGui.ClickGui.Visible
 	end)
 	return ok and visible == true
 end
@@ -373,7 +373,7 @@ end
 function loaderStyle.text(label, role, textColor)
 	label.TextColor3 = textColor or loaderStyle.Text
 	label.TextStrokeTransparency = 1
-	local fonts = vape.Libraries.fonts
+	local fonts = cakeware.Libraries.fonts
 	if fonts and fonts.track then
 		fonts.track(label, role or 'Medium')
 	end
@@ -728,7 +728,7 @@ local function getTableSize(tab)
 end
 
 local function ensureSessionInfo()
-	sessioninfo = sessioninfo or vape.Libraries.sessioninfo
+	sessioninfo = sessioninfo or cakeware.Libraries.sessioninfo
 	if type(sessioninfo) == 'table' and type(sessioninfo.Objects) == 'table' and type(sessioninfo.AddItem) == 'function' then
 		return sessioninfo
 	end
@@ -754,7 +754,7 @@ local function ensureSessionInfo()
 			}
 		end
 	}
-	vape.Libraries.sessioninfo = sessioninfo
+	cakeware.Libraries.sessioninfo = sessioninfo
 	return sessioninfo
 end
 
@@ -764,7 +764,7 @@ local function hotbarSwitch(slot)
 			type = 'InventorySelectHotbarSlot',
 			slot = slot
 		})
-		vapeEvents.InventoryChanged.Event:Wait()
+		cakewareEvents.InventoryChanged.Event:Wait()
 		return true
 	end
 	return false
@@ -795,8 +795,8 @@ local function markInput(input)
 		store.lastInput = tick()
 	end
 end
-vape:Clean(svc.inputService.InputBegan:Connect(markInput))
-vape:Clean(svc.inputService.InputChanged:Connect(markInput))
+cakeware:Clean(svc.inputService.InputBegan:Connect(markInput))
+cakeware:Clean(svc.inputService.InputChanged:Connect(markInput))
 
 -- `seconds` overrides the default for a module that lets you pick its own threshold.
 do
@@ -842,10 +842,10 @@ end
 
 end
 local function isFriend(plr, recolor)
-	if vape.Categories.Friends.Options['Use friends'].Enabled then
-		local friend = table.find(vape.Categories.Friends.ListEnabled, plr.Name) and true
+	if cakeware.Categories.Friends.Options['Use friends'].Enabled then
+		local friend = table.find(cakeware.Categories.Friends.ListEnabled, plr.Name) and true
 		if recolor then
-			friend = friend and vape.Categories.Friends.Options['Recolor visuals'].Enabled
+			friend = friend and cakeware.Categories.Friends.Options['Recolor visuals'].Enabled
 		end
 		return friend
 	end
@@ -853,11 +853,11 @@ local function isFriend(plr, recolor)
 end
 
 local function isTarget(plr)
-	return table.find(vape.Categories.Targets.ListEnabled, plr.Name) and true
+	return table.find(cakeware.Categories.Targets.ListEnabled, plr.Name) and true
 end
 
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 
 local function removeTags(str)
@@ -871,14 +871,14 @@ local function roundPos(vec)
 end
 end
 
---[[ Developer-only equip trace (shared.CatvapeDeveloper). Swaps have to be caught while
+--[[ Developer-only equip trace (shared.CakewareEquipDebug). Swaps have to be caught while
 the code that asked for them is still on the stack, so this runs before switchItem spawns
 its request. Deduplicated per item and call site over half a second, so a module that
 re-requests the same swap every frame logs it once rather than flooding the console. ]]
 local equipTraceKey, equipTraceAt = nil, 0
 local switchItemRequested = setmetatable({}, {__mode = 'k'})
 local function traceEquip(tool, via)
-	if not shared.CatvapeDeveloper then return end
+	if not shared.CakewareEquipDebug then return end
 	local ok, trace = pcall(debug.traceback, '', 3)
 	trace = ok and trace or ''
 	local now = os.clock()
@@ -888,7 +888,7 @@ local function traceEquip(tool, via)
 	local handInv = lplr.Character and lplr.Character:FindFirstChild('HandInvItem')
 	local held = handInv and handInv.Value
 	local cached = store and store.hand and store.hand.tool
-	print(string.format('[catvape equip] t=%.3f %s: holding %s (store.hand %s) -> %s%s',
+	print(string.format('[cakeware equip] t=%.3f %s: holding %s (store.hand %s) -> %s%s',
 		now, via,
 		held and held.Name or 'nothing',
 		cached and cached.Name or 'nothing',
@@ -900,7 +900,7 @@ local function switchItem(tool, delayTime)
 	delayTime = delayTime or 0.05
 	local check = lplr.Character and lplr.Character:FindFirstChild('HandInvItem') or nil
 	if check and check.Value ~= tool and tool.Parent ~= nil then
-		if shared.CatvapeDeveloper then
+		if shared.CakewareEquipDebug then
 			switchItemRequested[tool] = os.clock()
 			traceEquip(tool, 'switchItem')
 		end
@@ -1220,7 +1220,7 @@ local ph = {}
 						localForwarder:Disconnect()
 					end
 					localForwarder = char.AttributeChanged:Connect(function(attr)
-						vapeEvents.AttributeChanged:Fire(attr)
+						cakewareEvents.AttributeChanged:Fire(attr)
 					end)
 					table.insert(entitylib.Connections, localForwarder)
 				else
@@ -1393,12 +1393,12 @@ local ph = {}
 		return lplr:GetAttribute('Team') ~= ent.Player:GetAttribute('Team')
 	end
 	pcall(function()
-	vape:Clean(entitylib.Events.LocalAdded:Connect(updateVelocity))
+	cakeware:Clean(entitylib.Events.LocalAdded:Connect(updateVelocity))
 end)
 end)
 entitylib.start()
 
---[[ catvape funcs ]]
+--[[ cakeware funcs ]]
 
 do
 local genv = getgenv()
@@ -1426,7 +1426,7 @@ end
 
 ensureCharPrimaryPart(lplr.Character)
 -- Registered for cleanup: every reinject used to leave its copy of this listener behind.
-vape:Clean(lplr.CharacterAdded:Connect(function(c)
+cakeware:Clean(lplr.CharacterAdded:Connect(function(c)
     c:WaitForChild("HumanoidRootPart", 5)
     ensureCharPrimaryPart(c)
 end))
@@ -1566,12 +1566,12 @@ setreadonly(mt, false)
 	first injection of this session. Later injections replace the live hook instead of stacking
 	on it, and the chain stays one deep however many times the script is reloaded.
 ]]
-local previousNamecallHook = shared.CatvapeNamecallHook
+local previousNamecallHook = shared.CakewareNamecallHook
 local oldNamecall = mt.__namecall
-if previousNamecallHook and oldNamecall == previousNamecallHook and shared.CatvapeOldNamecall then
-    oldNamecall = shared.CatvapeOldNamecall
+if previousNamecallHook and oldNamecall == previousNamecallHook and shared.CakewareOldNamecall then
+    oldNamecall = shared.CakewareOldNamecall
 end
-shared.CatvapeOldNamecall = oldNamecall
+shared.CakewareOldNamecall = oldNamecall
 local namecallHook = function(self, ...)
     local method = getnamecallmethod()
     if method == "GetPrimaryPartCFrame" and self and self:IsA("Model") then
@@ -1641,10 +1641,10 @@ local namecallHook = function(self, ...)
     return oldNamecall(self, ...)
 end
 mt.__namecall = namecallHook
-shared.CatvapeNamecallHook = namecallHook
+shared.CakewareNamecallHook = namecallHook
 setreadonly(mt, true)
 
-vape:Clean(function()
+cakeware:Clean(function()
     table.clear(namecallWatch)
     table.clear(namecallObservers)
     if mt.__namecall == namecallHook then
@@ -1652,11 +1652,11 @@ vape:Clean(function()
         mt.__namecall = oldNamecall
         setreadonly(mt, true)
     end
-    if shared.CatvapeNamecallHook == namecallHook then
-        shared.CatvapeNamecallHook = nil
+    if shared.CakewareNamecallHook == namecallHook then
+        shared.CakewareNamecallHook = nil
     end
-    if shared.CatvapeOldNamecall == oldNamecall then
-        shared.CatvapeOldNamecall = nil
+    if shared.CakewareOldNamecall == oldNamecall then
+        shared.CakewareOldNamecall = nil
     end
 end)
 end
@@ -2340,7 +2340,7 @@ do
         return scope
     end
 
-    vape:Clean(function()
+    cakeware:Clean(function()
         for i = #scopes, 1, -1 do
             scopes[i]:stop()
         end
@@ -2355,21 +2355,21 @@ do
 local RunLoops = {RenderStepTable = {}, StepTable = {}, HeartTable = {}}
 svc.runService = svc.runService or cloneref(game:GetService("RunService"))
 svc.httpService = svc.httpService or cloneref(game:GetService("HttpService"))
-local vapeConnections = {}
+local cakewareConnections = {}
 
 --[[ Nothing used to disconnect either table on uninject. A run loop left bound kept running
-into the next injection, and bedwars.lua's vapeConnections (lplr attribute and death handlers)
+into the next injection, and bedwars.lua's cakewareConnections (lplr attribute and death handlers)
 gained another live copy every reinject. ]]
-vape:Clean(function()
+cakeware:Clean(function()
     for _, loops in {RunLoops.RenderStepTable, RunLoops.StepTable, RunLoops.HeartTable} do
         for name, connection in loops do
             pcall(function() connection:Disconnect() end)
             loops[name] = nil
         end
     end
-    for index, connection in vapeConnections do
+    for index, connection in cakewareConnections do
         pcall(function() connection:Disconnect() end)
-        vapeConnections[index] = nil
+        cakewareConnections[index] = nil
     end
 end)
 end
@@ -2491,10 +2491,10 @@ local function resolveSoundManager()
     return stub
 end
 
---[[ catvape funcs ]]
+--[[ cakeware funcs ]]
 
 do
-if shared.VapeSmoothBoot then task.wait() end
+if shared.CakewareSmoothBoot then task.wait() end
 callWithThreadFix(function()
 	local Knit = require(
 		svc.replicatedStorage.rbxts_include.node_modules['@easy-games'].knit.src.Knit.KnitClient
@@ -2518,7 +2518,7 @@ callWithThreadFix(function()
 		end
 	end
 	while true do
-		if vape.Loaded == nil then
+		if cakeware.Loaded == nil then
 			stopObserving()
 			error('Knit initialization canceled by unload', 0)
 		end
@@ -2731,9 +2731,9 @@ callWithThreadFix(function()
 		-- remote -- inside the hot path every remote in the game goes through.
 		elseif TrapDisabler and TrapDisabler.Enabled and TrapToggles[remoteName] and TrapToggles[remoteName].Enabled then
 			return {SendToServer = function() end}
-		elseif remoteName == 'SwordSwingMiss' and vape.Modules and vape.Modules.NoClickDelay and vape.Modules.NoClickDelay.Enabled then
+		elseif remoteName == 'SwordSwingMiss' and cakeware.Modules and cakeware.Modules.NoClickDelay and cakeware.Modules.NoClickDelay.Enabled then
 			return {SendToServer = function() end}
-		elseif remoteName == remotes.EquipItem and shared.CatvapeDeveloper then
+		elseif remoteName == remotes.EquipItem and shared.CakewareEquipDebug then
 			-- Developer trace for equips that bypass switchItem. Every method is forwarded
 			-- to the real object with the real self; only the three that send are logged,
 			-- and a request switchItem has just logged is not logged twice.
@@ -3404,7 +3404,7 @@ callWithThreadFix(function()
 				hitNormal = Vector3.FromNormalId(Enum.NormalId.Top)
 			}):andThen(function(result)
 				-- The answer can land after a reinject tore this session down (bedwars emptied).
-				if vape.Loaded == nil or not bedwars.BlockController then return end
+				if cakeware.Loaded == nil or not bedwars.BlockController then return end
 				if result then
 					--[[ The server would not take a hit there: stop coming back to it. ]]
 					if pin and pin.cell == dpos and (result == 'cancelled' or result == 'failed') then
@@ -3469,9 +3469,9 @@ callWithThreadFix(function()
 		invFireQueued = false
 		local amount = pendingAmount
 		pendingAmount = false
-		vapeEvents.InventoryChanged:Fire()
+		cakewareEvents.InventoryChanged:Fire()
 		if amount then
-			vapeEvents.InventoryAmountChanged:Fire()
+			cakewareEvents.InventoryAmountChanged:Fire()
 		end
 	end
 
@@ -3535,33 +3535,33 @@ callWithThreadFix(function()
 	-- Developer trace: every change to what the character is actually holding, whoever
 	-- made it. A swap logged here with no switchItem or EquipItem line just before it did
 	-- not come from a request this client sent.
-	if shared.CatvapeDeveloper then
+	if shared.CakewareEquipDebug then
 		local function watchHand(char)
 			local handInv = char:WaitForChild('HandInvItem', 10)
 			if not handInv then return end
-			vape:Clean(handInv:GetPropertyChangedSignal('Value'):Connect(function()
+			cakeware:Clean(handInv:GetPropertyChangedSignal('Value'):Connect(function()
 				local tool = handInv.Value
-				print(string.format('[catvape equip] t=%.3f hand changed -> %s',
+				print(string.format('[cakeware equip] t=%.3f hand changed -> %s',
 					os.clock(), tool and tool.Name or 'nothing'))
 			end))
 		end
 		if lplr.Character then task.spawn(watchHand, lplr.Character) end
-		vape:Clean(lplr.CharacterAdded:Connect(watchHand))
+		cakeware:Clean(lplr.CharacterAdded:Connect(watchHand))
 	end
 	updateStore(bedwars.Store:getState(), {})
 	
 	for _, event in {'MatchEndEvent', 'EntityDeathEvent', 'BedwarsBedBreak', 'BalloonPopped', 'AngelProgress', 'GrapplingHookFunctions'} do
-		if not vape.Connections then return end
+		if not cakeware.Connections then return end
 		bedwars.Client:WaitFor(event):andThen(function(connection)
-			vape:Clean(connection:Connect(function(...)
-				vapeEvents[event]:Fire(...)
+			cakeware:Clean(connection:Connect(function(...)
+				cakewareEvents[event]:Fire(...)
 			end))
 		end)
 	end
 	
 	-- Named rather than picked out with select, which walks the arguments again for every field.
-	vape:Clean(bedwars.ZapNetworking.EntityDamageEventZap.On(function(entityInstance, damage, damageType, fromPosition, fromEntity, knockbackMultiplier, knockbackId, attackData, ...)
-		vapeEvents.EntityDamageEvent:Fire({
+	cakeware:Clean(bedwars.ZapNetworking.EntityDamageEventZap.On(function(entityInstance, damage, damageType, fromPosition, fromEntity, knockbackMultiplier, knockbackId, attackData, ...)
+		cakewareEvents.EntityDamageEvent:Fire({
 			entityInstance = entityInstance,
 			damage = damage,
 			damageType = damageType,
@@ -3578,7 +3578,7 @@ callWithThreadFix(function()
 	-- Keep confirmed Killaura telemetry at the normalized damage-event seam. The
 	-- universal overlay can be enabled before this adapter finishes loading, so it
 	-- must not depend on discovering this event from its own callback.
-	vape:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
+	cakeware:Clean(cakewareEvents.EntityDamageEvent.Event:Connect(function(damageTable)
 		if damageTable and damageTable.fromEntity == lplr.Character and damageTable.entityInstance then
 			entitylib.Performance:RecordKillauraHit(damageTable.entityInstance, os.clock())
 		end
@@ -3614,7 +3614,7 @@ local tr = {}
 	end
 
 	--[[ optimized ZapNetworking hook ]]
-	vape:Clean(bedwars.ZapNetworking.ProjectileLaunchZap.On(function(origin, projectileType, tool, shooter)
+	cakeware:Clean(bedwars.ZapNetworking.ProjectileLaunchZap.On(function(origin, projectileType, tool, shooter)
 		local launchedAt = os.clock()
 		local shooterPosition, shooterVelocity
 		pcall(function()
@@ -3636,7 +3636,7 @@ local tr = {}
 					if isTrackedProjectile(obj.Name) then
 						local root = obj:FindFirstChildWhichIsA("BasePart")
 						if root and (root.Position - origin).Magnitude < 25 then
-							vapeEvents.ProjectileFired:Fire({
+							cakewareEvents.ProjectileFired:Fire({
 								origin = origin,
 								projectile = obj,
 								tool = tool,
@@ -3654,12 +3654,12 @@ local tr = {}
 	end))
 
 	local projectileNames = {arrow = true, snowball = true}
-	vape:Clean(workspace.ChildAdded:Connect(function(child)
+	cakeware:Clean(workspace.ChildAdded:Connect(function(child)
 		if projectileNames[child.Name:lower()] then
 			task.defer(function()
 				local root = child:FindFirstChildWhichIsA("BasePart")
 				if root then
-					vapeEvents.ProjectileFired:Fire({
+					cakewareEvents.ProjectileFired:Fire({
 						origin = root.Position,
 						projectile = child,
 						tool = nil,
@@ -3675,14 +3675,14 @@ local tr = {}
 	end))
 	
 	for _, event in {'PlaceBlockEvent', 'BreakBlockEvent'} do
-		vape:Clean(bedwars.ZapNetworking[event..'Zap'].On(function(...)
+		cakeware:Clean(bedwars.ZapNetworking[event..'Zap'].On(function(...)
 			local data = {
 				blockRef = {
 					blockPosition = ...,
 				},
 				player = select(5, ...)
 			}
-			vapeEvents[event]:Fire(data)
+			cakewareEvents[event]:Fire(data)
 		end))
 	end
 
@@ -3694,7 +3694,7 @@ local tr = {}
 		uninject left them live and mutating tables the rest of the script had let go of, and a
 		reinject in the same server (the Reinject button, a profile reset, a config sync) simply
 		added another set on top. Every other collection() call site in this file and in
-		bedwars.lua passes the module that owns it; these are file-level, so they belong to vape
+		bedwars.lua passes the module that owns it; these are file-level, so they belong to cakeware
 		itself, which is what its Clean list is for.
 	]]
 	--[[ Every block in the map, which is tens of thousands of entries once one has loaded. The
@@ -3704,7 +3704,7 @@ local tr = {}
 	into it. Everything that reads store.blocks only iterates it; none of it relies on the order.
 	The same index also keeps a block from being listed twice. ]]
 	local blockSlots = {}
-	store.blocks = collection('block', vape, function(tab, obj)
+	store.blocks = collection('block', cakeware, function(tab, obj)
 		if blockSlots[obj] then return end
 		local slot = #tab + 1
 		tab[slot] = obj
@@ -3722,10 +3722,10 @@ local tr = {}
 			blockSlots[moved] = slot
 		end
 	end)
-	vape:Clean(function()
+	cakeware:Clean(function()
 		table.clear(blockSlots)
 	end)
-	store.shop = collection({'BedwarsItemShop', 'TeamUpgradeShopkeeper'}, vape, function(tab, obj)
+	store.shop = collection({'BedwarsItemShop', 'TeamUpgradeShopkeeper'}, cakeware, function(tab, obj)
 		table.insert(tab, {
 			Id = obj.Name,
 			RootPart = obj,
@@ -3733,7 +3733,7 @@ local tr = {}
 			Upgrades = obj:HasTag('TeamUpgradeShopkeeper')
 		})
 	end)
-	store.enchant = collection({'enchant-table', 'broken-enchant-table'}, vape, nil, function(tab, obj, tag)
+	store.enchant = collection({'enchant-table', 'broken-enchant-table'}, cakeware, nil, function(tab, obj, tag)
 		if obj:HasTag('enchant-table') and tag == 'broken-enchant-table' then return end
 		obj = table.find(tab, obj)
 		if obj then
@@ -3761,26 +3761,26 @@ local tr = {}
 
 	task.spawn(function()
 		pcall(function()
-			repeat task.wait() until store.matchState ~= 0 or vape.Loaded == nil
-			if vape.Loaded == nil then return end
+			repeat task.wait() until store.matchState ~= 0 or cakeware.Loaded == nil
+			if cakeware.Loaded == nil then return end
 			mapname = workspace:WaitForChild('Map', 5):WaitForChild('Worlds', 5):GetChildren()[1].Name
 			mapname = string.gsub(string.split(mapname, '_')[2] or mapname, '-', '') or 'Blank'
 		end)
 	end)
 
-	vape:Clean(vapeEvents.BedwarsBedBreak.Event:Connect(function(bedTable)
+	cakeware:Clean(cakewareEvents.BedwarsBedBreak.Event:Connect(function(bedTable)
 		if bedTable.player and bedTable.player.UserId == lplr.UserId then
 			beds:Increment()
 		end
 	end))
 
-	vape:Clean(vapeEvents.MatchEndEvent.Event:Connect(function(winTable)
+	cakeware:Clean(cakewareEvents.MatchEndEvent.Event:Connect(function(winTable)
 		if (bedwars.Store:getState().Game.myTeam or {}).id == winTable.winningTeamId or lplr.Neutral then
 			wins:Increment()
 		end
 	end))
 
-	vape:Clean(vapeEvents.EntityDeathEvent.Event:Connect(function(deathTable)
+	cakeware:Clean(cakewareEvents.EntityDeathEvent.Event:Connect(function(deathTable)
 		local killer = svc.playersService:GetPlayerFromCharacter(deathTable.fromEntity)
 		local killed = svc.playersService:GetPlayerFromCharacter(deathTable.entityInstance)
 		if not killed or not killer then return end
@@ -3793,7 +3793,7 @@ local tr = {}
 	task.spawn(function()
 		local deadline = os.clock() + 60
 		local lastError = 'shop initialization has not completed'
-		while vape.Loaded ~= nil do
+		while cakeware.Loaded ~= nil do
 			local oldIdentity
 			local shop
 			local canSetIdentity = type(getthreadidentity) == 'function'
@@ -3819,13 +3819,13 @@ local tr = {}
 				local restored, restoreError = pcall(setthreadidentity, oldIdentity)
 				if not restored then
 					bufferCall('error', 'bedwars.shop.identity', tostring(restoreError))
-					if vape.Loaded ~= nil then
+					if cakeware.Loaded ~= nil then
 						notif('AutoBuy', 'Shop initialization could not restore thread identity.', 10, 'alert')
 					end
 					return
 				end
 			end
-			if vape.Loaded == nil then return end
+			if cakeware.Loaded == nil then return end
 			if ok then
 				bedwars.Shop = shop
 				bedwars.ShopItems = shop.ShopItems
@@ -3837,20 +3837,20 @@ local tr = {}
 			if os.clock() >= deadline then break end
 			task.wait(0.5)
 		end
-		if vape.Loaded == nil then return end
+		if cakeware.Loaded == nil then return end
 		bufferCall('error', 'bedwars.shop.initialize', lastError)
 		notif('AutoBuy', 'Shop initialization failed. Open the item shop and reinject; see the error log.', 10, 'alert')
 	end)
 
-	vape:Clean(function()
+	cakeware:Clean(function()
 		Client.Get = OldGet
 		bedwars.BlockController.isBlockBreakable = OldBreak
 		store.blockPlacer:disable()
-		for _, v in vapeEvents do
+		for _, v in cakewareEvents do
 			v:Destroy()
 		end
 		table.clear(store.blockPlacer)
-		table.clear(vapeEvents)
+		table.clear(cakewareEvents)
 		table.clear(bedwars)
 		table.clear(store)
 		table.clear(sides)
@@ -3919,7 +3919,7 @@ end)
 		stopEmote()
 
 		if not entitylib.isAlive then
-			notif('Catvape', 'You have to be alive to play an emote.', 3)
+			notif('cakeware', 'u need to be alive to use an emote', 3)
 			return
 		end
 
@@ -3932,7 +3932,7 @@ end)
 		template = template and template:FindFirstChild('Effects')
 		template = template and template:FindFirstChild('NightmareEmote')
 		if not template then
-			notif('Catvape', 'This place has no NightmareEmote effect to play.', 5)
+			notif('cakeware', 'this game doesnt have NightmareEmote', 5)
 			return
 		end
 
@@ -3954,7 +3954,7 @@ end)
 		stopEmote never gets to run. ]]
 		pcall(function()
 			sound = Instance.new('Sound')
-			sound.Name = 'CatvapeNightmareEmote'
+			sound.Name = 'CakewareNightmareEmote'
 			sound.SoundId = 'rbxassetid://9188182911'
 			sound.Looped = true
 			sound.Volume = 0.5
@@ -4319,7 +4319,7 @@ local GroundWatcher = {
 }
 -- ===================== bedwars modules =====================
 -- >>> MODULE:TestFly (bedwars:6086-6145)
-	TestFly = vape.Categories.Blatant:CreateModule({
+	TestFly = cakeware.Categories.Blatant:CreateModule({
 		Name = 'TestFly',
 		Function = function(callback)
 			frictionTable.TestFly = callback or nil
@@ -4381,7 +4381,7 @@ local GroundWatcher = {
 	})
 -- >>> MODULE:SafeWalk (bedwars:6528-6573)
 	local SafeWalk
-	SafeWalk = vape.Categories.World:CreateModule({
+	SafeWalk = cakeware.Categories.World:CreateModule({
 		Name = 'SafeWalk',
 		Tab = 'Move',
 		Function = function(callback)
@@ -4428,7 +4428,7 @@ local GroundWatcher = {
 		Tooltip = 'Prevents you from walking off ledges.'
 	})
 -- >>> MODULE:AutoSuffocate (bedwars:10105-10153)
-	AutoSuffocate = vape.Categories.World:CreateModule({
+	AutoSuffocate = cakeware.Categories.World:CreateModule({
 		Name = 'AutoSuffocate',
 		Function = function(callback)
 			if callback then
@@ -4478,7 +4478,7 @@ local GroundWatcher = {
 		Tooltip = 'Boxes in nearby players who are already half walled in.\nUses the block you hold, or your wool if allowed.'
 	})
 -- >>> MODULE:Schematica (bedwars:11465-11498)
-	Schematica = vape.Categories.World:CreateModule({
+	Schematica = cakeware.Categories.World:CreateModule({
 		Name = 'Schematica',
 		Function = function(callback)
 			if callback then
@@ -4513,7 +4513,7 @@ local GroundWatcher = {
 		Tooltip = 'Saves your builds to a file and rebuilds them for you.\nShows a see-through preview while it places the blocks.'
 	})
 -- >>> MODULE:HideNametag (bedwars:14734-14754)
-	HideNametag = vape.Categories.Utility:CreateModule({
+	HideNametag = cakeware.Categories.Utility:CreateModule({
 		Name = 'HideNametag',
 		Tab = 'Visual',
 		Function = function(callback)
@@ -4535,7 +4535,7 @@ local GroundWatcher = {
 		Tooltip = 'Hides the nametag over your own head.'
 	})
 -- >>> MODULE:NightmareEmote (bedwars:4559-4578)
-	NightmareEmote = vape.Categories.Utility:CreateModule({
+	NightmareEmote = cakeware.Categories.Utility:CreateModule({
 		Name = 'NightmareEmote',
 		Tab = 'Visual',
 		Function = function(callback)
@@ -4578,7 +4578,7 @@ run(function()
 		end
 		if ent.NPC then return true end
 		if isFriend(ent.Player) then return false end
-		if vape.Categories.Main.Options['Teams by server'].Enabled then
+		if cakeware.Categories.Main.Options['Teams by server'].Enabled then
 			if not lplr.Team then return true end
 			if not ent.Player.Team then return true end
 			if ent.Player.Team ~= lplr.Team then return true end
@@ -4590,27 +4590,27 @@ run(function()
 
 	entitylib.getEntityColor = function(ent)
 		ent = ent.Player
-		if not (ent and vape.Categories.Main.Options['Use team color'].Enabled) then return end
+		if not (ent and cakeware.Categories.Main.Options['Use team color'].Enabled) then return end
 		if isFriend(ent, true) then
-			return Color3.fromHSV(vape.Categories.Friends.Options['Friends color'].Hue, vape.Categories.Friends.Options['Friends color'].Sat, vape.Categories.Friends.Options['Friends color'].Value)
+			return Color3.fromHSV(cakeware.Categories.Friends.Options['Friends color'].Hue, cakeware.Categories.Friends.Options['Friends color'].Sat, cakeware.Categories.Friends.Options['Friends color'].Value)
 		end
 		return tostring(ent.TeamColor) ~= 'White' and ent.TeamColor.Color or nil
 	end
 
-	vape:Clean(function()
+	cakeware:Clean(function()
 		entitylib.kill()
 		entitylib = nil
 	end)
-	vape:Clean(vape.Categories.Friends.Update.Event:Connect(function()
+	cakeware:Clean(cakeware.Categories.Friends.Update.Event:Connect(function()
 		targetStateCacheDirty = true
 		entitylib.refresh()
 	end))
-	vape:Clean(vape.Categories.Targets.Update.Event:Connect(function()
+	cakeware:Clean(cakeware.Categories.Targets.Update.Event:Connect(function()
 		targetStateCacheDirty = true
 		entitylib.refresh()
 	end))
-	vape:Clean(entitylib.Events.LocalAdded:Connect(updateVelocity))
-	vape:Clean(workspace:GetPropertyChangedSignal('CurrentCamera'):Connect(function()
+	cakeware:Clean(entitylib.Events.LocalAdded:Connect(updateVelocity))
+	cakeware:Clean(workspace:GetPropertyChangedSignal('CurrentCamera'):Connect(function()
 		gameCamera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera')
 	end))
 end)
@@ -4634,7 +4634,7 @@ end
 function loaderStyle.text(label, role)
 	label.TextColor3 = loaderStyle.Text
 	label.TextStrokeTransparency = 1
-	local fonts = vape.Libraries.fonts
+	local fonts = cakeware.Libraries.fonts
 	if fonts and fonts.track then
 		fonts.track(label, role or 'Medium')
 	end
@@ -4674,8 +4674,8 @@ local targetStateCacheDirty = true
 local function rebuildTargetStateCaches()
 	table.clear(friendNames)
 	table.clear(targetNames)
-	local friends = vape.Categories.Friends
-	local targets = vape.Categories.Targets
+	local friends = cakeware.Categories.Friends
+	local targets = cakeware.Categories.Targets
 	if friends and friends.ListEnabled then
 		for _, name in friends.ListEnabled do
 			friendNames[name] = true
@@ -4739,10 +4739,10 @@ end
 -- >>> dep:isFriend (universal:265-275)
 local function isFriend(plr, recolor)
 	ensureTargetStateCaches()
-	if vape.Categories.Friends.Options['Use friends'].Enabled then
+	if cakeware.Categories.Friends.Options['Use friends'].Enabled then
 		local friend = friendNames[plr.Name] and true
 		if recolor then
-			friend = friend and vape.Categories.Friends.Options['Recolor visuals'].Enabled
+			friend = friend and cakeware.Categories.Friends.Options['Recolor visuals'].Enabled
 		end
 		return friend
 	end
@@ -4940,12 +4940,12 @@ end
 sph.visited, sph.attempted, sph.tpSwitch = {}, {}, false
 -- >>> dep:sph.serverHop (universal:457-486)
 function sph.serverHop(pointer, filter)
-	sph.visited = shared.vapeserverhoplist and shared.vapeserverhoplist:split('/') or {}
+	sph.visited = shared.cakewareserverhoplist and shared.cakewareserverhoplist:split('/') or {}
 	if not table.find(sph.visited, game.JobId) then
 		table.insert(sph.visited, game.JobId)
 	end
 	if not pointer then
-		notif('Catvape', 'Searching for an available server.', 2)
+		notif('cakeware', 'looking for a server', 2)
 	end
 
 	local data = sph.getServerPage(pointer, filter)
@@ -4954,7 +4954,7 @@ function sph.serverHop(pointer, filter)
 			if tonumber(v.playing) < svc.playersService.MaxPlayers and not table.find(sph.visited, v.id) and not table.find(sph.attempted, v.id) then
 				table.insert(sph.attempted, v.id)
 
-				notif('Catvape', 'Found! Teleporting.', 5)
+				notif('cakeware', 'found one joining now', 5)
 				svc.teleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
 				return
 			end
@@ -4963,10 +4963,10 @@ function sph.serverHop(pointer, filter)
 		if data.nextPageCursor then
 			sph.serverHop(data.nextPageCursor, filter)
 		else
-			notif('Catvape', 'Failed to find an available server.', 5, 'warning')
+			notif('cakeware', 'no servers found', 5, 'warning')
 		end
 	else
-		notif('Catvape', 'Failed to grab servers. ('..(data and data.errors[1].message or 'no data')..')', 5, 'warning')
+		notif('cakeware', 'Failed to grab servers. ('..(data and data.errors[1].message or 'no data')..')', 5, 'warning')
 	end
 end
 -- >>> dep:Sort (universal:8035-8035)
@@ -5070,7 +5070,7 @@ local chair = {}
 	function chair.chair.addMesh(ent, generation)
 		if generation and generation ~= chair.modelGeneration then return end
 		if not (tr.PlayerModel and tr.PlayerModel.Enabled) then return end
-		if vape.ThreadFix then 
+		if cakeware.ThreadFix then
 			setthreadidentity(8)
 		end
 		local root = ent.RootPart
@@ -5172,7 +5172,7 @@ local loaderStyle = {
 			end
 			return
 		end
-		local screenSize = vape.gui.AbsoluteSize
+		local screenSize = cakeware.gui.AbsoluteSize
 		local startVector = tr.StartPosition.Value == 'Mouse' and svc.inputService:GetMouseLocation() or Vector2.new(screenSize.X / 2, (tr.StartPosition.Value == 'Middle' and screenSize.Y / 2 or screenSize.Y))
 	
 		for ent, EntityTracer in Reference do
@@ -5223,7 +5223,7 @@ local loaderStyle = {
 -- >>> dep:Removed (universal:4680-4695)
 	local function Removed(ent)
 		if Reference[ent] then
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			if type(Reference[ent]) == 'table' then
@@ -5246,7 +5246,7 @@ local loaderStyle = {
 		if not Targets.Players.Enabled and ent.Player then return end
 		if not Targets.NPCs.Enabled and ent.NPC then return end
 		if esp.Teammates.Enabled and (not ent.Targetable) and (not ent.Friend) then return end
-		if vape.ThreadFix then
+		if cakeware.ThreadFix then
 			setthreadidentity(8)
 		end
 	
@@ -5457,11 +5457,11 @@ local loaderStyle = {
 	end
 -- >>> dep:clickGuiOpen (universal:288-296)
 local function clickGuiOpen()
-	local open = vape.ClickGuiOpen
+	local open = cakeware.ClickGuiOpen
 	if open ~= nil then return open == true end
-	if vape.ThreadFix then pcall(setthreadidentity, 8) end
+	if cakeware.ThreadFix then pcall(setthreadidentity, 8) end
 	local ok, visible = pcall(function()
-		return vape.gui.ScaledGui.ClickGui.Visible
+		return cakeware.gui.ScaledGui.ClickGui.Visible
 	end)
 	return ok and visible == true
 end
@@ -5525,7 +5525,7 @@ end
 		end
 		local EntityESP = Reference[ent]
 		if EntityESP and EntityESP.Text then
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			local text = nameText(ent)
@@ -5539,7 +5539,7 @@ end
 		esp.LastHealth[ent] = nil
 		esp.HurtAt[ent] = nil
 		if EntityESP then
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			Reference[ent] = nil
@@ -5660,7 +5660,7 @@ end
 	esp.ESPAdded = {
 		Drawing2D = function(ent)
 			if not passes(ent) then return end
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			local EntityESP = {}
@@ -5685,7 +5685,7 @@ end
 		end,
 		Drawing3D = function(ent)
 			if not passes(ent) then return end
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			local EntityESP = {Lines = {}, Faces = {}}
@@ -5708,7 +5708,7 @@ end
 		end,
 		DrawingSkeleton = function(ent)
 			if not passes(ent) then return end
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
 			local EntityESP = {Lines = {}}
@@ -5878,7 +5878,7 @@ local Spider = {Enabled = false}
 	end
 -- >>> dep:heldByAutoWin (universal:3389-3392)
 	function ph.heldByAutoWin()
-		local autoWin = vape.Modules.AutoWin
+		local autoWin = cakeware.Modules.AutoWin
 		return autoWin ~= nil and autoWin.Enabled == true
 	end
 -- >>> dep:Phase (universal:145-145)
@@ -6080,7 +6080,7 @@ svc.inputService = cloneref(game:GetService('UserInputService'))
 	-- mv.Disabler (dep)
 -- >>> dep:notif (universal:377-379)
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 -- >>> dep:rakNetCheck (universal:386-393)
 local function rakNetCheck(module)
@@ -6115,7 +6115,7 @@ local lplr = svc.playersService.LocalPlayer
 	-- mv.AutoSend (dep)
 -- ===================== universal modules =====================
 -- >>> MODULE:Blink (universal:7790-7829)
-	mv.Blink = vape.Categories.Utility:CreateModule({
+	mv.Blink = cakeware.Categories.Utility:CreateModule({
 		Name = 'Blink',
 		ExtraText = function()
 			return Type and (Type.Value == 'All' and 'All' or 'Movement') or nil
@@ -6156,7 +6156,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Freezes you in place for others, then jumps you ahead.\nCan hold back your actions too, and catch up at set intervals.'
 	})
 -- >>> MODULE:Desync (universal:2111-2135)
-	mv.Desync = vape.Categories.Blatant:CreateModule({
+	mv.Desync = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Desync',
 		Function = function(callback)
 			if callback then
@@ -6182,7 +6182,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Hides your real position from other players.'
 	})
 -- >>> MODULE:Disabler (universal:7981-7992)
-	mv.Disabler = vape.Categories.Utility:CreateModule({
+	mv.Disabler = cakeware.Categories.Utility:CreateModule({
 		Name = 'Disabler',
 		Function = function(callback)
 			if callback then
@@ -6195,7 +6195,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Makes movement modules work more reliably.'
 	})
 -- >>> MODULE:HighJump (universal:2533-2556)
-	mv.HighJump = vape.Categories.Blatant:CreateModule({
+	mv.HighJump = cakeware.Categories.Blatant:CreateModule({
 		Name = 'HighJump',
 		Function = function(callback)
 			if callback then
@@ -6220,7 +6220,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you jump much higher than normal.\nBoosts one jump then turns off, or every jump while you hold Space.'
 	})
 -- >>> MODULE:Invisible (universal:2657-2707)
-	mv.Invisible = vape.Categories.Blatant:CreateModule({
+	mv.Invisible = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Invisible',
 		Function = function(callback)
 			if callback then
@@ -6275,7 +6275,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Turns you invisible.'
 	})
 -- >>> MODULE:Jesus (universal:2715-2744)
-	mv.Jesus = vape.Categories.Blatant:CreateModule({
+	mv.Jesus = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Jesus',
 		Function = function(callback)
 			if callback then
@@ -6306,7 +6306,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you walk on water as if it were solid ground.'
 	})
 -- >>> MODULE:MouseTP (universal:3214-3276)
-	mv.MouseTP = vape.Categories.Blatant:CreateModule({
+	mv.MouseTP = cakeware.Categories.Blatant:CreateModule({
 		Name = 'MouseTP',
 		Function = function(callback)
 			if callback then
@@ -6370,7 +6370,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Teleports you to the spot, player or waypoint you point at.\nGo there instantly, or glide over in steps.'
 	})
 -- >>> MODULE:Phase (universal:3460-3486)
-	Phase = vape.Categories.Blatant:CreateModule({
+	Phase = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Phase',
 		ExtraText = function()
 			return Mode and Mode.Value or nil
@@ -6398,7 +6398,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you walk through walls.\nChoose how it gets you through and the thickest wall it will pass.'
 	})
 -- >>> MODULE:Spider (universal:3706-3785)
-	Spider = vape.Categories.Blatant:CreateModule({
+	Spider = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Spider',
 		ExtraText = function()
 			return Mode and Mode.Value or nil
@@ -6409,12 +6409,12 @@ local lplr = svc.playersService.LocalPlayer
 					mv.Truss.Parent = gameCamera
 				end
 
-				--[[ A reinject empties the old vape table; a loop that outlived its session
+				--[[ A reinject empties the old cakeware table; a loop that outlived its session
 				(started again by AutoWin mid-unload) stops itself instead of erroring every
 				physics step. ]]
 				local loop
 				loop = svc.runService.PreSimulation:Connect(function(dt)
-					if vape.Loaded == nil then
+					if cakeware.Loaded == nil then
 						loop:Disconnect()
 						return
 					end
@@ -6479,7 +6479,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you climb straight up walls.\nWalk into a wall to climb it; set the climbing style and speed.'
 	})
 -- >>> MODULE:SpinBot (universal:3833-3865)
-	mv.SpinBot = vape.Categories.Blatant:CreateModule({
+	mv.SpinBot = cakeware.Categories.Blatant:CreateModule({
 		Name = 'SpinBot',
 		Function = function(callback)
 			if callback then
@@ -6513,7 +6513,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Makes your character spin around in circles.\nSet the spin speed and which ways it turns.'
 	})
 -- >>> MODULE:Swim (universal:3896-3924)
-	mv.Swim = vape.Categories.Blatant:CreateModule({
+	mv.Swim = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Swim',
 		Function = function(callback)
 			if callback then
@@ -6544,7 +6544,7 @@ local lplr = svc.playersService.LocalPlayer
 	})
 -- >>> MODULE:TargetStrafe (universal:3942-4037)
 	local TargetStrafe
-	TargetStrafe = vape.Categories.Blatant:CreateModule({
+	TargetStrafe = cakeware.Categories.Blatant:CreateModule({
 		Name = 'TargetStrafe',
 		ExtraText = function()
 			return mv.StrafeRange and tostring(mv.StrafeRange.Value) or nil
@@ -6563,7 +6563,7 @@ local lplr = svc.playersService.LocalPlayer
 				end
 				local state = {Active = true, Previous = old}
 				current = state
-				local flymod, ang, oldent = vape.Modules.Fly or {Enabled = false}
+				local flymod, ang, oldent = cakeware.Modules.Fly or {Enabled = false}
 				state.Hook = function(self, vec, face)
 					-- Off, or uninjected (entitylib is cleared then): pass the movement straight on.
 					if not state.Active or entitylib == nil then
@@ -6641,7 +6641,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Circles you around the nearest enemy while you move.\nSet how far it looks and how wide it circles. Hold S to stop.'
 	})
 -- >>> MODULE:Timer (universal:4073-4093)
-	mv.Timer = vape.Categories.Blatant:CreateModule({
+	mv.Timer = cakeware.Categories.Blatant:CreateModule({
 		Name = 'Timer',
 		ExtraText = function()
 			return Value and Value.Value..'x' or nil
@@ -6663,7 +6663,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Speeds up your character, as if the game ran faster.\nSet how many times faster, up to 3x.'
 	})
 -- >>> MODULE:Gravity (universal:8316-8354)
-	Gravity = vape.Categories.World:CreateModule({
+	Gravity = cakeware.Categories.World:CreateModule({
 		Name = 'Gravity',
 		Tab = 'Move',
 		ExtraText = function()
@@ -6703,7 +6703,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lowers gravity so you fall more slowly.\nApply it to the whole game or just to your own character.'
 	})
 -- >>> MODULE:Freecam (universal:8235-8298)
-	mv.Freecam = vape.Categories.World:CreateModule({
+	mv.Freecam = cakeware.Categories.World:CreateModule({
 		Name = 'Freecam',
 		Tab = 'Visual',
 		Function = function(callback)
@@ -6768,7 +6768,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you fly your camera around freely.\nMove with WASD, E and Q, and hold Shift to slow down.'
 	})
 -- >>> MODULE:Parkour (universal:8378-8396)
-	mv.Parkour = vape.Categories.World:CreateModule({
+	mv.Parkour = cakeware.Categories.World:CreateModule({
 		Name = 'Parkour',
 		Tab = 'Move',
 		Function = function(callback)
@@ -6788,7 +6788,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Jumps for you automatically as you run off an edge.'
 	})
 -- >>> MODULE:Xray (universal:8469-8494)
-	mv.Xray = vape.Categories.World:CreateModule({
+	mv.Xray = cakeware.Categories.World:CreateModule({
 		Name = 'Xray',
 		Tab = 'Visual',
 		Function = function(callback)
@@ -6815,7 +6815,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Makes the world see-through so you can look past walls.\nParts named in the list stay solid.'
 	})
 -- >>> MODULE:ESP (universal:5292-5334)
-	esp.ESP = vape.Categories.Render:CreateModule({
+	esp.ESP = cakeware.Categories.Render:CreateModule({
 		Name = 'ESP',
 		DisplayName = 'Player ESP',
 		Function = function(callback)
@@ -6859,7 +6859,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Shows boxes around other players, even through walls.\nChoose 2D, 3D or skeleton, with names, health bars and colors.'
 	})
 -- >>> MODULE:Chams (universal:4697-4751)
-	esp.Chams = vape.Categories.Render:CreateModule({
+	esp.Chams = cakeware.Categories.Render:CreateModule({
 		Name = 'Chams',
 		Function = function(callback)
 			if callback then
@@ -6870,7 +6870,7 @@ local lplr = svc.playersService.LocalPlayer
 					end
 					Added(ent)
 				end))
-				esp.Chams:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+				esp.Chams:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 					for i, v in Reference do
 						local color = entitylib.getEntityColor(i) or Color3.fromHSV(FillColor.Hue, FillColor.Sat, FillColor.Value)
 						if type(v) == 'table' then
@@ -6881,18 +6881,18 @@ local lplr = svc.playersService.LocalPlayer
 					end
 				end))
 				-- the folder leaves the gui while the menu is open, so its chams stop drawing
-				if vape.ThreadFix then
+				if cakeware.ThreadFix then
 					setthreadidentity(8)
 				end
-				local scaled = vape.gui:FindFirstChild('ScaledGui')
+				local scaled = cakeware.gui:FindFirstChild('ScaledGui')
 				local clickGui = scaled and scaled:FindFirstChild('ClickGui')
 				if clickGui then
-					esp.Folder.Parent = (not clickGui.Visible) and vape.gui or nil
+					esp.Folder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					esp.Chams:Clean(clickGui:GetPropertyChangedSignal('Visible'):Connect(function()
-						if vape.ThreadFix then
+						if cakeware.ThreadFix then
 							setthreadidentity(8)
 						end
-						esp.Folder.Parent = (not clickGui.Visible) and vape.gui or nil
+						esp.Folder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					end))
 				end
 	
@@ -6906,16 +6906,16 @@ local lplr = svc.playersService.LocalPlayer
 				for i in Reference do
 					Removed(i)
 				end
-				if vape.ThreadFix then
+				if cakeware.ThreadFix then
 					setthreadidentity(8)
 				end
-				esp.Folder.Parent = vape.gui
+				esp.Folder.Parent = cakeware.gui
 			end
 		end,
 		Tooltip = 'Colors other players so you can see them through walls.\nChoose a glow or box style, its colors and transparency.'
 	})
 -- >>> MODULE:Tracers (universal:7224-7252)
-	tr.Tracers = vape.Categories.Render:CreateModule({
+	tr.Tracers = cakeware.Categories.Render:CreateModule({
 		Name = 'Tracers',
 		Function = function(callback)
 			if callback then
@@ -6932,7 +6932,7 @@ local lplr = svc.playersService.LocalPlayer
 					end
 					Added(ent)
 				end))
-				tr.Tracers:Clean(vape.Categories.Friends.ColorUpdate.Event:Connect(function()
+				tr.Tracers:Clean(cakeware.Categories.Friends.ColorUpdate.Event:Connect(function()
 					tr.ColorFunc(Color.Hue, Color.Sat, Color.Value)
 				end))
 				tr.Tracers:Clean(svc.runService.RenderStepped:Connect(tr.Loop))
@@ -6945,28 +6945,28 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Draws lines from your screen to other players.\nSet where lines start and end, colors, distance limits and off-screen lines.'
 	})
 -- >>> MODULE:Waypoints (universal:7352-7414)
-	tr.Waypoints = vape.Categories.Render:CreateModule({
+	tr.Waypoints = cakeware.Categories.Render:CreateModule({
 		Name = 'Waypoints',
 		Function = function(callback)
-			--[[ The waypoints live in Catvape's GUI (CoreGui or gethui wherever the identity
+			--[[ The waypoints live in cakeware's GUI (CoreGui or gethui wherever the identity
 			can be raised), and this thread does not carry that identity; both ways, since
 			switching off clears the folder. Each point is built whole and then parented, so an
 			entry that is not 'x, y, z/name' costs itself rather than every point after it. ]]
 			-- Guarded: a bare setthreadidentity(8) throws on an executor capped below 8.
-			if vape.ThreadFix and not pcall(setthreadidentity, 8) then
+			if cakeware.ThreadFix and not pcall(setthreadidentity, 8) then
 				pcall(setthreadidentity, 7)
 			end
 			if callback then
 				-- the folder leaves the gui while the menu is open, so its points stop drawing
-				local scaled = vape.gui:FindFirstChild('ScaledGui')
+				local scaled = cakeware.gui:FindFirstChild('ScaledGui')
 				local clickGui = scaled and scaled:FindFirstChild('ClickGui')
 				if clickGui then
-					WaypointFolder.Parent = (not clickGui.Visible) and vape.gui or nil
+					WaypointFolder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					tr.Waypoints:Clean(clickGui:GetPropertyChangedSignal('Visible'):Connect(function()
-						if vape.ThreadFix and not pcall(setthreadidentity, 8) then
+						if cakeware.ThreadFix and not pcall(setthreadidentity, 8) then
 							pcall(setthreadidentity, 7)
 						end
-						WaypointFolder.Parent = (not clickGui.Visible) and vape.gui or nil
+						WaypointFolder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					end))
 				end
 				for _, v in List.ListEnabled do
@@ -7003,13 +7003,13 @@ local lplr = svc.playersService.LocalPlayer
 				end
 			else
 				WaypointFolder:ClearAllChildren()
-				WaypointFolder.Parent = vape.gui
+				WaypointFolder.Parent = cakeware.gui
 			end
 		end,
 		Tooltip = 'Shows named markers at spots in the world you save.\nAdd points by position or where you stand, and style their labels.'
 	})
 -- >>> MODULE:Arrows (universal:4458-4483)
-	tr.Arrows = vape.Categories.Render:CreateModule({
+	tr.Arrows = cakeware.Categories.Render:CreateModule({
 		Name = 'Arrows',
 		DisplayName = 'Pointers',
 		Function = function(callback)
@@ -7036,7 +7036,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Draws pointers around your crosshair towards other players.\nThe closest one is red; set range, size, style and colors.'
 	})
 -- >>> MODULE:Search (universal:6571-6616)
-	tr.Search = vape.Categories.Render:CreateModule({
+	tr.Search = cakeware.Categories.Render:CreateModule({
 		Name = 'Search',
 		Function = function(callback)
 			if callback then
@@ -7057,33 +7057,33 @@ local lplr = svc.playersService.LocalPlayer
 					end
 				end
 				-- the folder leaves the gui while the menu is open, so its boxes stop drawing
-				if vape.ThreadFix then
+				if cakeware.ThreadFix then
 					setthreadidentity(8)
 				end
-				local scaled = vape.gui:FindFirstChild('ScaledGui')
+				local scaled = cakeware.gui:FindFirstChild('ScaledGui')
 				local clickGui = scaled and scaled:FindFirstChild('ClickGui')
 				if clickGui then
-					esp.Folder.Parent = (not clickGui.Visible) and vape.gui or nil
+					esp.Folder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					tr.Search:Clean(clickGui:GetPropertyChangedSignal('Visible'):Connect(function()
-						if vape.ThreadFix then
+						if cakeware.ThreadFix then
 							setthreadidentity(8)
 						end
-						esp.Folder.Parent = (not clickGui.Visible) and vape.gui or nil
+						esp.Folder.Parent = (not clickGui.Visible) and cakeware.gui or nil
 					end))
 				end
 			else
 			esp.Folder:ClearAllChildren()
-			if vape.ThreadFix then
+			if cakeware.ThreadFix then
 				setthreadidentity(8)
 			end
-			esp.Folder.Parent = vape.gui
+			esp.Folder.Parent = cakeware.gui
 			table.clear(Reference)
 		end
 		end,
 		Tooltip = 'Shows boxes around parts you name, even through walls.\nAdd part names to the list and pick the box color and transparency.'
 	})
 -- >>> MODULE:PlayerModel (universal:6236-6275)
-	tr.PlayerModel = vape.Categories.Render:CreateModule({
+	tr.PlayerModel = cakeware.Categories.Render:CreateModule({
 		Name = 'PlayerModel',
 		Function = function(callback)
 			if callback then 
@@ -7124,12 +7124,12 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Puts a custom 3D model on other players.\nSet the mesh, texture, size and rotation; Local adds one to you too.'
 	})
 -- >>> MODULE:GamingChair (universal:5558-5762)
-	chair.GamingChair = vape.Categories.Render:CreateModule({
+	chair.GamingChair = cakeware.Categories.Render:CreateModule({
 		Name = 'GamingChair',
 		Function = function(callback)
 			generation = generation + (1)
 			if callback then
-				if vape.ThreadFix then
+				if cakeware.ThreadFix then
 					setthreadidentity(8)
 				end
 				chair.chair = Instance.new('MeshPart')
@@ -7141,12 +7141,12 @@ local lplr = svc.playersService.LocalPlayer
 				chair.chair.Material = Enum.Material.SmoothPlastic
 				chair.chair.Parent = workspace
 				chair.movingsound = Instance.new('Sound')
-				--[[ chair.movingsound.SoundId = downloadVapeAsset('vape/assets/ChairRolling.mp3') ]]
+				--[[ chair.movingsound.SoundId = downloadCakewareAsset('cakeware/assets/ChairRolling.mp3') ]]
 				chair.movingsound.Volume = 0.4
 				chair.movingsound.Looped = true
 				chair.movingsound.Parent = workspace
 				chair.flyingsound = Instance.new('Sound')
-				--[[ chair.flyingsound.SoundId = downloadVapeAsset('vape/assets/ChairFlying.mp3') ]]
+				--[[ chair.flyingsound.SoundId = downloadCakewareAsset('cakeware/assets/ChairFlying.mp3') ]]
 				chair.flyingsound.Volume = 0.4
 				chair.flyingsound.Looped = true
 				chair.flyingsound.Parent = workspace
@@ -7235,7 +7235,7 @@ local lplr = svc.playersService.LocalPlayer
 						chairfan.Velocity = Vector3.zero
 						chairfan.CFrame = chair.chair.CFrame * CFrame.new(0.047, -1.873, 0) * CFrame.Angles(0, math.rad(tick() * 180 % 360), math.rad(180))
 						local moving = entitylib.character.Humanoid:GetState() == Enum.HumanoidStateType.Running and entitylib.character.Humanoid.MoveDirection ~= Vector3.zero
-						local flying = vape.Modules.Fly and vape.Modules.Fly.Enabled or vape.Modules.LongJump and vape.Modules.LongJump.Enabled or vape.Modules.InfiniteFly and vape.Modules.InfiniteFly.Enabled
+						local flying = cakeware.Modules.Fly and cakeware.Modules.Fly.Enabled or cakeware.Modules.LongJump and cakeware.Modules.LongJump.Enabled or cakeware.Modules.InfiniteFly and cakeware.Modules.InfiniteFly.Enabled
 						if chair.movingsound.TimePosition > 1.9 then
 							chair.movingsound.TimePosition = 0.2
 						end
@@ -7330,7 +7330,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Sit in the best gaming chair known to mankind.\nIt rolls along with you and hovers while you fly.'
 	})
 -- >>> MODULE:Fullbright (universal:5495-5527)
-	Fullbright = vape.Categories.Render:CreateModule({
+	Fullbright = cakeware.Categories.Render:CreateModule({
 		Name = 'Fullbright',
 		Function = function(callback)
 			generation = generation + (1)
@@ -7364,7 +7364,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lights up the world so dark areas are easy to see.\nBrighten the whole map, or carry a light around with you.'
 	})
 -- >>> MODULE:ZoomUnlocker (universal:10288-10308)
-	zoom.ZoomUnlocker = vape.Categories.Utility:CreateModule({
+	zoom.ZoomUnlocker = cakeware.Categories.Utility:CreateModule({
 		Name = 'ZoomUnlocker',
 		Tab = 'Visual',
 		Function = function(callback)
@@ -7386,7 +7386,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Lets you zoom your camera further out.'
 	})
 -- >>> MODULE:ServerHop (universal:8037-8046)
-	ServerHop = vape.Categories.Utility:CreateModule({
+	ServerHop = cakeware.Categories.Utility:CreateModule({
 		Name = 'ServerHop',
 		Function = function(callback)
 			if callback then
@@ -7397,7 +7397,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Moves you to a different server of this game.\nPrefer full or empty servers, or go back to the previous one.'
 	})
 -- >>> MODULE:anim.AutoRejoin (universal:7603-7617)
-	anim.AutoRejoin = vape.Categories.Utility:CreateModule({
+	anim.AutoRejoin = cakeware.Categories.Utility:CreateModule({
 		Name = 'AutoRejoin',
 		Function = function(callback)
 			if callback then
@@ -7413,7 +7413,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Automatically joins a new server when you get kicked.\nChoose whether it prefers full or empty servers.'
 	})
 -- >>> MODULE:anim.Rejoin (universal:8015-8030)
-	anim.Rejoin = vape.Categories.Utility:CreateModule({
+	anim.Rejoin = cakeware.Categories.Utility:CreateModule({
 		Name = 'Rejoin',
 		Function = function(callback)
 			if callback then
@@ -7430,7 +7430,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Rejoins the server you are in.'
 	})
 -- >>> MODULE:anim.AntiRagdoll (universal:7582-7596)
-	anim.AntiRagdoll = vape.Categories.Utility:CreateModule({
+	anim.AntiRagdoll = cakeware.Categories.Utility:CreateModule({
 		Name = 'AntiRagdoll',
 		Function = function(callback)
 			if entitylib.isAlive then
@@ -7446,7 +7446,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Stops you from getting knocked into a ragdoll.'
 	})
 -- >>> MODULE:anim.AnimationPlayer (universal:7518-7540)
-	anim.AnimationPlayer = vape.Categories.Utility:CreateModule({
+	anim.AnimationPlayer = cakeware.Categories.Utility:CreateModule({
 		Name = 'AnimationPlayer',
 		Function = function(callback)
 			if callback then
@@ -7470,7 +7470,7 @@ local lplr = svc.playersService.LocalPlayer
 		Tooltip = 'Plays an animation of your choosing.\nEnter an animation id, then set its speed and priority.'
 	})
 -- >>> MODULE:chat.ChatSpammer (universal:7867-7936)
-chat.ChatSpammer = vape.Categories.Utility:CreateModule({
+chat.ChatSpammer = cakeware.Categories.Utility:CreateModule({
 	Name = 'ChatSpammer',
 	Function = function(callback)
 		chat.spamGeneration = chat.spamGeneration + (1)
@@ -7541,7 +7541,7 @@ chat.ChatSpammer = vape.Categories.Utility:CreateModule({
 	Tooltip = 'Sends your chosen messages in chat over and over.\nSet the lines, random or in order, the delay, and hide the wait warning.'
 })
 -- >>> MODULE:PromptChanger (universal:7695-7738)
-	prompt.PromptChanger = vape.Categories.Utility:CreateModule({
+	prompt.PromptChanger = cakeware.Categories.Utility:CreateModule({
 		Name = 'PromptChanger',
 		Function = function(callback)
 			if callback then
@@ -7586,7 +7586,7 @@ chat.ChatSpammer = vape.Categories.Utility:CreateModule({
 		Tooltip = 'Lets you use interact prompts from further away and faster.\nSet the reach, and the hold time as a percent of normal.'
 	})
 -- >>> MODULE:MurderMystery (universal:8548-8583)
-	MurderMystery = vape.Categories.Minigames:CreateModule({
+	MurderMystery = cakeware.Categories.Minigames:CreateModule({
 		Name = 'MurderMystery',
 		Tab = 'Utility',
 		Function = function(callback)
@@ -7595,9 +7595,9 @@ chat.ChatSpammer = vape.Categories.Utility:CreateModule({
 	
 				entitylib.getEntityColor = function(ent)
 					ent = ent.Player
-					if not (ent and vape.Categories.Main.Options['Use team color'].Enabled) then return end
+					if not (ent and cakeware.Categories.Main.Options['Use team color'].Enabled) then return end
 					if isFriend(ent, true) then
-						return Color3.fromHSV(vape.Categories.Friends.Options['Friends color'].Hue, vape.Categories.Friends.Options['Friends color'].Sat, vape.Categories.Friends.Options['Friends color'].Value)
+						return Color3.fromHSV(cakeware.Categories.Friends.Options['Friends color'].Hue, cakeware.Categories.Friends.Options['Friends color'].Sat, cakeware.Categories.Friends.Options['Friends color'].Value)
 					end
 					return murderer == ent and Color3.new(1, 0.3, 0.3) or sheriff == ent and Color3.new(0, 0.5, 1) or nil
 				end

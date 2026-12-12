@@ -1,10 +1,10 @@
 --!nocheck
--- slop build - Vote Viewer (bedwars pre-match voting)
+-- cakeware Vote Viewer (bedwars pre-match voting)
 -- Transparent overlay on the game's voting UI: live counts + percentage bars
 -- per option, voter names when the game exposes them. Dismisses itself the
 -- moment the official non-transparent results reveal.
-local vape = shared.vape
-if not vape then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,7 +15,7 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] voteviewer error: " .. tostring(Err))
+			warn("[cakeware] voteviewer error: " .. tostring(Err))
 		end
 	end)
 end
@@ -146,7 +146,7 @@ run(function()
 		if Overlay then return end
 		local GuiParent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 		Overlay = Instance.new("ScreenGui")
-		Overlay.Name = "SlopVoteViewer"
+		Overlay.Name = "CakewareVoteViewer"
 		Overlay.ResetOnSpawn = false
 		Overlay.DisplayOrder = 40
 		pcall(function()
@@ -274,7 +274,7 @@ run(function()
 		OptionsFrame.Size = UDim2.fromOffset(230, 30 + Order * (BarHeight.Value + 26))
 	end
 
-	VoteViewer = vape.Categories.Render:CreateModule({
+	VoteViewer = cakeware.Categories.Render:CreateModule({
 		Name = "Vote Viewer",
 		Function = function(Callback: boolean)
 			if Callback then

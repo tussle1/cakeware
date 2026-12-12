@@ -1,12 +1,12 @@
 --!nocheck
--- slop build - Ghost Block Fix (bedwars) v2
+-- cakeware Ghost Block Fix (bedwars) v2
 -- Ghost blocks = placements your client predicted but the server refused.
 -- The tell: they have NO block data (server never assigned health attributes).
 -- Fast loop: verify ~0.3s after placement, re-send immediately, clear stubborn
 -- ghosts locally so they stop blocking movement.
-local vape = shared.vape
-if not vape then return end
-if shared.catvapesupported == false then return end
+local cakeware = shared.cakeware
+if not cakeware then return end
+if shared.cakewaresupported == false then return end
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -18,7 +18,7 @@ local run = function(func)
 	task.spawn(function()
 		local Ok, Err = pcall(func)
 		if not Ok then
-			warn("[slop] ghostfix error: " .. tostring(Err))
+			warn("[cakeware] ghostfix error: " .. tostring(Err))
 		end
 	end)
 end
@@ -90,13 +90,13 @@ run(function()
 		end)
 	end
 
-	GhostFix = vape.Categories.World:CreateModule({
+	GhostFix = cakeware.Categories.World:CreateModule({
 		Name = "Ghost Block Fix",
 		Function = function(Callback: boolean)
 			if Callback then
 				table.clear(Pending)
 				if not Resolve() then
-					vape:CreateNotification("Ghost Block Fix", "Controllers not ready yet - re-enable in a few seconds", 8, "warning")
+					cakeware:CreateNotification("Ghost Block Fix", "Controllers not ready yet - re-enable in a few seconds", 8, "warning")
 					GhostFix:Toggle()
 					return
 				end

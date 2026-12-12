@@ -3,13 +3,13 @@ if table.find({"Solara", "Xeno"}, ({identifyexecutor()})[1]) then
 end
 local Run = function(Func: () -> ())
     xpcall(Func, function(Message)
-        warn(`[catvape] {Message}\n{debug.traceback(nil, 2)}`)
-        if shared.vape then
-            shared.vape:CreateNotification("Vape", `A module failed to load : {Message}`, 15, "alert")
+        warn(`[cakeware] {Message}\n{debug.traceback(nil, 2)}`)
+        if shared.cakeware then
+            shared.cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
         end
     end)
 
-    shared.vape.YieldBuild()
+    shared.cakeware.YieldBuild()
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
@@ -23,13 +23,13 @@ local CoreGui: CoreGui = cloneref(game:GetService("CoreGui"))
 local TeleportService: TeleportService = cloneref(game:GetService("TeleportService"))
 
 local LocalPlayer: Player = Players.LocalPlayer
-local vape = shared.vape
-local Entity = vape.Libraries.entity
-local SessionInfo = vape.Libraries.sessioninfo
+local cakeware = shared.cakeware
+local Entity = cakeware.Libraries.entity
+local SessionInfo = cakeware.Libraries.sessioninfo
 local bedwars = {}
 
 local function SendNotification(...)
-    return vape:CreateNotification(...)
+    return cakeware:CreateNotification(...)
 end
 
 Run(function()
@@ -82,14 +82,14 @@ Run(function()
     local Wins = SessionInfo:AddItem("Wins")
     local Games = SessionInfo:AddItem("Games")
 
-    vape:Clean(function()
+    cakeware:Clean(function()
         table.clear(bedwars)
     end)
 end)
 
-for Name: string, v: any in vape.Modules do
+for Name: string, v: any in cakeware.Modules do
     if v.Category == "Combat" then
-        vape:Remove(Name)
+        cakeware:Remove(Name)
     end
 end
 
@@ -97,7 +97,7 @@ Run(function()
 	local Sprint
 	local Old: (...any) -> ...any
 	
-	Sprint = vape.Categories.Combat:CreateModule({
+	Sprint = cakeware.Categories.Combat:CreateModule({
 	    Name = "Sprint",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -125,7 +125,7 @@ end)
 Run(function()
 	local AutoGamble
 	
-	AutoGamble = vape.Categories.Utility:CreateModule({
+	AutoGamble = cakeware.Categories.Utility:CreateModule({
 	    Name = "AutoGamble",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -167,7 +167,7 @@ Run(function()
 	
 	local Categories = {}
 	
-	AutoQueue = vape.Categories.Utility:CreateModule({
+	AutoQueue = cakeware.Categories.Utility:CreateModule({
 	    Name = "AutoQueue",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -239,7 +239,7 @@ Run(function()
 	local CratesOnly
 	local Notify
 	
-	ClaimRewards = vape.Categories.Utility:CreateModule({
+	ClaimRewards = cakeware.Categories.Utility:CreateModule({
 	    Name = "ClaimRewards",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -289,7 +289,7 @@ Run(function()
 	local Device
 	local OldDevice, Old
 	
-	DeviceSpoofer = vape.Categories.Utility:CreateModule({
+	DeviceSpoofer = cakeware.Categories.Utility:CreateModule({
 	    Name = "DeviceSpoofer",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -324,7 +324,7 @@ end)
 Run(function()
 	local OriginalLevels: {[any]: number} = {}
 	
-	vape.Categories.Utility:CreateModule({
+	cakeware.Categories.Utility:CreateModule({
 	    Name = "LevelBypass",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -365,10 +365,10 @@ Run(function()
 	local Guaranteed
 	local Tiers: {string} = {"Bronze", "Silver", "Gold", "Platinum", "Diamond", "Emerald", "Nightmare"}
 	
-	MatchDodge = vape.Categories.Utility:CreateModule({
+	MatchDodge = cakeware.Categories.Utility:CreateModule({
 	    Name = "AutoMatchDodge",
 	    Function = function(Callback: boolean)
-	        writefile(`{vape.Directory}/profiles/matchdodge.txt`, tostring(Callback))
+	        writefile(`{cakeware.Directory}/profiles/matchdodge.txt`, tostring(Callback))
 	        getgenv().matchDodgeActive = Callback
 	    end,
 	    Tooltip = "Sets the dodge checks for your next match; settings carry over from the lobby"
@@ -553,9 +553,9 @@ Run(function()
 	task.spawn(function()
 	    repeat
 	        task.wait()
-	    until vape.Loaded or vape.Loaded == nil
-	    local Last = isfile(`{vape.Directory}/profiles/matchdodge.json`) and readfile(`{vape.Directory}/profiles/matchdodge.json`)
-	    if vape.Loaded and Last then
+	    until cakeware.Loaded or cakeware.Loaded == nil
+	    local Last = isfile(`{cakeware.Directory}/profiles/matchdodge.json`) and readfile(`{cakeware.Directory}/profiles/matchdodge.json`)
+	    if cakeware.Loaded and Last then
 	        local Success, Result = pcall(HttpService.JSONDecode, HttpService, Last)
 	        if Success and type(Result) == "table" then
 	            if Result.Options and Result.Options["Max Wait"] then
@@ -566,25 +566,25 @@ Run(function()
 	    end
 	
 	    repeat
-	        if vape.Loaded then
+	        if cakeware.Loaded then
 	            local Data = {}
 	            MatchDodge:Save(Data)
 	            Data.AutoMatchDodge.Favorited = nil
 	            local Encoded: string = HttpService:JSONEncode(Data.AutoMatchDodge)
 	            if Encoded ~= Last then
 	                Last = Encoded
-	                writefile(`{vape.Directory}/profiles/matchdodge.json`, Encoded)
+	                writefile(`{cakeware.Directory}/profiles/matchdodge.json`, Encoded)
 	            end
 	        end
 	        task.wait(1)
-	    until vape.Loaded == nil
+	    until cakeware.Loaded == nil
 	end)
 end)
 
 Run(function()
 	local MatchHistory
 	
-	MatchHistory = vape.Categories.Utility:CreateModule({
+	MatchHistory = cakeware.Categories.Utility:CreateModule({
 	    Name = "ViewMatchHistory",
 	    Function = function(Callback: boolean)
 	        if Callback then
@@ -789,7 +789,7 @@ Run(function()
 	        return
 	    end
 	
-	    if vape.ThreadFix then
+	    if cakeware.ThreadFix then
 	        setthreadidentity(8)
 	    end
 	    NickHider:Clean(Root.DescendantAdded:Connect(function(Object: Instance)
@@ -811,14 +811,14 @@ Run(function()
 	            end
 	            Clock = os.clock()
 	
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	        end
 	    end
 	end
 	
-	NickHider = vape.Categories.Utility:CreateModule({
+	NickHider = cakeware.Categories.Utility:CreateModule({
 	    Name = "NickHider",
 	    ConfigName = "NameHider",
 	    Function = function(Callback: boolean)
@@ -890,7 +890,7 @@ Run(function()
 	                GamePlayer.getClanTag, GamePlayer.getLevel = OldClanTag, OldLevel
 	                OldUsername, OldDisplayName, OldClanTag, OldLevel = nil, nil, nil, nil
 	            end
-	            if vape.ThreadFix then
+	            if cakeware.ThreadFix then
 	                setthreadidentity(8)
 	            end
 	
@@ -941,10 +941,10 @@ Run(function()
 	local RegionLock
 	local Regions
 	
-	RegionLock = vape.Categories.Utility:CreateModule({
+	RegionLock = cakeware.Categories.Utility:CreateModule({
 	    Name = "RegionLock",
 	    Function = function(Callback: boolean)
-	        writefile(`{vape.Directory}/profiles/regionlock.txt`, tostring(Callback))
+	        writefile(`{cakeware.Directory}/profiles/regionlock.txt`, tostring(Callback))
 	        getgenv().regionLockActive = Callback
 	    end,
 	    Tooltip = "Stays out of matches that are not hosted in one of your selected server regions; settings carry over into the match. BedWars only hosts NA, EU and SEA and picks yours from your account country"
@@ -971,9 +971,9 @@ Run(function()
 	task.spawn(function()
 	    repeat
 	        task.wait()
-	    until vape.Loaded or vape.Loaded == nil
-	    local Last = isfile(`{vape.Directory}/profiles/regionlock.json`) and readfile(`{vape.Directory}/profiles/regionlock.json`)
-	    if vape.Loaded and Last then
+	    until cakeware.Loaded or cakeware.Loaded == nil
+	    local Last = isfile(`{cakeware.Directory}/profiles/regionlock.json`) and readfile(`{cakeware.Directory}/profiles/regionlock.json`)
+	    if cakeware.Loaded and Last then
 	        local Success, Result = pcall(HttpService.JSONDecode, HttpService, Last)
 	        if Success and type(Result) == "table" then
 	            RegionLock:Load(Result)
@@ -981,18 +981,18 @@ Run(function()
 	    end
 	
 	    repeat
-	        if vape.Loaded then
+	        if cakeware.Loaded then
 	            local Data = {}
 	            RegionLock:Save(Data)
 	            Data.RegionLock.Favorited = nil
 	            local Encoded: string = HttpService:JSONEncode(Data.RegionLock)
 	            if Encoded ~= Last then
 	                Last = Encoded
-	                writefile(`{vape.Directory}/profiles/regionlock.json`, Encoded)
+	                writefile(`{cakeware.Directory}/profiles/regionlock.json`, Encoded)
 	            end
 	        end
 	        task.wait(1)
-	    until vape.Loaded == nil
+	    until cakeware.Loaded == nil
 	end)
 end)
 
@@ -1037,7 +1037,7 @@ Run(function()
 	    end
 	end
 	
-	SetEmote = vape.Categories.Utility:CreateModule({
+	SetEmote = cakeware.Categories.Utility:CreateModule({
 	    Name = "SetEmote",
 	    Function = function(Callback: boolean)
 	        if Callback then

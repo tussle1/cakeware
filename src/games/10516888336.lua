@@ -3,7 +3,7 @@
 local run = function(func)
 	local ok, err = pcall(func)
 	if not ok then
-		warn('[catv6] module failed: '..tostring(err))
+		warn('[cakeware] module failed: '..tostring(err))
 	end
 end
 local cloneref = cloneref or function(obj) return obj end
@@ -14,13 +14,13 @@ local tweenService = cloneref(game:GetService('TweenService'))
 local runService = cloneref(game:GetService('RunService'))
 local httpService = cloneref(game:GetService('HttpService'))
 local lplr = playersService.LocalPlayer
-local vape = shared.vape
-local entitylib = vape.Libraries.entity
-local sessioninfo = vape.Libraries.sessioninfo
+local cakeware = shared.cakeware
+local entitylib = cakeware.Libraries.entity
+local sessioninfo = cakeware.Libraries.sessioninfo
 local gameapi = {}
 
 local function notif(...)
-	return vape:CreateNotification(...)
+	return cakeware:CreateNotification(...)
 end
 
 local umePointer = replicatedStorage:WaitForChild('UmePointer', 10)
@@ -66,13 +66,13 @@ local function getClosestDuck(hrp)
 end
 
 for _, v in {'PlayerModel','AimAssist', 'Search', 'Waypoints', 'StaffDetector', 'AutoClicker', 'Reach', 'Disabler', 'MurderMystery', 'Killaura', 'TriggerBot', 'SilentAim', 'Gravity', 'Parkour', 'LongJump', 'HitBoxes', 'TargetStrafe'} do
-	vape:Remove(v)
+	cakeware:Remove(v)
 end
 
 run(function()
 	local AutoSell
 
-	AutoSell = vape.Categories.Blatant:CreateModule({
+	AutoSell = cakeware.Categories.Blatant:CreateModule({
 		Name = 'AutoSell',
 		Function = function(callback)
 			if callback then
@@ -92,7 +92,7 @@ run(function()
 	local AutoShoot
 	local shotCounter = 0
 
-	AutoShoot = vape.Categories.Combat:CreateModule({
+	AutoShoot = cakeware.Categories.Combat:CreateModule({
 		Name = 'AutoShoot',
 		Function = function(callback)
 			if callback then
