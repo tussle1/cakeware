@@ -66,6 +66,10 @@ local ToolBlur
 local Tooltip
 local TextGUI
 local Scale = {Scale = 1}
+local function ClampGUIScale(Value: number): number
+    local Max: number = cakeware.MaxSize and cakeware.MaxSize.Value or 2
+    return math.min(Value, Max)
+end
 local BlurInfo: TweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local GUI
 local SortQueued: boolean = false
@@ -2908,7 +2912,7 @@ function cakeware:LoadGUI()
 	ToolBlur = AddBlur(Tooltip)
 	AddCorner(Tooltip)
 	Scale = Instance.new("UIScale")
-	Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	Scale.Scale = ClampGUIScale(math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4))
 	Scale.Parent = ScaledGUI
 	cakeware.guiscale = Scale
 	ScaledGUI.Size = UDim2.fromScale(1 / Scale.Scale, 1 / Scale.Scale)
@@ -3314,12 +3318,27 @@ function cakeware:LoadGUI()
 	    Function = function(Callback: boolean)
 	        ScaleSlider.Object.Visible = not Callback
 	        if Callback then
-	            Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	            Scale.Scale = ClampGUIScale(math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4))
 	        else
-	            Scale.Scale = ScaleSlider.Value
+	            Scale.Scale = ClampGUIScale(ScaleSlider.Value)
 	        end
 	    end,
 	    Tooltip = "Automatically rescales the gui using the screens resolution"
+	})
+
+	cakeware.MaxSize = GUIPane:CreateSlider({
+	    Name = "Max size",
+	    Min = 0.5,
+	    Max = 2,
+	    Decimal = 10,
+	    Default = 2,
+	    Suffix = "x",
+	    Tooltip = "How big the gui can get - caps the auto rescale and the scale slider",
+	    Function = function(Val: number)
+	        if Scale.Scale > Val then
+	            Scale.Scale = Val
+	        end
+	    end
 	})
 	
 	ScaleSlider = GUIPane:CreateSlider({
@@ -3329,7 +3348,7 @@ function cakeware:LoadGUI()
 	    Decimal = 10,
 	    Function = function(Val: number, Final: boolean?)
 	        if Final and not cakeware.Scale.Enabled then
-	            Scale.Scale = Val
+	            Scale.Scale = ClampGUIScale(Val)
 	        end
 	    end,
 	    Default = 1,
@@ -3568,7 +3587,7 @@ function cakeware:LoadGUI()
 		    Decimal = 10,
 		    Default = 1,
 		    Function = function(Val: number)
-		        Scale.Scale = Val
+		        Scale.Scale = ClampGUIScale(Val)
 		        cakeware:UpdateTextGUI()
 		    end
 		})
@@ -4617,7 +4636,7 @@ function cakeware:LoadGUI()
 	    end
 	
 	    if cakeware.Scale.Enabled then
-	        Scale.Scale = math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4)
+	        Scale.Scale = ClampGUIScale(math.max(GUI.AbsoluteSize.X / 1920, UserInputService:GetPlatform() == Enum.Platform.OSX and 1 or 0.4))
 	    end
 	end))
 	

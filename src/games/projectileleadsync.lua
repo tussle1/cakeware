@@ -13,12 +13,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 run = run or function(func)
-	task.spawn(function()
-		local Ok, Err = pcall(func)
-		if not Ok then
-			warn("[cakeware] leadsync error: " .. tostring(Err))
-		end
-	end)
+	local Ok, Err = pcall(func)
+	if not Ok then
+		warn("[cakeware] leadsync error: " .. tostring(Err))
+	end
 end
 
 run(function()
@@ -84,9 +82,15 @@ run(function()
 		return Root.Position + Velocity * Ahead
 	end
 
+	local Enabled = false
+
 	-- track positions at 10hz
 	local Acc = 0
 	local TrackConn = RunService.Heartbeat:Connect(function(Delta)
+		if not Enabled then
+			Acc = 0
+			return
+		end
 		Acc = Acc + Delta
 		if Acc < 0.1 then return end
 		Acc = 0
@@ -111,6 +115,9 @@ run(function()
 
 			local Old = Launcher.launchProjectileWithValues
 			Launcher.launchProjectileWithValues = function(self, Data, ...)
+				if not Enabled then
+					return Old(self, Data, ...)
+				end
 				-- Data.container/targetSide logic stays intact; we only retarget
 				pcall(function()
 					local Projectile = Data and (Data.projectileLink or Data.projectile)
@@ -156,6 +163,7 @@ run(function()
 	ProjectileLeadSync = cakeware.Categories.Combat:CreateModule({
 		Name = "Projectile Lead Sync",
 		Function = function(Callback: boolean)
+			Enabled = Callback
 			if Callback then
 				table.clear(Buffers)
 				pcall(HookLaunch)

@@ -13,12 +13,10 @@ local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 
 run = run or function(func)
-	task.spawn(function()
-		local Ok, Err = pcall(func)
-		if not Ok then
-			warn("[cakeware] syle error: " .. tostring(Err))
-		end
-	end)
+	local Ok, Err = pcall(func)
+	if not Ok then
+		warn("[cakeware] syle error: " .. tostring(Err))
+	end
 end
 
 local function GetModule(Name: string)
