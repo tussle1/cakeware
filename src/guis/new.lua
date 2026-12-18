@@ -3123,6 +3123,7 @@ function cakeware:LoadGUI()
 	cakeware:Clean(Targets.Update)
 	
 	Components.LegitWindow()
+	Components.ESPPreview()
 	cakeware.SearchBar = Components.SearchBar()
 	cakeware.Categories.Main:CreateOverlayBar()
 	
@@ -9133,9 +9134,15 @@ Components = {
 		end
 		local LayoutButton = HeaderAction("Layout", "profilesicon", -32, "switch between the sidebar and floating windows")
 		local Settings = HeaderAction("Settings", "settings", -62, "settings")
+		local ESPPreviewButton = HeaderAction("ESP Preview", "targetinfo", -92, "toggle ESP preview")
+		ESPPreviewButton.MouseButton1Click:Connect(function()
+			if cakeware.ESPPreview then
+				cakeware.ESPPreview.Window.Visible = not cakeware.ESPPreview.Window.Visible
+			end
+		end)
 		local Invite = cakeware.DiscordInvite
 		if Invite and Invite ~= "" and setclipboard then
-			local Discord = HeaderAction("Discord", "discord", -92, "copy discord invite")
+			local Discord = HeaderAction("Discord", "discord", -122, "copy discord invite")
 			Discord.MouseButton1Click:Connect(function()
 				setclipboard(Invite)
 				Tooltip.Text = "copied"
@@ -10973,6 +10980,319 @@ Components = {
 		
 		cakeware.Legit = Component
 		
+		return Component
+	end,
+	ESPPreview = function(Props, Children, API)
+		local Component = {Type = "ESPPreview"}
+
+		local Holder = Instance.new("Frame")
+		Holder.BackgroundTransparency = 1
+		Holder.Name = "ESPPreviewHolder"
+		Holder.Size = UDim2.fromScale(1, 1)
+		Holder.Parent = ScaledGUI
+
+		local Window = Instance.new("Frame")
+		Window.BackgroundColor3 = CakewareColors.Panel
+		Window.Name = "ESPPreviewGUI"
+		Window.Position = UDim2.new(0.5, -160, 0, 18)
+		Window.Size = UDim2.fromOffset(320, 458)
+		Window.Visible = false
+
+		StageWindow(Window, Holder)
+		table.insert(cakeware.Windows, Window)
+
+		AddShadow(Window, 30, 0.5)
+		AddCorner(Window, UDim.new(0, 16))
+		Interface.Outline(Window, CakewareColors.Outline, 0.52)
+
+		-- Drag only from the header strip; the viewport itself stays interactive.
+		AddDragHandler(Window, nil, function(Input)
+			return Input.Position.Y - Window.AbsolutePosition.Y < 44
+		end)
+
+		local Title = Interface.Label(Window, "Title", "ESP Preview", 15, UDim2.fromOffset(18, 0), UDim2.new(0, 180, 0, 44), CakewareColors.Primary)
+		Title.TextYAlignment = Enum.TextYAlignment.Center
+		Title.FontFace = UIPallet.FontBold
+		local Close = AddCloseButton(Window, false, UDim2.new(1, -35, 0, 9))
+		Close.MouseButton1Click:Connect(function()
+			Window.Visible = false
+		end)
+
+		-- Tab bar (ESP / Preview / 3D). 3D matches the showcase reference.
+		local Tabs = {"ESP", "Preview", "3D"}
+		local TabBar = Instance.new("Frame")
+		TabBar.BackgroundTransparency = 1
+		TabBar.Name = "Tabs"
+		TabBar.Position = UDim2.fromOffset(12, 50)
+		TabBar.Size = UDim2.new(1, -24, 0, 26)
+		TabBar.Parent = Window
+		local TabLayout = Instance.new("UIListLayout")
+		TabLayout.FillDirection = Enum.FillDirection.Horizontal
+		TabLayout.Padding = UDim.new(0, 6)
+		TabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		TabLayout.Parent = TabBar
+
+		local ESPOverlay
+		local Caption
+		local Yaw = 0
+		local ApplyCamera
+		local AutoRotate = true
+		local Dragging = false
+		local LastX = 0
+		local ActiveTabName = "3D"
+		local TabButtons = {}
+
+		local function SetTab(Name: string)
+			ActiveTabName = Name
+			local IsESP = Name == "ESP"
+			local IsPreview = Name == "Preview"
+			local Is3D = Name == "3D"
+			AutoRotate = IsESP or Is3D
+			ESPOverlay.Visible = IsESP
+			for Name2, Pill in TabButtons do
+				local Active = Name2 == Name
+				Pill.BackgroundTransparency = Active and 0 or 1
+				Pill.BackgroundColor3 = Active and CakewareColors.Primary or CakewareColors.Raised
+				Pill.TextColor3 = Active and CakewareColors.Input or CakewareColors.Secondary
+			end
+			if IsPreview and not Dragging then
+				Yaw = 0
+				ApplyCamera()
+			end
+		end
+
+		for Index, Name in ipairs(Tabs) do
+			local Pill = Instance.new("TextButton")
+			Pill.AutoButtonColor = false
+			Pill.BackgroundColor3 = CakewareColors.Raised
+			Pill.BackgroundTransparency = 1
+			Pill.BorderSizePixel = 0
+			Pill.FontFace = UIPallet.FontBold
+			Pill.LayoutOrder = Index
+			Pill.Name = Name
+			Pill.Size = UDim2.fromOffset(62, 24)
+			Pill.Text = Name
+			Pill.TextColor3 = CakewareColors.Secondary
+			Pill.TextSize = 11
+			Pill.Parent = TabBar
+			AddCorner(Pill, UDim.new(0, 12))
+			TabButtons[Name] = Pill
+			Pill.MouseButton1Click:Connect(function() SetTab(Name) end)
+			Pill.MouseEnter:Connect(function()
+				if ActiveTabName ~= Name then
+					Pill.BackgroundColor3 = CakewareColors.Raised
+					Pill.BackgroundTransparency = 0.6
+				end
+			end)
+			Pill.MouseLeave:Connect(function() SetTab(ActiveTabName) end)
+		end
+
+		-- 3D viewport. BackgroundTransparency shows the dark panel through.
+		local ViewportBg = Instance.new("Frame")
+		ViewportBg.BackgroundColor3 = CakewareColors.Input
+		ViewportBg.Name = "ViewportBg"
+		ViewportBg.Position = UDim2.fromOffset(12, 84)
+		ViewportBg.Size = UDim2.new(1, -24, 0, 328)
+		ViewportBg.Parent = Window
+		AddCorner(ViewportBg, UDim.new(0, 12))
+		local ViewportStroke = Instance.new("UIStroke")
+		ViewportStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ViewportStroke.Color = CakewareColors.Outline
+		ViewportStroke.Transparency = 0.52
+		ViewportStroke.Parent = ViewportBg
+
+		local Viewport = Instance.new("ViewportFrame")
+		Viewport.BackgroundColor3 = CakewareColors.Input
+		Viewport.BackgroundTransparency = 1
+		Viewport.Ambient = Color3.fromRGB(150, 150, 155)
+		Viewport.LightColor = Color3.new(1, 1, 1)
+		Viewport.LightDirection = Vector3.new(-0.6, -1, 0.8)
+		Viewport.Name = "Viewport"
+		Viewport.Position = UDim2.fromOffset(1, 1)
+		Viewport.Size = UDim2.new(1, -2, 1, -2)
+		Viewport.Parent = ViewportBg
+
+		-- Default avatar (blocky, classic Roblox style) built from parts so the
+		-- preview works fully offline. The Sketchfab/GitHub-mirrored glb
+		-- (assets/3d) cannot be loaded by a Roblox GUI script: Luau has no mesh loader.
+		local Avatar = Instance.new("Model")
+		Avatar.Name = "DefaultAvatar"
+		local HEAD_YELLOW = Color3.fromRGB(252, 208, 64)
+		local BLUE = Color3.fromRGB(30, 96, 210)
+		local GREEN = Color3.fromRGB(157, 218, 61)
+		local BLACK = Color3.fromRGB(18, 18, 18)
+
+		local function AddAvatarPart(Name: string, Color: Color3, Shape: Enum.PartType, Size: Vector3, Position: Vector3): Part
+			local Part = Instance.new("Part")
+			Part.Anchored = true
+			Part.CanCollide = false
+			Part.CastShadow = false
+			Part.Shape = Shape
+			Part.Material = Enum.Material.SmoothPlastic
+			Part.Name = Name
+			Part.Size = Size
+			Part.Position = Position
+			Part.Color = Color
+			Part.Parent = Avatar
+			return Part
+		end
+
+		AddAvatarPart("LeftLeg", GREEN, Enum.PartType.Block, Vector3.new(0.40, 0.78, 0.40), Vector3.new(-0.21, -0.685, 0))
+		AddAvatarPart("RightLeg", GREEN, Enum.PartType.Block, Vector3.new(0.40, 0.78, 0.40), Vector3.new(0.21, -0.685, 0))
+		AddAvatarPart("Torso", BLUE, Enum.PartType.Block, Vector3.new(0.88, 0.77, 0.48), Vector3.new(0, 0.09, 0))
+		AddAvatarPart("LeftArm", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.34, 0.70, 0.34), Vector3.new(-0.60, 0.10, 0))
+		AddAvatarPart("RightArm", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.34, 0.70, 0.34), Vector3.new(0.60, 0.10, 0))
+		AddAvatarPart("Head", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.78, 0.60, 0.68), Vector3.new(0, 0.775, 0))
+		AddAvatarPart("LeftEye", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.11, 0.11), Vector3.new(-0.17, 0.85, 0.33))
+		AddAvatarPart("RightEye", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.11, 0.11), Vector3.new(0.17, 0.85, 0.33))
+		AddAvatarPart("SmileLeft", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(-0.12, 0.68, 0.34))
+		AddAvatarPart("SmileMid", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(0, 0.64, 0.34))
+		AddAvatarPart("SmileRight", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(0.12, 0.68, 0.34))
+
+		Avatar.Parent = Viewport
+
+		-- Camera orbits the model around its vertical axis.
+		local Camera = Instance.new("Camera")
+		Camera.FieldOfView = 45
+		Camera.Parent = Viewport
+		Viewport.CurrentCamera = Camera
+		local Distance = 3.1
+		ApplyCamera = function()
+			Camera.CFrame = CFrame.Angles(0, math.rad(Yaw), 0) * CFrame.new(0, 0.05, Distance)
+		end
+		ApplyCamera()
+
+		RunService.Heartbeat:Connect(function(Delta)
+			if AutoRotate and not Dragging then
+				Yaw += Delta * 20
+				ApplyCamera()
+			end
+		end)
+
+		Viewport.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Dragging = true
+				LastX = Input.Position.X
+				local Release
+				Release = Input.Changed:Connect(function()
+					if Input.UserInputState == Enum.UserInputState.End then
+						Dragging = false
+						Release:Disconnect()
+					end
+				end)
+			end
+		end)
+
+		Viewport.InputChanged:Connect(function(Input)
+			if not Dragging then return end
+			if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+				local DeltaX = Input.Position.X - LastX
+				LastX = Input.Position.X
+				Yaw += DeltaX * 0.3
+				ApplyCamera()
+			end
+		end)
+
+		-- ESP overlay: box + name tag + health bar (2D ESP style, fixed over the viewport).
+		ESPOverlay = Instance.new("Frame")
+		ESPOverlay.BackgroundTransparency = 1
+		ESPOverlay.Name = "ESPOverlay"
+		ESPOverlay.Position = ViewportBg.Position
+		ESPOverlay.Size = ViewportBg.Size
+		ESPOverlay.Visible = false
+		ESPOverlay.Parent = Window
+
+		local Box = Instance.new("Frame")
+		Box.BackgroundColor3 = CakewareColors.Accent
+		Box.BackgroundTransparency = 0.92
+		Box.BorderSizePixel = 0
+		Box.Name = "ESPBox"
+		Box.Position = UDim2.new(0.28, 0, 0.13, 0)
+		Box.Size = UDim2.new(0.44, 0, 0.74, 0)
+		Box.Parent = ESPOverlay
+		AddCorner(Box, UDim.new(0, 2))
+		local BoxStroke = Instance.new("UIStroke")
+		BoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		BoxStroke.Color = CakewareColors.Accent
+		BoxStroke.Thickness = 1.5
+		BoxStroke.Parent = Box
+
+		local NameTag = Instance.new("Frame")
+		NameTag.BackgroundColor3 = CakewareColors.Input
+		NameTag.BackgroundTransparency = 0.25
+		NameTag.BorderSizePixel = 0
+		NameTag.Name = "NameTag"
+		NameTag.Position = UDim2.new(0.5, -36, 0.062, 0)
+		NameTag.Size = UDim2.new(0, 72, 0, 17)
+		NameTag.Parent = ESPOverlay
+		AddCorner(NameTag, UDim.new(0, 5))
+		local NameText = Interface.Label(NameTag, "Name", "Player", 10, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.new(1, 1, 1))
+		NameText.FontFace = UIPallet.FontBold
+		NameText.TextXAlignment = Enum.TextXAlignment.Center
+		NameText.TextYAlignment = Enum.TextYAlignment.Center
+
+		local Health = Instance.new("Frame")
+		Health.Name = "Health"
+		Health.BackgroundColor3 = CakewareColors.Input
+		Health.BackgroundTransparency = 0.15
+		Health.BorderSizePixel = 0
+		Health.Position = UDim2.new(0.28, 0, 0.885, 4)
+		Health.Size = UDim2.new(0.44, 0, 0, 11)
+		Health.Parent = ESPOverlay
+		AddCorner(Health, UDim.new(0, 3))
+		local HealthFill = Instance.new("Frame")
+		HealthFill.Name = "Fill"
+		HealthFill.BackgroundColor3 = Color3.fromRGB(32, 150, 66)
+		HealthFill.BorderSizePixel = 0
+		HealthFill.Size = UDim2.new(0.75, 0, 1, 0)
+		HealthFill.Parent = Health
+		AddCorner(HealthFill, UDim.new(0, 3))
+		local HealthText = Interface.Label(Health, "HealthText", "75", 9, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.new(1, 1, 1))
+		HealthText.FontFace = UIPallet.FontBold
+		HealthText.TextXAlignment = Enum.TextXAlignment.Center
+		HealthText.TextYAlignment = Enum.TextYAlignment.Center
+
+		-- Caption + attribution
+		Caption = Instance.new("TextLabel")
+		Caption.BackgroundTransparency = 1
+		Caption.FontFace = UIPallet.Font
+		Caption.Name = "Caption"
+		Caption.Position = UDim2.fromOffset(0, 424)
+		Caption.Size = UDim2.new(1, 0, 0, 15)
+		Caption.Text = "drag to rotate"
+		Caption.TextColor3 = CakewareColors.Muted
+		Caption.TextSize = 11
+		Caption.TextXAlignment = Enum.TextXAlignment.Center
+		Caption.Parent = Window
+
+		local Attribution = Instance.new("TextLabel")
+		Attribution.BackgroundTransparency = 1
+		Attribution.FontFace = UIPallet.Font
+		Attribution.Name = "Attribution"
+		Attribution.Position = UDim2.fromOffset(0, 444)
+		Attribution.Size = UDim2.new(1, 0, 0, 13)
+		Attribution.Text = "default avatar mesh © Imanexpertmodeler · CC-BY-4.0"
+		Attribution.TextColor3 = CakewareColors.Muted
+		Attribution.TextSize = 8
+		Attribution.TextTransparency = 0.22
+		Attribution.TextXAlignment = Enum.TextXAlignment.Center
+		Attribution.Parent = Window
+
+		SetTab("3D")
+
+		function Component:SetVisible(State: boolean)
+			Window.Visible = State
+		end
+
+		Component.Window = Window
+		Component.Viewport = Viewport
+		Component.Avatar = Avatar
+		Component.SetTab = SetTab
+		Component.ESPOverlay = ESPOverlay
+
+		cakeware.ESPPreview = Component
+
 		return Component
 	end,
 	Module = function(Props, Children, API)
