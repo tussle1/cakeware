@@ -1154,10 +1154,10 @@ CakewareColors = {
     Muted = Color3.fromRGB(141, 139, 163),
     Icon = Color3.fromRGB(146, 144, 171),
     IconHover = Color3.fromRGB(237, 236, 255),
-    Panel = Color3.fromRGB(23, 22, 37),
+    Panel = Color3.fromRGB(20, 19, 34),
     Raised = Color3.fromRGB(47, 45, 66),
     Outline = Color3.fromRGB(78, 76, 100),
-    Input = Color3.fromRGB(15, 15, 27),
+    Input = Color3.fromRGB(14, 13, 26),
     Accent = Color3.fromHSV(DefaultHue, DefaultSat, DefaultValue),
     AccentHover = Color3.fromRGB(138, 246, 255),
     Danger = Color3.fromRGB(250, 50, 56),
@@ -1191,7 +1191,7 @@ local function AddBlur(Parent: Instance, Notification: boolean?, Old: boolean?)
         Blur.Parent = Parent
     else
         Blur = Instance.new("UIShadow")
-        Blur.BlurRadius = UDim.new(0, 13)
+        Blur.BlurRadius = UDim.new(0, 16)
         Blur.Transparency = 0.25
         Blur.Parent = Parent
     end
@@ -1214,7 +1214,7 @@ end
 
 local function AddCorner(Parent: Instance, Radius: UDim?)
     local Corner: UICorner = Instance.new("UICorner")
-    Corner.CornerRadius = Radius or UDim.new(0, 9)
+    Corner.CornerRadius = Radius or UDim.new(0, 12)
     Corner.Parent = Parent
 
     return Corner
@@ -1759,6 +1759,14 @@ function Interface.Frame(Parent: Instance, Name: string, Position: UDim2, Size: 
     Frame.Position = Position
     Frame.Size = Size
     if Radius then AddCorner(Frame, UDim.new(0, Radius)) end
+    -- Softer outer rim on filled panels: readable at any accent, no color churn.
+    if Fill then
+        local Stroke = Instance.new("UIStroke")
+        Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        Stroke.Color = CakewareColors.Outline
+        Stroke.Transparency = 0.72
+        Stroke.Parent = Frame
+    end
     Frame.Parent = Parent
     return Frame
 end
@@ -1801,6 +1809,25 @@ function Interface.Scroll(Parent: Instance, Name: string, Top: number, Bottom: n
     Scroll.ScrollingDirection = Enum.ScrollingDirection.Y
     Scroll.ScrollBarThickness = 3
     Scroll.ScrollBarImageTransparency = 0.68
+    Scroll.Parent = Parent
+    return Scroll
+end
+
+-- A horizontal twin of Interface.Scroll for the top navigation strip.
+function Interface.HScroll(Parent: Instance, Name: string): ScrollingFrame
+    local Scroll = Instance.new("ScrollingFrame")
+    Scroll.BackgroundTransparency = 1
+    Scroll.BackgroundColor3 = CakewareColors.Panel
+    Scroll.BorderSizePixel = 0
+    Scroll.Name = Name
+    Scroll.Position = UDim2.new(0, 6, 0, 4)
+    Scroll.Size = UDim2.new(1, -12, 1, -8)
+    Scroll.CanvasSize = UDim2.new()
+    Scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+    Scroll.ScrollingDirection = Enum.ScrollingDirection.X
+    Scroll.ScrollBarThickness = 0
+    Scroll.ScrollBarImageTransparency = 1
+    Scroll.ScrollBarImageColor3 = Color3.new()
     Scroll.Parent = Parent
     return Scroll
 end
@@ -2219,7 +2246,7 @@ function cakeware:BlurCheck()
     end
 
     BlurTween = TweenService:Create(BlurEffect, BlurInfo, {
-        Size = Enabled and (self.BlurIntensity and self.BlurIntensity.Value or 24) or 0
+        Size = Enabled and (self.BlurIntensity and self.BlurIntensity.Value or 38) or 0
     })
     BlurTween:Play()
 
@@ -2875,8 +2902,8 @@ function cakeware:LoadGUI()
 	ScaledGUI.Size = UDim2.fromScale(1, 1)
 	ScaledGUI.Parent = GUI
 	ClickGUI = Instance.new("Frame")
-	ClickGUI.BackgroundColor3 = Color3.fromRGB(9, 8, 20)
-	ClickGUI.BackgroundTransparency = 0.69
+	ClickGUI.BackgroundColor3 = Color3.fromRGB(7, 6, 16)
+	ClickGUI.BackgroundTransparency = 0.52
 	ClickGUI.BorderSizePixel = 0
 	ClickGUI.Name = "ClickGui"
 	ClickGUI.Size = UDim2.fromScale(1, 1)
@@ -3272,7 +3299,7 @@ function cakeware:LoadGUI()
 	    Name = "Blur intensity",
 	    Min = 1,
 	    Max = 56,
-	    Default = 24,
+	    Default = 38,
 	    Function = function()
 	        cakeware:BlurCheck()
 	    end,
@@ -9043,42 +9070,72 @@ Components = {
 		Wash.Parent = Window
 		StageWindow(Window, ClickGUI)
 		Component.Object = Window
-		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(Interface.Rail + 6, 12), UDim2.new(1, -Interface.Rail - 14, 1, -24))
+		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(10, 118), UDim2.new(1, -20, 1, -126))
 
-		local Rail = Interface.Frame(Window, "Rail", UDim2.new(), UDim2.new(0, Interface.Rail, 1, 0), UIPallet.Main, 20)
-		Rail.BackgroundTransparency = 0.72
-		local Navigation = Interface.Scroll(Rail, "Navigation", 72, 58)
-		Navigation.ScrollBarThickness = 1
-		local List = Instance.new("UIListLayout")
-		List.SortOrder = Enum.SortOrder.LayoutOrder
-		List.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		List.Padding = UDim.new(0, 4)
-		List.Parent = Navigation
-		local Padding = Instance.new("UIPadding")
-		Padding.PaddingTop = UDim.new(0, 6)
-		Padding.PaddingBottom = UDim.new(0, 6)
-		Padding.Parent = Navigation
-		local Grip = Interface.Frame(Window, "Grip", UDim2.new(), UDim2.fromOffset(Interface.Rail, 66))
+		-- Header bar: drag area, wordmark, version badge.
+		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 60), UIPallet.Main, 0)
+		Header.BackgroundTransparency = 0.55
+		local Grip = Instance.new("Frame")
+		Grip.Name = "Grip"
+		Grip.BackgroundTransparency = 1
+		Grip.Position = UDim2.new()
+		Grip.Size = UDim2.new(1, 0, 0, 60)
 		Grip.Active = true
+		Grip.Parent = Header
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`)
-		Icon.Position = UDim2.fromOffset(14, 15)
+		Icon.Position = UDim2.fromOffset(14, 11)
 		Icon.Size = UDim2.fromOffset(38, 38)
 		Icon.Visible = Icon.Image ~= ""
-		Icon.Parent = Grip
+		Icon.Active = false
+		Icon.Parent = Header
 		local Logo, LogoAccent = CreateWordmark(27)
-		Logo.Position = UDim2.fromOffset(Icon.Visible and 56 or 20, 21)
-		Logo.Parent = Window
-		local Version = Interface.Label(Window, "Version", cakeware.Version, 13,
-			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 5, 11), UDim2.fromOffset(38, 18))
-		local FooterLine = Interface.Frame(Rail, "Divider", UDim2.new(0, 19, 1, -53), UDim2.new(1, -38, 0, 1), UIPallet.Text)
+		Logo.Position = UDim2.fromOffset(Icon.Visible and 56 or 20, 17)
+		Logo.Parent = Header
+		local Version = Interface.Label(Header, "Version", cakeware.Version, 12,
+			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 6, 27), UDim2.fromOffset(40, 16), CakewareColors.Muted)
+
+		-- Horizontal navigation bar with all sidebar pages.
+		local Nav = Interface.Frame(Window, "Nav", UDim2.new(0, 0, 0, 60), UDim2.new(1, 0, 0, 46), UIPallet.Main, 0)
+		Nav.BackgroundTransparency = 0.7
+		local Navigation = Interface.HScroll(Nav, "Navigation")
+		local List = Instance.new("UIListLayout")
+		List.SortOrder = Enum.SortOrder.LayoutOrder
+		List.FillDirection = Enum.FillDirection.Horizontal
+		List.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		List.Padding = UDim.new(0, 8)
+		List.Parent = Navigation
+		local Padding = Instance.new("UIPadding")
+		Padding.PaddingLeft = UDim.new(0, 6)
+		Padding.PaddingRight = UDim.new(0, 6)
+		Padding.Parent = Navigation
+		local FooterLine = Interface.Frame(Window, "Divider", UDim2.new(0, 14, 0, 106), UDim2.new(1, -28, 0, 1), UIPallet.Text)
 		FooterLine.BackgroundTransparency = 0.91
-		local LayoutButton = Interface.Action(Window, "Layout", "profilesicon", 20, "switch between the sidebar and floating windows")
-		local Settings = Interface.Action(Window, "Settings", "settings", 178, "settings")
+
+		-- Quick actions at the top right of the header.
+		local function HeaderAction(Name: string, Asset: string, X: number, Hint: string): ImageButton
+			local Button = Instance.new("ImageButton")
+			Button.Name = Name
+			Button.AutoButtonColor = false
+			Button.BackgroundTransparency = 1
+			Button.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Asset}.png`)
+			Button.ImageColor3 = CakewareColors.Secondary
+			Button.Position = UDim2.new(1, X, 0, 18)
+			Button.Size = UDim2.fromOffset(22, 22)
+			Button.ScaleType = Enum.ScaleType.Fit
+			Button.Parent = Header
+			AddCorner(Button, UDim.new(1, 0))
+			AddTooltip(Button, Hint)
+			Button.MouseEnter:Connect(function() Button.ImageColor3 = UIPallet.Text end)
+			Button.MouseLeave:Connect(function() Button.ImageColor3 = CakewareColors.Secondary end)
+			return Button
+		end
+		local LayoutButton = HeaderAction("Layout", "profilesicon", -32, "switch between the sidebar and floating windows")
+		local Settings = HeaderAction("Settings", "settings", -62, "settings")
 		local Invite = cakeware.DiscordInvite
 		if Invite and Invite ~= "" and setclipboard then
-			local Discord = Interface.Action(Window, "Discord", "discord", 139, "copy discord invite")
+			local Discord = HeaderAction("Discord", "discord", -92, "copy discord invite")
 			Discord.MouseButton1Click:Connect(function()
 				setclipboard(Invite)
 				Tooltip.Text = "copied"
@@ -9087,8 +9144,8 @@ Components = {
 
 		function Component:Reflow()
 			local View = GUI.AbsoluteSize / Scale.Scale
-			local Width = self.Floating and Interface.Rail or math.clamp(View.X - 24, 540, Interface.Width)
-			local Height = math.clamp(View.Y - 24, 270, Interface.Height)
+			local Width = self.Floating and 460 or math.clamp(View.X - 24, 540, Interface.Width)
+			local Height = self.Floating and 110 or math.clamp(View.Y - 24, 270, Interface.Height)
 			local Free = Vector2.new(math.max(0, View.X - Width), math.max(0, View.Y - Height))
 			local Origin = self.Floating and Vector2.new(DesktopPosition.X.Offset, DesktopPosition.Y.Offset) or Free / 2 + Offset
 			Window.Size = UDim2.fromOffset(Width, Height)
@@ -9280,27 +9337,27 @@ Components = {
 		Button.Text = ""
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Size = UDim2.new(1, Nav and -28 or -10, 0, Nav and 36 or 54)
+		Button.Size = Nav and UDim2.fromOffset(math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44, 40) or UDim2.new(1, -10, 0, 54)
 		local Order = {Search = -1, Themes = 90, Friends = 91, Profiles = 92, Targets = 93}
 		Button.LayoutOrder = Nav and (Order[Props.Name] or Component.Index) or Component.Index - 100
 		Button.Parent = Children
 		Component.Object = Button
-		local Width = math.ceil(GetFontBounds(Props.Name, 18, UIPallet.Font).X) + 54
-		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), Nav and UDim2.fromOffset(Width, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 9)
+		local Width = math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44
+		local Mark = Interface.Frame(Button, "Selection", Nav and UDim2.fromOffset(2, 2) or UDim2.new(), Nav and UDim2.fromOffset(Width - 4, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 10)
 		local Gradient = Instance.new("UIGradient")
 		Gradient.Parent = Mark
 		local Glow = AddShadow(Mark, 13, 0.32)
-		local Label = Interface.Label(Button, "Label", Props.Name, 18, UDim2.fromOffset(Nav and 35 or 16, 0), UDim2.new(1, -36, 1, 0))
+		local Label = Interface.Label(Button, "Label", Props.Name, 16, UDim2.fromOffset(Nav and 28 or 16, 0), Nav and UDim2.new(1, -32, 1, 0) or UDim2.new(1, -36, 1, 0))
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = Props.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
 		Icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		Icon.Position = Nav and UDim2.new(0, 18, 0.5, 0) or UDim2.new(1, -22, 0.5, 0)
-		Icon.Size = Nav and UDim2.fromOffset(19, 19) or UDim2.fromOffset(6, 12)
+		Icon.Size = Nav and UDim2.fromOffset(15, 15) or UDim2.fromOffset(6, 12)
 		Icon.ScaleType = Enum.ScaleType.Fit
 		Icon.Parent = Button
 		Component.Icon = Icon
-		if Props.Name == "Profiles" then
+		if Props.Name == "Profiles" and not Nav then
 			local Profile = Interface.Label(Button, "Profile", "default", 12, UDim2.new(1, 0, 0.5, 0), UDim2.fromOffset(58, 24), CakewareColors.Secondary)
 			Profile.AnchorPoint = Vector2.new(1, 0.5)
 			Profile.TextXAlignment = Enum.TextXAlignment.Right
