@@ -14282,8 +14282,13 @@ Components = {
 		LegitIcon.Size = UDim2.fromOffset(29, 16)
 		LegitIcon.Parent = Search
 		AddTooltip(LegitIcon, "open legit mode")
-		local LogoAccent = Main.Object.CakewareLogo.Accent
-		ListenProperty(LogoAccent, LegitIcon, "ImageColor3", LegitIcon, "TextColor3")
+		-- The wordmark lives inside the nested Header frame, so look for it
+		-- recursively and degrade gracefully if it is ever unmade.
+		local Logo = Main.Object:FindFirstChild("CakewareLogo", true)
+		local LogoAccent = Logo and Logo:FindFirstChild("Accent")
+		if LogoAccent then
+			ListenProperty(LogoAccent, LegitIcon, "ImageColor3", LegitIcon, "TextColor3")
+		end
 		local LegitDivider = Interface.Frame(Search, "LegitDivider", UDim2.fromOffset(58, 13), UDim2.fromOffset(1, 20), CakewareColors.Outline)
 		local SearchBox = Instance.new("TextBox")
 		SearchBox.BackgroundTransparency = 1
