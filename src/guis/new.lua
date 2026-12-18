@@ -1154,10 +1154,10 @@ CakewareColors = {
     Muted = Color3.fromRGB(141, 139, 163),
     Icon = Color3.fromRGB(146, 144, 171),
     IconHover = Color3.fromRGB(237, 236, 255),
-    Panel = Color3.fromRGB(23, 22, 37),
+    Panel = Color3.fromRGB(20, 19, 34),
     Raised = Color3.fromRGB(47, 45, 66),
     Outline = Color3.fromRGB(78, 76, 100),
-    Input = Color3.fromRGB(15, 15, 27),
+    Input = Color3.fromRGB(14, 13, 26),
     Accent = Color3.fromHSV(DefaultHue, DefaultSat, DefaultValue),
     AccentHover = Color3.fromRGB(138, 246, 255),
     Danger = Color3.fromRGB(250, 50, 56),
@@ -1191,7 +1191,7 @@ local function AddBlur(Parent: Instance, Notification: boolean?, Old: boolean?)
         Blur.Parent = Parent
     else
         Blur = Instance.new("UIShadow")
-        Blur.BlurRadius = UDim.new(0, 13)
+        Blur.BlurRadius = UDim.new(0, 16)
         Blur.Transparency = 0.25
         Blur.Parent = Parent
     end
@@ -1214,7 +1214,7 @@ end
 
 local function AddCorner(Parent: Instance, Radius: UDim?)
     local Corner: UICorner = Instance.new("UICorner")
-    Corner.CornerRadius = Radius or UDim.new(0, 9)
+    Corner.CornerRadius = Radius or UDim.new(0, 12)
     Corner.Parent = Parent
 
     return Corner
@@ -1759,6 +1759,14 @@ function Interface.Frame(Parent: Instance, Name: string, Position: UDim2, Size: 
     Frame.Position = Position
     Frame.Size = Size
     if Radius then AddCorner(Frame, UDim.new(0, Radius)) end
+    -- Softer outer rim on filled panels: readable at any accent, no color churn.
+    if Fill then
+        local Stroke = Instance.new("UIStroke")
+        Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        Stroke.Color = CakewareColors.Outline
+        Stroke.Transparency = 0.72
+        Stroke.Parent = Frame
+    end
     Frame.Parent = Parent
     return Frame
 end
@@ -1801,6 +1809,25 @@ function Interface.Scroll(Parent: Instance, Name: string, Top: number, Bottom: n
     Scroll.ScrollingDirection = Enum.ScrollingDirection.Y
     Scroll.ScrollBarThickness = 3
     Scroll.ScrollBarImageTransparency = 0.68
+    Scroll.Parent = Parent
+    return Scroll
+end
+
+-- A horizontal twin of Interface.Scroll for the top navigation strip.
+function Interface.HScroll(Parent: Instance, Name: string): ScrollingFrame
+    local Scroll = Instance.new("ScrollingFrame")
+    Scroll.BackgroundTransparency = 1
+    Scroll.BackgroundColor3 = CakewareColors.Panel
+    Scroll.BorderSizePixel = 0
+    Scroll.Name = Name
+    Scroll.Position = UDim2.new(0, 6, 0, 4)
+    Scroll.Size = UDim2.new(1, -12, 1, -8)
+    Scroll.CanvasSize = UDim2.new()
+    Scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+    Scroll.ScrollingDirection = Enum.ScrollingDirection.X
+    Scroll.ScrollBarThickness = 0
+    Scroll.ScrollBarImageTransparency = 1
+    Scroll.ScrollBarImageColor3 = Color3.new()
     Scroll.Parent = Parent
     return Scroll
 end
@@ -2219,7 +2246,7 @@ function cakeware:BlurCheck()
     end
 
     BlurTween = TweenService:Create(BlurEffect, BlurInfo, {
-        Size = Enabled and (self.BlurIntensity and self.BlurIntensity.Value or 24) or 0
+        Size = Enabled and (self.BlurIntensity and self.BlurIntensity.Value or 38) or 0
     })
     BlurTween:Play()
 
@@ -2875,8 +2902,8 @@ function cakeware:LoadGUI()
 	ScaledGUI.Size = UDim2.fromScale(1, 1)
 	ScaledGUI.Parent = GUI
 	ClickGUI = Instance.new("Frame")
-	ClickGUI.BackgroundColor3 = Color3.fromRGB(9, 8, 20)
-	ClickGUI.BackgroundTransparency = 0.69
+	ClickGUI.BackgroundColor3 = Color3.fromRGB(7, 6, 16)
+	ClickGUI.BackgroundTransparency = 0.52
 	ClickGUI.BorderSizePixel = 0
 	ClickGUI.Name = "ClickGui"
 	ClickGUI.Size = UDim2.fromScale(1, 1)
@@ -3096,6 +3123,7 @@ function cakeware:LoadGUI()
 	cakeware:Clean(Targets.Update)
 	
 	Components.LegitWindow()
+	Components.ESPPreview()
 	cakeware.SearchBar = Components.SearchBar()
 	cakeware.Categories.Main:CreateOverlayBar()
 	
@@ -3272,7 +3300,7 @@ function cakeware:LoadGUI()
 	    Name = "Blur intensity",
 	    Min = 1,
 	    Max = 56,
-	    Default = 24,
+	    Default = 38,
 	    Function = function()
 	        cakeware:BlurCheck()
 	    end,
@@ -9043,42 +9071,78 @@ Components = {
 		Wash.Parent = Window
 		StageWindow(Window, ClickGUI)
 		Component.Object = Window
-		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(Interface.Rail + 6, 12), UDim2.new(1, -Interface.Rail - 14, 1, -24))
+		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(10, 118), UDim2.new(1, -20, 1, -126))
 
-		local Rail = Interface.Frame(Window, "Rail", UDim2.new(), UDim2.new(0, Interface.Rail, 1, 0), UIPallet.Main, 20)
-		Rail.BackgroundTransparency = 0.72
-		local Navigation = Interface.Scroll(Rail, "Navigation", 72, 58)
-		Navigation.ScrollBarThickness = 1
-		local List = Instance.new("UIListLayout")
-		List.SortOrder = Enum.SortOrder.LayoutOrder
-		List.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		List.Padding = UDim.new(0, 4)
-		List.Parent = Navigation
-		local Padding = Instance.new("UIPadding")
-		Padding.PaddingTop = UDim.new(0, 6)
-		Padding.PaddingBottom = UDim.new(0, 6)
-		Padding.Parent = Navigation
-		local Grip = Interface.Frame(Window, "Grip", UDim2.new(), UDim2.fromOffset(Interface.Rail, 66))
+		-- Header bar: drag area, wordmark, version badge.
+		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 60), UIPallet.Main, 0)
+		Header.BackgroundTransparency = 0.55
+		local Grip = Instance.new("Frame")
+		Grip.Name = "Grip"
+		Grip.BackgroundTransparency = 1
+		Grip.Position = UDim2.new()
+		Grip.Size = UDim2.new(1, 0, 0, 60)
 		Grip.Active = true
+		Grip.Parent = Header
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`)
-		Icon.Position = UDim2.fromOffset(14, 15)
+		Icon.Position = UDim2.fromOffset(14, 11)
 		Icon.Size = UDim2.fromOffset(38, 38)
 		Icon.Visible = Icon.Image ~= ""
-		Icon.Parent = Grip
+		Icon.Active = false
+		Icon.Parent = Header
 		local Logo, LogoAccent = CreateWordmark(27)
-		Logo.Position = UDim2.fromOffset(Icon.Visible and 56 or 20, 21)
-		Logo.Parent = Window
-		local Version = Interface.Label(Window, "Version", cakeware.Version, 13,
-			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 5, 11), UDim2.fromOffset(38, 18))
-		local FooterLine = Interface.Frame(Rail, "Divider", UDim2.new(0, 19, 1, -53), UDim2.new(1, -38, 0, 1), UIPallet.Text)
+		Logo.Position = UDim2.fromOffset(Icon.Visible and 56 or 20, 17)
+		Logo.Parent = Header
+		local Version = Interface.Label(Header, "Version", cakeware.Version, 12,
+			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 6, 27), UDim2.fromOffset(40, 16), CakewareColors.Muted)
+
+		-- Horizontal navigation bar with all sidebar pages.
+		local Nav = Interface.Frame(Window, "Nav", UDim2.new(0, 0, 0, 60), UDim2.new(1, 0, 0, 46), UIPallet.Main, 0)
+		Nav.BackgroundTransparency = 0.7
+		local Navigation = Interface.HScroll(Nav, "Navigation")
+		local List = Instance.new("UIListLayout")
+		List.SortOrder = Enum.SortOrder.LayoutOrder
+		List.FillDirection = Enum.FillDirection.Horizontal
+		List.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		List.Padding = UDim.new(0, 8)
+		List.Parent = Navigation
+		local Padding = Instance.new("UIPadding")
+		Padding.PaddingLeft = UDim.new(0, 6)
+		Padding.PaddingRight = UDim.new(0, 6)
+		Padding.Parent = Navigation
+		local FooterLine = Interface.Frame(Window, "Divider", UDim2.new(0, 14, 0, 106), UDim2.new(1, -28, 0, 1), UIPallet.Text)
 		FooterLine.BackgroundTransparency = 0.91
-		local LayoutButton = Interface.Action(Window, "Layout", "profilesicon", 20, "switch between the sidebar and floating windows")
-		local Settings = Interface.Action(Window, "Settings", "settings", 178, "settings")
+
+		-- Quick actions at the top right of the header.
+		local function HeaderAction(Name: string, Asset: string, X: number, Hint: string): ImageButton
+			local Button = Instance.new("ImageButton")
+			Button.Name = Name
+			Button.AutoButtonColor = false
+			Button.BackgroundTransparency = 1
+			Button.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Asset}.png`)
+			Button.ImageColor3 = CakewareColors.Secondary
+			Button.Position = UDim2.new(1, X, 0, 18)
+			Button.Size = UDim2.fromOffset(22, 22)
+			Button.ScaleType = Enum.ScaleType.Fit
+			Button.Parent = Header
+			AddCorner(Button, UDim.new(1, 0))
+			AddTooltip(Button, Hint)
+			Button.MouseEnter:Connect(function() Button.ImageColor3 = UIPallet.Text end)
+			Button.MouseLeave:Connect(function() Button.ImageColor3 = CakewareColors.Secondary end)
+			return Button
+		end
+		local LayoutButton = HeaderAction("Layout", "profilesicon", -32, "switch between the sidebar and floating windows")
+		local Settings = HeaderAction("Settings", "settings", -62, "settings")
+		local ESPPreviewButton = HeaderAction("ESP Preview", "targetinfo", -92, "toggle ESP preview")
+		ESPPreviewButton.MouseButton1Click:Connect(function()
+			if cakeware.ESPPreview then
+				cakeware.ESPPreview.Window.Visible = not cakeware.ESPPreview.Window.Visible
+			end
+		end)
 		local Invite = cakeware.DiscordInvite
 		if Invite and Invite ~= "" and setclipboard then
-			local Discord = Interface.Action(Window, "Discord", "discord", 139, "copy discord invite")
+			local Discord = HeaderAction("Discord", "discord", -122, "copy discord invite")
 			Discord.MouseButton1Click:Connect(function()
 				setclipboard(Invite)
 				Tooltip.Text = "copied"
@@ -9087,8 +9151,8 @@ Components = {
 
 		function Component:Reflow()
 			local View = GUI.AbsoluteSize / Scale.Scale
-			local Width = self.Floating and Interface.Rail or math.clamp(View.X - 24, 540, Interface.Width)
-			local Height = math.clamp(View.Y - 24, 270, Interface.Height)
+			local Width = self.Floating and 460 or math.clamp(View.X - 24, 540, Interface.Width)
+			local Height = self.Floating and 110 or math.clamp(View.Y - 24, 270, Interface.Height)
 			local Free = Vector2.new(math.max(0, View.X - Width), math.max(0, View.Y - Height))
 			local Origin = self.Floating and Vector2.new(DesktopPosition.X.Offset, DesktopPosition.Y.Offset) or Free / 2 + Offset
 			Window.Size = UDim2.fromOffset(Width, Height)
@@ -9280,27 +9344,27 @@ Components = {
 		Button.Text = ""
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Size = UDim2.new(1, Nav and -28 or -10, 0, Nav and 36 or 54)
+		Button.Size = Nav and UDim2.fromOffset(math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44, 40) or UDim2.new(1, -10, 0, 54)
 		local Order = {Search = -1, Themes = 90, Friends = 91, Profiles = 92, Targets = 93}
 		Button.LayoutOrder = Nav and (Order[Props.Name] or Component.Index) or Component.Index - 100
 		Button.Parent = Children
 		Component.Object = Button
-		local Width = math.ceil(GetFontBounds(Props.Name, 18, UIPallet.Font).X) + 54
-		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), Nav and UDim2.fromOffset(Width, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 9)
+		local Width = math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44
+		local Mark = Interface.Frame(Button, "Selection", Nav and UDim2.fromOffset(2, 2) or UDim2.new(), Nav and UDim2.fromOffset(Width - 4, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 10)
 		local Gradient = Instance.new("UIGradient")
 		Gradient.Parent = Mark
 		local Glow = AddShadow(Mark, 13, 0.32)
-		local Label = Interface.Label(Button, "Label", Props.Name, 18, UDim2.fromOffset(Nav and 35 or 16, 0), UDim2.new(1, -36, 1, 0))
+		local Label = Interface.Label(Button, "Label", Props.Name, 16, UDim2.fromOffset(Nav and 28 or 16, 0), Nav and UDim2.new(1, -32, 1, 0) or UDim2.new(1, -36, 1, 0))
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = Props.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
 		Icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		Icon.Position = Nav and UDim2.new(0, 18, 0.5, 0) or UDim2.new(1, -22, 0.5, 0)
-		Icon.Size = Nav and UDim2.fromOffset(19, 19) or UDim2.fromOffset(6, 12)
+		Icon.Size = Nav and UDim2.fromOffset(15, 15) or UDim2.fromOffset(6, 12)
 		Icon.ScaleType = Enum.ScaleType.Fit
 		Icon.Parent = Button
 		Component.Icon = Icon
-		if Props.Name == "Profiles" then
+		if Props.Name == "Profiles" and not Nav then
 			local Profile = Interface.Label(Button, "Profile", "default", 12, UDim2.new(1, 0, 0.5, 0), UDim2.fromOffset(58, 24), CakewareColors.Secondary)
 			Profile.AnchorPoint = Vector2.new(1, 0.5)
 			Profile.TextXAlignment = Enum.TextXAlignment.Right
@@ -10916,6 +10980,319 @@ Components = {
 		
 		cakeware.Legit = Component
 		
+		return Component
+	end,
+	ESPPreview = function(Props, Children, API)
+		local Component = {Type = "ESPPreview"}
+
+		local Holder = Instance.new("Frame")
+		Holder.BackgroundTransparency = 1
+		Holder.Name = "ESPPreviewHolder"
+		Holder.Size = UDim2.fromScale(1, 1)
+		Holder.Parent = ScaledGUI
+
+		local Window = Instance.new("Frame")
+		Window.BackgroundColor3 = CakewareColors.Panel
+		Window.Name = "ESPPreviewGUI"
+		Window.Position = UDim2.new(0.5, -160, 0, 18)
+		Window.Size = UDim2.fromOffset(320, 458)
+		Window.Visible = false
+
+		StageWindow(Window, Holder)
+		table.insert(cakeware.Windows, Window)
+
+		AddShadow(Window, 30, 0.5)
+		AddCorner(Window, UDim.new(0, 16))
+		Interface.Outline(Window, CakewareColors.Outline, 0.52)
+
+		-- Drag only from the header strip; the viewport itself stays interactive.
+		AddDragHandler(Window, nil, function(Input)
+			return Input.Position.Y - Window.AbsolutePosition.Y < 44
+		end)
+
+		local Title = Interface.Label(Window, "Title", "ESP Preview", 15, UDim2.fromOffset(18, 0), UDim2.new(0, 180, 0, 44), CakewareColors.Primary)
+		Title.TextYAlignment = Enum.TextYAlignment.Center
+		Title.FontFace = UIPallet.FontBold
+		local Close = AddCloseButton(Window, false, UDim2.new(1, -35, 0, 9))
+		Close.MouseButton1Click:Connect(function()
+			Window.Visible = false
+		end)
+
+		-- Tab bar (ESP / Preview / 3D). 3D matches the showcase reference.
+		local Tabs = {"ESP", "Preview", "3D"}
+		local TabBar = Instance.new("Frame")
+		TabBar.BackgroundTransparency = 1
+		TabBar.Name = "Tabs"
+		TabBar.Position = UDim2.fromOffset(12, 50)
+		TabBar.Size = UDim2.new(1, -24, 0, 26)
+		TabBar.Parent = Window
+		local TabLayout = Instance.new("UIListLayout")
+		TabLayout.FillDirection = Enum.FillDirection.Horizontal
+		TabLayout.Padding = UDim.new(0, 6)
+		TabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		TabLayout.Parent = TabBar
+
+		local ESPOverlay
+		local Caption
+		local Yaw = 0
+		local ApplyCamera
+		local AutoRotate = true
+		local Dragging = false
+		local LastX = 0
+		local ActiveTabName = "3D"
+		local TabButtons = {}
+
+		local function SetTab(Name: string)
+			ActiveTabName = Name
+			local IsESP = Name == "ESP"
+			local IsPreview = Name == "Preview"
+			local Is3D = Name == "3D"
+			AutoRotate = IsESP or Is3D
+			ESPOverlay.Visible = IsESP
+			for Name2, Pill in TabButtons do
+				local Active = Name2 == Name
+				Pill.BackgroundTransparency = Active and 0 or 1
+				Pill.BackgroundColor3 = Active and CakewareColors.Primary or CakewareColors.Raised
+				Pill.TextColor3 = Active and CakewareColors.Input or CakewareColors.Secondary
+			end
+			if IsPreview and not Dragging then
+				Yaw = 0
+				ApplyCamera()
+			end
+		end
+
+		for Index, Name in ipairs(Tabs) do
+			local Pill = Instance.new("TextButton")
+			Pill.AutoButtonColor = false
+			Pill.BackgroundColor3 = CakewareColors.Raised
+			Pill.BackgroundTransparency = 1
+			Pill.BorderSizePixel = 0
+			Pill.FontFace = UIPallet.FontBold
+			Pill.LayoutOrder = Index
+			Pill.Name = Name
+			Pill.Size = UDim2.fromOffset(62, 24)
+			Pill.Text = Name
+			Pill.TextColor3 = CakewareColors.Secondary
+			Pill.TextSize = 11
+			Pill.Parent = TabBar
+			AddCorner(Pill, UDim.new(0, 12))
+			TabButtons[Name] = Pill
+			Pill.MouseButton1Click:Connect(function() SetTab(Name) end)
+			Pill.MouseEnter:Connect(function()
+				if ActiveTabName ~= Name then
+					Pill.BackgroundColor3 = CakewareColors.Raised
+					Pill.BackgroundTransparency = 0.6
+				end
+			end)
+			Pill.MouseLeave:Connect(function() SetTab(ActiveTabName) end)
+		end
+
+		-- 3D viewport. BackgroundTransparency shows the dark panel through.
+		local ViewportBg = Instance.new("Frame")
+		ViewportBg.BackgroundColor3 = CakewareColors.Input
+		ViewportBg.Name = "ViewportBg"
+		ViewportBg.Position = UDim2.fromOffset(12, 84)
+		ViewportBg.Size = UDim2.new(1, -24, 0, 328)
+		ViewportBg.Parent = Window
+		AddCorner(ViewportBg, UDim.new(0, 12))
+		local ViewportStroke = Instance.new("UIStroke")
+		ViewportStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ViewportStroke.Color = CakewareColors.Outline
+		ViewportStroke.Transparency = 0.52
+		ViewportStroke.Parent = ViewportBg
+
+		local Viewport = Instance.new("ViewportFrame")
+		Viewport.BackgroundColor3 = CakewareColors.Input
+		Viewport.BackgroundTransparency = 1
+		Viewport.Ambient = Color3.fromRGB(150, 150, 155)
+		Viewport.LightColor = Color3.new(1, 1, 1)
+		Viewport.LightDirection = Vector3.new(-0.6, -1, 0.8)
+		Viewport.Name = "Viewport"
+		Viewport.Position = UDim2.fromOffset(1, 1)
+		Viewport.Size = UDim2.new(1, -2, 1, -2)
+		Viewport.Parent = ViewportBg
+
+		-- Default avatar (blocky, classic Roblox style) built from parts so the
+		-- preview works fully offline. The Sketchfab/GitHub-mirrored glb
+		-- (assets/3d) cannot be loaded by a Roblox GUI script: Luau has no mesh loader.
+		local Avatar = Instance.new("Model")
+		Avatar.Name = "DefaultAvatar"
+		local HEAD_YELLOW = Color3.fromRGB(252, 208, 64)
+		local BLUE = Color3.fromRGB(30, 96, 210)
+		local GREEN = Color3.fromRGB(157, 218, 61)
+		local BLACK = Color3.fromRGB(18, 18, 18)
+
+		local function AddAvatarPart(Name: string, Color: Color3, Shape: Enum.PartType, Size: Vector3, Position: Vector3): Part
+			local Part = Instance.new("Part")
+			Part.Anchored = true
+			Part.CanCollide = false
+			Part.CastShadow = false
+			Part.Shape = Shape
+			Part.Material = Enum.Material.SmoothPlastic
+			Part.Name = Name
+			Part.Size = Size
+			Part.Position = Position
+			Part.Color = Color
+			Part.Parent = Avatar
+			return Part
+		end
+
+		AddAvatarPart("LeftLeg", GREEN, Enum.PartType.Block, Vector3.new(0.40, 0.78, 0.40), Vector3.new(-0.21, -0.685, 0))
+		AddAvatarPart("RightLeg", GREEN, Enum.PartType.Block, Vector3.new(0.40, 0.78, 0.40), Vector3.new(0.21, -0.685, 0))
+		AddAvatarPart("Torso", BLUE, Enum.PartType.Block, Vector3.new(0.88, 0.77, 0.48), Vector3.new(0, 0.09, 0))
+		AddAvatarPart("LeftArm", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.34, 0.70, 0.34), Vector3.new(-0.60, 0.10, 0))
+		AddAvatarPart("RightArm", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.34, 0.70, 0.34), Vector3.new(0.60, 0.10, 0))
+		AddAvatarPart("Head", HEAD_YELLOW, Enum.PartType.Block, Vector3.new(0.78, 0.60, 0.68), Vector3.new(0, 0.775, 0))
+		AddAvatarPart("LeftEye", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.11, 0.11), Vector3.new(-0.17, 0.85, 0.33))
+		AddAvatarPart("RightEye", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.11, 0.11), Vector3.new(0.17, 0.85, 0.33))
+		AddAvatarPart("SmileLeft", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(-0.12, 0.68, 0.34))
+		AddAvatarPart("SmileMid", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(0, 0.64, 0.34))
+		AddAvatarPart("SmileRight", BLACK, Enum.PartType.Ball, Vector3.new(0.11, 0.08, 0.09), Vector3.new(0.12, 0.68, 0.34))
+
+		Avatar.Parent = Viewport
+
+		-- Camera orbits the model around its vertical axis.
+		local Camera = Instance.new("Camera")
+		Camera.FieldOfView = 45
+		Camera.Parent = Viewport
+		Viewport.CurrentCamera = Camera
+		local Distance = 3.1
+		ApplyCamera = function()
+			Camera.CFrame = CFrame.Angles(0, math.rad(Yaw), 0) * CFrame.new(0, 0.05, Distance)
+		end
+		ApplyCamera()
+
+		RunService.Heartbeat:Connect(function(Delta)
+			if AutoRotate and not Dragging then
+				Yaw += Delta * 20
+				ApplyCamera()
+			end
+		end)
+
+		Viewport.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Dragging = true
+				LastX = Input.Position.X
+				local Release
+				Release = Input.Changed:Connect(function()
+					if Input.UserInputState == Enum.UserInputState.End then
+						Dragging = false
+						Release:Disconnect()
+					end
+				end)
+			end
+		end)
+
+		Viewport.InputChanged:Connect(function(Input)
+			if not Dragging then return end
+			if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+				local DeltaX = Input.Position.X - LastX
+				LastX = Input.Position.X
+				Yaw += DeltaX * 0.3
+				ApplyCamera()
+			end
+		end)
+
+		-- ESP overlay: box + name tag + health bar (2D ESP style, fixed over the viewport).
+		ESPOverlay = Instance.new("Frame")
+		ESPOverlay.BackgroundTransparency = 1
+		ESPOverlay.Name = "ESPOverlay"
+		ESPOverlay.Position = ViewportBg.Position
+		ESPOverlay.Size = ViewportBg.Size
+		ESPOverlay.Visible = false
+		ESPOverlay.Parent = Window
+
+		local Box = Instance.new("Frame")
+		Box.BackgroundColor3 = CakewareColors.Accent
+		Box.BackgroundTransparency = 0.92
+		Box.BorderSizePixel = 0
+		Box.Name = "ESPBox"
+		Box.Position = UDim2.new(0.28, 0, 0.13, 0)
+		Box.Size = UDim2.new(0.44, 0, 0.74, 0)
+		Box.Parent = ESPOverlay
+		AddCorner(Box, UDim.new(0, 2))
+		local BoxStroke = Instance.new("UIStroke")
+		BoxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		BoxStroke.Color = CakewareColors.Accent
+		BoxStroke.Thickness = 1.5
+		BoxStroke.Parent = Box
+
+		local NameTag = Instance.new("Frame")
+		NameTag.BackgroundColor3 = CakewareColors.Input
+		NameTag.BackgroundTransparency = 0.25
+		NameTag.BorderSizePixel = 0
+		NameTag.Name = "NameTag"
+		NameTag.Position = UDim2.new(0.5, -36, 0.062, 0)
+		NameTag.Size = UDim2.new(0, 72, 0, 17)
+		NameTag.Parent = ESPOverlay
+		AddCorner(NameTag, UDim.new(0, 5))
+		local NameText = Interface.Label(NameTag, "Name", "Player", 10, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.new(1, 1, 1))
+		NameText.FontFace = UIPallet.FontBold
+		NameText.TextXAlignment = Enum.TextXAlignment.Center
+		NameText.TextYAlignment = Enum.TextYAlignment.Center
+
+		local Health = Instance.new("Frame")
+		Health.Name = "Health"
+		Health.BackgroundColor3 = CakewareColors.Input
+		Health.BackgroundTransparency = 0.15
+		Health.BorderSizePixel = 0
+		Health.Position = UDim2.new(0.28, 0, 0.885, 4)
+		Health.Size = UDim2.new(0.44, 0, 0, 11)
+		Health.Parent = ESPOverlay
+		AddCorner(Health, UDim.new(0, 3))
+		local HealthFill = Instance.new("Frame")
+		HealthFill.Name = "Fill"
+		HealthFill.BackgroundColor3 = Color3.fromRGB(32, 150, 66)
+		HealthFill.BorderSizePixel = 0
+		HealthFill.Size = UDim2.new(0.75, 0, 1, 0)
+		HealthFill.Parent = Health
+		AddCorner(HealthFill, UDim.new(0, 3))
+		local HealthText = Interface.Label(Health, "HealthText", "75", 9, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.new(1, 1, 1))
+		HealthText.FontFace = UIPallet.FontBold
+		HealthText.TextXAlignment = Enum.TextXAlignment.Center
+		HealthText.TextYAlignment = Enum.TextYAlignment.Center
+
+		-- Caption + attribution
+		Caption = Instance.new("TextLabel")
+		Caption.BackgroundTransparency = 1
+		Caption.FontFace = UIPallet.Font
+		Caption.Name = "Caption"
+		Caption.Position = UDim2.fromOffset(0, 424)
+		Caption.Size = UDim2.new(1, 0, 0, 15)
+		Caption.Text = "drag to rotate"
+		Caption.TextColor3 = CakewareColors.Muted
+		Caption.TextSize = 11
+		Caption.TextXAlignment = Enum.TextXAlignment.Center
+		Caption.Parent = Window
+
+		local Attribution = Instance.new("TextLabel")
+		Attribution.BackgroundTransparency = 1
+		Attribution.FontFace = UIPallet.Font
+		Attribution.Name = "Attribution"
+		Attribution.Position = UDim2.fromOffset(0, 444)
+		Attribution.Size = UDim2.new(1, 0, 0, 13)
+		Attribution.Text = "default avatar mesh © Imanexpertmodeler · CC-BY-4.0"
+		Attribution.TextColor3 = CakewareColors.Muted
+		Attribution.TextSize = 8
+		Attribution.TextTransparency = 0.22
+		Attribution.TextXAlignment = Enum.TextXAlignment.Center
+		Attribution.Parent = Window
+
+		SetTab("3D")
+
+		function Component:SetVisible(State: boolean)
+			Window.Visible = State
+		end
+
+		Component.Window = Window
+		Component.Viewport = Viewport
+		Component.Avatar = Avatar
+		Component.SetTab = SetTab
+		Component.ESPOverlay = ESPOverlay
+
+		cakeware.ESPPreview = Component
+
 		return Component
 	end,
 	Module = function(Props, Children, API)
