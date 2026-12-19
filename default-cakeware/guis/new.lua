@@ -1007,36 +1007,25 @@ UIPallet = {
 }
 
 do
-    -- an executor only hands back one weight per family, so each weight ships as its
-    -- own family: poppins is the interface font, proxima nova stays as the fallback
-    local function LoadFace(Name: string, File: string): string?
-        local Asset: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/{File}.ttf`)
-        if Asset == "" then return end
+    local Success, Family = pcall(function()
+        local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proxima.ttf`)
+        local Bold: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/proximabd.ttf`)
+        if Regular == "" or Bold == "" then return end
 
-        writefile(`{cakeware.Directory}/assets/new/{Name}.json`, HttpService:JSONEncode({
-            name = Name,
+        writefile(`{cakeware.Directory}/assets/new/proxima.json`, HttpService:JSONEncode({
+            name = "Proxima",
             faces = {
-                {name = "Regular", weight = 400, style = "normal", assetId = Asset}
+                {name = "Regular", weight = 400, style = "normal", assetId = Regular},
+                {name = "SemiBold", weight = 600, style = "normal", assetId = Bold},
+                {name = "Bold", weight = 700, style = "normal", assetId = Bold}
             }
         }))
 
-        local Success, Family = pcall(getcustomasset, `{cakeware.Directory}/assets/new/{Name}.json`)
-        return Success and type(Family) == "string" and Family ~= "" and Family or nil
-    end
-
-    local Success, Family = pcall(LoadFace, "poppins", "poppins")
-    if not Success or not Family then
-        Success, Family = pcall(LoadFace, "proxima", "proxima")
-    end
+        return getcustomasset(`{cakeware.Directory}/assets/new/proxima.json`)
+    end)
 
     if Success and Family and Family ~= "" then
         UIPallet.Font = Font.new(Family, Enum.FontWeight.Regular)
-        UIPallet.FontSemiBold = Font.new(Family, Enum.FontWeight.SemiBold)
-        UIPallet.FontBold = Font.new(Family, Enum.FontWeight.Bold)
-        local SemiSuccess, SemiFamily = pcall(LoadFace, "poppinssb", "poppinssb")
-        local BoldSuccess, BoldFamily = pcall(LoadFace, "poppinsbd", "poppinsbd")
-        if SemiSuccess and SemiFamily then UIPallet.FontSemiBold = Font.new(SemiFamily, Enum.FontWeight.Regular) end
-        if BoldSuccess and BoldFamily then UIPallet.FontBold = Font.new(BoldFamily, Enum.FontWeight.Regular) end
     end
 
     local DisplaySuccess, DisplayFamily = pcall(function()
@@ -1070,17 +1059,8 @@ do
         ) or UIPallet.Font
     end
 
-    -- keep the weights on whichever family the base font ended up using: a custom face that
-    -- failed to load, or a font picked in color.txt, both leave the base on another family and
-    -- mixing poppins bold with a gotham body would look broken
-    if UIPallet.FontSemiBold.Family ~= UIPallet.Font.Family then
-        UIPallet.FontSemiBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.SemiBold)
-    end
-
-    if UIPallet.FontBold.Family ~= UIPallet.Font.Family then
-        UIPallet.FontBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.Bold)
-    end
-
+    UIPallet.FontSemiBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.SemiBold)
+    UIPallet.FontBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.Bold)
     FontSize.Font = UIPallet.Font
 end
 

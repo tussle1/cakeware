@@ -203,8 +203,6 @@ if not shared.CakewareIndependent then
         loadstring(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
     end
     loadstring(DownloadFile(`{Directory}/libraries/main.lua`), "main")(License)
-    pcall(function() loadstring(DownloadFile(`{Directory}/games/syle.lua`), "syle")() end)
-    pcall(function() loadstring(DownloadFile(`{Directory}/games/projectileleadsync.lua`), "leadsync")() end)
     FinishLoading()
 else
     cakeware.Init = FinishLoading
