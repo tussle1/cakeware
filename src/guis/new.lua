@@ -763,6 +763,7 @@ do
         [`{cakeware.Directory}/assets/new/friends.png`] = "rbxassetid://92957214042038",
         [`{cakeware.Directory}/assets/new/hide.png`] = "rbxassetid://129675456133478",
         [`{cakeware.Directory}/assets/new/inventory.png`] = "rbxassetid://93264756888499",
+        [`{cakeware.Directory}/assets/new/kits.png`] = "rbxassetid://92957214042038",
         [`{cakeware.Directory}/assets/new/key_down.png`] = "rbxassetid://",
         [`{cakeware.Directory}/assets/new/key_left.png`] = "rbxassetid://",
         [`{cakeware.Directory}/assets/new/key_lmb.png`] = "rbxassetid://",
@@ -1064,8 +1065,8 @@ end
 
 
 UIPallet = {
-    Main = Color3.fromRGB(17, 17, 23),
-    Text = Color3.fromRGB(232, 232, 238),
+    Main = Color3.fromRGB(12, 12, 17),
+    Text = Color3.fromRGB(242, 242, 246),
     Font = Font.fromEnum(Enum.Font.Arial),
     FontSemiBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.SemiBold),
     FontBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.Bold),
@@ -1076,8 +1077,8 @@ UIPallet = {
 }
 
 do
-    -- an executor only hands back one weight per family, so each weight ships as its
-    -- own family: poppins is the interface font, proxima nova stays as the fallback
+    -- Each static Inter face has its own family because some executors expose
+    -- only one weight per custom font family. Keep the old families as a fallback.
     local function LoadFace(Name: string, File: string): string?
         local Asset: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/{File}.ttf`)
         if Asset == "" then return end
@@ -1093,79 +1094,139 @@ do
         return Success and type(Family) == "string" and Family ~= "" and Family or nil
     end
 
-    local Success, Family = pcall(LoadFace, "poppins", "poppins")
-    if not Success or not Family then
-        Success, Family = pcall(LoadFace, "proxima", "proxima")
+    local function TryFace(Name: string, File: string): string?
+        local Success, Family = pcall(LoadFace, Name, File)
+        return Success and Family or nil
     end
 
-    if Success and Family and Family ~= "" then
-        UIPallet.Font = Font.new(Family, Enum.FontWeight.Regular)
-        UIPallet.FontSemiBold = Font.new(Family, Enum.FontWeight.SemiBold)
-        UIPallet.FontBold = Font.new(Family, Enum.FontWeight.Bold)
-        local SemiSuccess, SemiFamily = pcall(LoadFace, "poppinssb", "poppinssb")
-        local BoldSuccess, BoldFamily = pcall(LoadFace, "poppinsbd", "poppinsbd")
-        if SemiSuccess and SemiFamily then UIPallet.FontSemiBold = Font.new(SemiFamily, Enum.FontWeight.Regular) end
-        if BoldSuccess and BoldFamily then UIPallet.FontBold = Font.new(BoldFamily, Enum.FontWeight.Regular) end
+    local function UseFamily(RegularName: string, RegularFile: string, MediumName: string?, MediumFile: string?, SemiName: string?, SemiFile: string?, BoldName: string?, BoldFile: string?): boolean
+        local Regular = TryFace(RegularName, RegularFile)
+        if not Regular then return false end
+
+        local Success = pcall(function()
+            UIPallet.Font = Font.new(Regular, Enum.FontWeight.Regular)
+            UIPallet.FontSemiBold = UIPallet.Font
+            UIPallet.FontBold = UIPallet.Font
+            UIPallet.FontDisplay = UIPallet.Font
+        end)
+        if not Success then return false end
+
+        if MediumName and MediumFile then
+            local Family = TryFace(MediumName, MediumFile)
+            if Family then
+                pcall(function() UIPallet.FontDisplay = Font.new(Family, Enum.FontWeight.Regular) end)
+            end
+        end
+        if SemiName and SemiFile then
+            local Family = TryFace(SemiName, SemiFile)
+            if Family then
+                pcall(function() UIPallet.FontSemiBold = Font.new(Family, Enum.FontWeight.Regular) end)
+            end
+        end
+        if BoldName and BoldFile then
+            local Family = TryFace(BoldName, BoldFile)
+            if Family then
+                pcall(function() UIPallet.FontBold = Font.new(Family, Enum.FontWeight.Regular) end)
+            end
+        end
+        return true
     end
 
-    local DisplaySuccess, DisplayFamily = pcall(function()
-        local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/bahnschrift.ttf`)
-        if Regular == "" then return end
+    local InterLoaded = UseFamily(
+        "inter", "inter-regular",
+        "inter-medium", "inter-medium",
+        "inter-semibold", "inter-semibold",
+        "inter-bold", "inter-bold"
+    )
+    if not InterLoaded then
+        InterLoaded = UseFamily(
+            "poppins", "poppins",
+            "poppins", "poppins",
+            "poppinssb", "poppinssb",
+            "poppinsbd", "poppinsbd"
+        )
+    end
+    if not InterLoaded then
+        UseFamily("proxima", "proxima")
+    end
 
-        writefile(`{cakeware.Directory}/assets/new/bahnschrift.json`, HttpService:JSONEncode({
-            name = "Bahnschrift",
-            faces = {
-                {name = "Regular", weight = 400, style = "normal", assetId = Regular}
-            }
-        }))
+    if not InterLoaded then
+        local DisplaySuccess, DisplayFamily = pcall(function()
+            local Regular: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/bahnschrift.ttf`)
+            if Regular == "" then return end
 
-        return getcustomasset(`{cakeware.Directory}/assets/new/bahnschrift.json`)
-    end)
+            writefile(`{cakeware.Directory}/assets/new/bahnschrift.json`, HttpService:JSONEncode({
+                name = "Bahnschrift",
+                faces = {
+                    {name = "Regular", weight = 400, style = "normal", assetId = Regular}
+                }
+            }))
 
-    if DisplaySuccess and DisplayFamily and DisplayFamily ~= "" then
-        UIPallet.FontDisplay = Font.new(DisplayFamily, Enum.FontWeight.Regular)
-        UIPallet.DisplayScale = 0.845
+            return getcustomasset(`{cakeware.Directory}/assets/new/bahnschrift.json`)
+        end)
+
+        if DisplaySuccess and DisplayFamily and DisplayFamily ~= "" then
+            UIPallet.FontDisplay = Font.new(DisplayFamily, Enum.FontWeight.Regular)
+            UIPallet.DisplayScale = 0.845
+        else
+            UIPallet.DisplayScale = 1
+        end
     else
         UIPallet.DisplayScale = 1
     end
 
+    local FontFamilyBeforePreference = UIPallet.Font.Family
     local Data = isfile(`{cakeware.Directory}/profiles/color.txt`) and LoadJSON(`{cakeware.Directory}/profiles/color.txt`)
     if Data then
-        UIPallet.Main = Data.Main and Color3.fromRGB(unpack(Data.Main)) or UIPallet.Main
-        UIPallet.Text = Data.Text and Color3.fromRGB(unpack(Data.Text)) or UIPallet.Text
-        UIPallet.Font = Data.Font and Font.new(
-            Data.Font:find("rbxasset") and Data.Font
-            or string.format("rbxasset://fonts/families/%s.json", Data.Font)
-        ) or UIPallet.Font
+        if type(Data.Main) == "table" then
+            pcall(function() UIPallet.Main = Color3.fromRGB(unpack(Data.Main)) end)
+        end
+        if type(Data.Text) == "table" then
+            pcall(function() UIPallet.Text = Color3.fromRGB(unpack(Data.Text)) end)
+        end
+        if type(Data.Font) == "string" and Data.Font ~= "" then
+            pcall(function()
+                UIPallet.Font = Font.new(
+                    Data.Font:find("rbxasset") and Data.Font
+                    or string.format("rbxasset://fonts/families/%s.json", Data.Font)
+                )
+            end)
+        end
     end
 
-    -- keep the weights on whichever family the base font ended up using: a custom face that
-    -- failed to load, or a font picked in color.txt, both leave the base on another family and
-    -- mixing poppins bold with a gotham body would look broken
-    if UIPallet.FontSemiBold.Family ~= UIPallet.Font.Family then
-        UIPallet.FontSemiBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.SemiBold)
+    -- Keep weights on the selected family when a custom face or saved preference
+    -- leaves the base font on another family. Some custom families only expose a
+    -- regular face, so retain the base face instead of failing the whole GUI.
+    local function UseWeight(Target: string, Weight: Enum.FontWeight)
+        if UIPallet[Target].Family == UIPallet.Font.Family then return end
+        local Success, Face = pcall(function()
+            return Font.new(UIPallet.Font.Family, Weight)
+        end)
+        UIPallet[Target] = Success and Face or UIPallet.Font
     end
-
-    if UIPallet.FontBold.Family ~= UIPallet.Font.Family then
-        UIPallet.FontBold = Font.new(UIPallet.Font.Family, Enum.FontWeight.Bold)
+    -- A color-only preference must not discard the separately loaded Inter
+    -- weights. Only reconcile weights when a valid saved font changed family.
+    if UIPallet.Font.Family ~= FontFamilyBeforePreference then
+        UseWeight("FontSemiBold", Enum.FontWeight.SemiBold)
+        UseWeight("FontBold", Enum.FontWeight.Bold)
     end
 
     FontSize.Font = UIPallet.Font
 end
 
 CakewareColors = {
-    Primary = Color3.fromRGB(210, 210, 219),
-    Secondary = Color3.fromRGB(151, 151, 163),
-    Muted = Color3.fromRGB(105, 105, 119),
-    Icon = Color3.fromRGB(137, 137, 150),
+    Primary = Color3.fromRGB(231, 231, 237),
+    Secondary = Color3.fromRGB(163, 163, 175),
+    Muted = Color3.fromRGB(111, 111, 125),
+    Icon = Color3.fromRGB(142, 142, 155),
     IconHover = Color3.fromRGB(255, 255, 255),
-    Panel = Color3.fromRGB(20, 20, 27),
-    Raised = Color3.fromRGB(42, 42, 52),
-    Outline = Color3.fromRGB(48, 48, 59),
-    Input = Color3.fromRGB(32, 32, 41),
-    Shell = Color3.fromRGB(17, 17, 23),
-    Navigation = Color3.fromRGB(17, 17, 23),
-    Footer = Color3.fromRGB(17, 17, 23),
+    Panel = Color3.fromRGB(16, 16, 20),
+    Raised = Color3.fromRGB(27, 27, 34),
+    Outline = Color3.fromRGB(42, 42, 51),
+    Input = Color3.fromRGB(21, 21, 27),
+    Shell = Color3.fromRGB(8, 7, 12),
+    Navigation = Color3.fromRGB(10, 10, 15),
+    Footer = Color3.fromRGB(8, 7, 12),
     Accent = Color3.fromHSV(DefaultHue, DefaultSat, DefaultValue),
     AccentHover = Color3.fromRGB(255, 255, 255),
     Danger = Color3.fromRGB(250, 50, 56),
@@ -1218,6 +1279,15 @@ local function AddShadow(Parent: Instance, Blur: number?, Transparency: number?)
     Shadow.Parent = Parent
 
     return Shadow
+end
+
+local function GetModifier(Object: Instance, Class: string): Instance
+    local Modifier = Object:FindFirstChildOfClass(Class)
+    if not Modifier then
+        Modifier = Instance.new(Class)
+        Modifier.Parent = Object
+    end
+    return Modifier
 end
 
 local function AddCorner(Parent: Instance, Radius: UDim?)
@@ -1721,8 +1791,8 @@ end
 -- The workspace and the optional floating layout share the same controls.
 -- A preset is a pair of stops plus the accent used by existing HSV controls.
 local Interface = {
-    Width = 602,
-    Height = 966,
+    Width = 680,
+    Height = 840,
     LegitWidth = 886,
     LegitHeight = 658,
     Rail = 218,
@@ -1748,6 +1818,41 @@ local Interface = {
         {Name = "Silver", Start = "f0f4ff", Finish = "82849b", Accent = "e3e8fa", Tags = {10}},
         {Name = "Velvet", Start = "fe5685", Finish = "611743", Accent = "ff78a3", Tags = {1, 9}}
     }
+}
+
+-- Presentation-only tab mapping. The original category names remain the keys
+-- used by modules, controllers, profiles, and saved settings.
+local MatchaPrimary = {
+    Combat = {Label = "Combat", Order = 0, Icon = "combat"},
+    Render = {Label = "Visuals", Order = 1, Icon = "render"},
+    World = {Label = "World", Order = 2, Icon = "world"},
+    Utility = {Label = "Character", Order = 3, Icon = "utility"},
+    Settings = {Label = "Options", Order = 4, Icon = "settings"},
+    Profiles = {Label = "Configs", Order = 5, Icon = "profiles"},
+    Targets = {Label = "NPC", Order = 6, Icon = "npcs"},
+    Friends = {Label = "Teams", Order = 7, Icon = "friends"}
+}
+
+local MatchaGroups = {
+    Combat = "Combat", Blatant = "Combat",
+    Render = "Visuals",
+    World = "World",
+    Utility = "Character", Inventory = "Character", Kits = "Character", Minigames = "Character",
+    Settings = "Options", Themes = "Options", Overlays = "Options",
+    Profiles = "Configs",
+    Targets = "NPC",
+    Friends = "Teams", Favorites = "Teams"
+}
+
+local MatchaPageLabels = {
+    Blatant = "Blatant",
+    Inventory = "Inventory",
+    Kits = "Kits",
+    Minigames = "Minigames",
+    Themes = "Themes",
+    Overlays = "Overlays",
+    Search = "Search",
+    Favorites = "Favorites"
 }
 
 function Interface.Theme(Name: string?)
@@ -1947,7 +2052,7 @@ function Interface.BuildThemes(Main)
         for i, Swatch in Swatches do
             local Active = i == SelectedFilter
             Swatch.Shadow.Enabled = Active
-            Swatch.UIStroke.Enabled = Active
+            GetModifier(Swatch, "UIStroke").Enabled = Active
             Swatch.BackgroundTransparency = Active and 0 or 0.54
         end
         for i, Theme in Interface.Themes do
@@ -1990,8 +2095,8 @@ function Interface.BuildThemes(Main)
         Glow.Enabled = false
         Interface.Outline(Card, Glow.Color, 0.32).Enabled = false
         local Preview = Interface.Frame(Card, "Gradient", UDim2.new(), UDim2.new(1, 0, 0, 68), Color3.new(1, 1, 1), 18)
-        Preview.UICorner.BottomLeftRadius = UDim.new()
-        Preview.UICorner.BottomRightRadius = UDim.new()
+        GetModifier(Preview, "UICorner").BottomLeftRadius = UDim.new()
+        GetModifier(Preview, "UICorner").BottomRightRadius = UDim.new()
         local Gradient = Instance.new("UIGradient")
         Gradient.Color = ColorSequence.new(Color3.fromHex(Theme.Start), Color3.fromHex(Theme.Finish))
         Gradient.Parent = Preview
@@ -2007,7 +2112,7 @@ function Interface.BuildThemes(Main)
     function Main:MarkTheme(Name: string?)
         for i, Card in Cards do
             local Selected = Name == Interface.Themes[i].Name
-            Card.UIStroke.Enabled = Selected
+            GetModifier(Card, "UIStroke").Enabled = Selected
             Card.Shadow.Enabled = Selected
             Card.Caption.TextColor3 = Selected and Card.Shadow.Color or UIPallet.Text
         end
@@ -2144,12 +2249,12 @@ function Interface.PaintCard(Module, Button, Hover: boolean)
     local InReferenceCard = Button.Parent and Button.Parent.Name == "ModuleCard"
     Button.BackgroundTransparency = InReferenceCard and 1 or (Hover and 0 or 0.16)
     Button.BackgroundColor3 = Module.Enabled and not InReferenceCard and Color3.new(1, 1, 1) or Base
-    Button.UIGradient.Enabled = Module.Enabled and not InReferenceCard
+    GetModifier(Button, "UIGradient").Enabled = Module.Enabled and not InReferenceCard
     Button.Title.TextColor3 = InReferenceCard and UIPallet.Text or (Module.Enabled and Accent:Lerp(UIPallet.Text, 0.26) or UIPallet.Text)
     Button.Accent.Visible = Module.Enabled and not InReferenceCard
     if Module.Enabled then
         Button.Accent.BackgroundColor3 = Accent
-        Button.UIGradient.Color = ColorSequence.new(Base:Lerp(Accent, 0.13), Base:Lerp(Tail, 0.04))
+        GetModifier(Button, "UIGradient").Color = ColorSequence.new(Base:Lerp(Accent, 0.13), Base:Lerp(Tail, 0.04))
     end
     Button.Dots.Dots.ImageColor3 = Module.Enabled and Button.Title.TextColor3 or CakewareColors.Icon
 end
@@ -2957,8 +3062,8 @@ function cakeware:LoadGUI()
 	ScaledGUI.Size = UDim2.fromScale(1, 1)
 	ScaledGUI.Parent = GUI
 	ClickGUI = Instance.new("Frame")
-	ClickGUI.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
-	ClickGUI.BackgroundTransparency = 0.42
+	ClickGUI.BackgroundColor3 = Color3.fromRGB(8, 7, 12)
+	ClickGUI.BackgroundTransparency = 0.5
 	ClickGUI.BorderSizePixel = 0
 	ClickGUI.Name = "ClickGui"
 	ClickGUI.Size = UDim2.fromScale(1, 1)
@@ -3032,7 +3137,7 @@ function cakeware:LoadGUI()
 	})
 	cakeware:CreateCategory({
 	    Name = "Kits",
-	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/friends.png`),
+	    Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/kits.png`),
 	    Size = UDim2.fromOffset(17, 16)
 	})
 	
@@ -4123,10 +4228,10 @@ function cakeware:LoadGUI()
 		                Label.Color.Position = UDim2.fromOffset(IsRight and -4 or 0, -CapTop)
 		                Label.Color.Size = UDim2.new(0, 8, 1, CapTop + CapBottom)
 		
-		                Label.Background.UICorner.TopLeftRadius = UDim.new(0, Top)
-		                Label.Background.UICorner.TopRightRadius = UDim.new(0, Top)
-		                Label.Background.UICorner.BottomLeftRadius = UDim.new(0, Bottom)
-		                Label.Background.UICorner.BottomRightRadius = UDim.new(0, Bottom)
+		                GetModifier(Label.Background, "UICorner").TopLeftRadius = UDim.new(0, Top)
+		                GetModifier(Label.Background, "UICorner").TopRightRadius = UDim.new(0, Top)
+		                GetModifier(Label.Background, "UICorner").BottomLeftRadius = UDim.new(0, Bottom)
+		                GetModifier(Label.Background, "UICorner").BottomRightRadius = UDim.new(0, Bottom)
 		            end
 		
 		            Label.Object.LayoutOrder = i
@@ -5278,7 +5383,7 @@ Components = {
 		Bind.Size = UDim2.fromOffset(20, 20)
 		Bind.Visible = false
 		Bind.Text = ""
-		AddCorner(Bind, CompactBind and UDim.new(1, 0) or UDim.new(0, 4))
+		AddCorner(Bind, UDim.new(0, 4))
 		if CompactBind then Interface.Outline(Bind, CakewareColors.Outline, 0.62) end
 		AddTooltip(Bind, "", function()
 		    local HoldText: string = `Bind functionality = {Component.Hold and "Enable while held" or "Toggle"}`
@@ -6153,7 +6258,7 @@ Components = {
 		    if RowEdit then
 		        ListenProperty(Module.Edit, RowEdit, "Visible", Row)
 		        ListenProperty(Module.Edit.EditBox, RowEdit.EditBox, "BackgroundTransparency", Row)
-		        ListenProperty(Module.Edit.EditBox.UIStroke, RowEdit.EditBox.UIStroke, "Color", Row)
+		        ListenProperty(Module.Edit.EditBorder, RowEdit.EditBorder, "Color", Row)
 		
 		        RowEdit.MouseButton1Click:Connect(function()
 		            Module:SetVisible(not Module.Visible)
@@ -8973,17 +9078,17 @@ Components = {
 		        HexLabel.Text = HexColor.Format(Color3.fromHSV(self.Hue, self.Sat, self.Value))
 		    end
 
-		    SaturationSlider.Holder.UIGradient.Color = ColorSequence.new({
+		    GetModifier(SaturationSlider.Holder, "UIGradient").Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, self.Value)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, 1, self.Value))
 		    })
 		
-		    VibranceSlider.Holder.UIGradient.Color = ColorSequence.new({
+		    GetModifier(VibranceSlider.Holder, "UIGradient").Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, 0)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, self.Sat, 1))
 		    })
 		
-		    OpacitySlider.Holder.UIGradient.Color = ColorSequence.new({
+		    GetModifier(OpacitySlider.Holder, "UIGradient").Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color.Dark(UIPallet.Main, 0.02)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, self.Sat, self.Value))
 		    })
@@ -9478,7 +9583,7 @@ Components = {
 		Interface.Outline(Window, CakewareColors.Outline, 0.68)
 
 		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 42), CakewareColors.Navigation, 0)
-		Header.UIStroke.Enabled = false
+		GetModifier(Header, "UIStroke").Enabled = false
 		local Title = Interface.Label(Header, "Title", "Matcha  Player List", 13,
 			UDim2.fromOffset(14, 0), UDim2.fromOffset(250, 42), UIPallet.Text)
 		Title.FontFace = UIPallet.FontBold
@@ -9867,7 +9972,7 @@ Components = {
 		return Component
 	end,
 	GUI = function()
-		local Component = {Buttons = {}, Type = "MainWindow", Active = "Combat", Floating = false}
+		local Component = {Buttons = {}, Type = "MainWindow", MatchaShell = true, Active = "Combat", Floating = false}
 		local Pages = {}
 		local DesktopPosition = UDim2.fromOffset(6, 60)
 		local Offset = Vector2.zero
@@ -9891,7 +9996,7 @@ Components = {
 		-- Header bar: drag area, wordmark, version badge.
 		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 42), CakewareColors.Navigation, 0)
 		Header.BackgroundTransparency = 0
-		Header.UIStroke.Enabled = false
+		GetModifier(Header, "UIStroke").Enabled = false
 		local Grip = Instance.new("Frame")
 		Grip.Name = "Grip"
 		Grip.BackgroundTransparency = 1
@@ -9910,10 +10015,10 @@ Components = {
 		local Logo, LogoAccent = CreateWordmark(15)
 		Logo.Position = UDim2.fromOffset(16, 12)
 		Logo.Parent = Header
-		local InterfaceLabel = Interface.Label(Header, "Interface", "Interface", 11,
+		local InterfaceLabel = Interface.Label(Header, "Interface", "Interface", 10,
 			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 8, 15),
 			UDim2.fromOffset(60, 16), CakewareColors.Secondary)
-		local Version = Interface.Label(Header, "Version", "Pro", 10,
+		local Version = Interface.Label(Header, "Version", "Pro", 9,
 			UDim2.fromOffset(InterfaceLabel.Position.X.Offset + InterfaceLabel.Size.X.Offset + 8, 10), UDim2.fromOffset(34, 20), CakewareColors.Primary)
 		Version.BackgroundColor3 = CakewareColors.Raised
 		Version.TextXAlignment = Enum.TextXAlignment.Center
@@ -9927,7 +10032,7 @@ Components = {
 		-- Horizontal navigation bar with all sidebar pages.
 		local Nav = Interface.Frame(Window, "Nav", UDim2.new(0, 0, 0, 42), UDim2.new(1, 0, 0, 44), CakewareColors.Navigation, 0)
 		Nav.BackgroundTransparency = 0
-		Nav.UIStroke.Enabled = false
+		GetModifier(Nav, "UIStroke").Enabled = false
 		local Navigation = Interface.HScroll(Nav, "Navigation")
 		local List = Instance.new("UIListLayout")
 		List.SortOrder = Enum.SortOrder.LayoutOrder
@@ -9943,19 +10048,33 @@ Components = {
 
 		local Footer = Interface.Frame(Window, "Footer", UDim2.new(0, 0, 1, -24), UDim2.new(1, 0, 0, 24), CakewareColors.Footer, 0)
 		Footer.BackgroundTransparency = 0
-		Footer.UIStroke.Enabled = false
-		local FooterProfile = Interface.Label(Footer, "Profile", `{#Players:GetPlayers()} online`, 10,
+		GetModifier(Footer, "UIStroke").Enabled = false
+		local FooterProfile = Interface.Label(Footer, "Profile", `{#Players:GetPlayers()} online`, 9,
 			UDim2.fromOffset(14, 0), UDim2.fromOffset(150, 24), CakewareColors.Muted)
 		FooterProfile.TextYAlignment = Enum.TextYAlignment.Center
-		local InviteText = cakeware.DiscordInvite and cakeware.DiscordInvite:gsub("^https?://", ""):gsub("/$", "") or ""
-		local FooterInvite = Interface.Label(Footer, "Invite", InviteText, 10,
+		local FooterInvite = Interface.Label(Footer, "Invite", "matcha.pink/discord", 9,
 			UDim2.new(0.5, -100, 0, 0), UDim2.fromOffset(200, 24), CakewareColors.Muted)
+		FooterInvite.Active = true
 		FooterInvite.TextXAlignment = Enum.TextXAlignment.Center
 		FooterInvite.TextYAlignment = Enum.TextYAlignment.Center
-		local FooterBuild = Interface.Label(Footer, "Build", `v{cakeware.Version}`, 10,
+		local BuildDate = cakeware.Version
+		pcall(function()
+			for _, Path in {`{cakeware.Directory}/version.txt`, "src/version.txt"} do
+				if isfile(Path) then
+					BuildDate = readfile(Path):match("^build%s+([%w%.%-]+)") or BuildDate
+					break
+				end
+			end
+		end)
+		local FooterBuild = Interface.Label(Footer, "Build", `build {BuildDate}`, 9,
 			UDim2.new(1, -104, 0, 0), UDim2.fromOffset(90, 24), CakewareColors.Muted)
 		FooterBuild.TextXAlignment = Enum.TextXAlignment.Right
 		FooterBuild.TextYAlignment = Enum.TextYAlignment.Center
+		FooterInvite.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 and cakeware.DiscordInvite ~= "" and setclipboard then
+				setclipboard(cakeware.DiscordInvite)
+			end
+		end)
 		local function RefreshPlayerCount()
 			FooterProfile.Text = `{#Players:GetPlayers()} online`
 		end
@@ -10048,14 +10167,122 @@ Components = {
 		cakeware:Clean(Scale:GetPropertyChangedSignal("Scale"):Connect(function() Component:Reflow() end))
 		Component:Reflow()
 
+		-- Keep the reference's eight tabs uncluttered. Legacy pages and workspace
+		-- windows remain one click away in this small overflow menu.
+		local MoreButton = Instance.new("TextButton")
+		MoreButton.AutoButtonColor = false
+		MoreButton.BackgroundTransparency = 1
+		MoreButton.FontFace = UIPallet.FontBold
+		MoreButton.Name = "MorePages"
+		MoreButton.Position = UDim2.new(1, -32, 0, 9)
+		MoreButton.Size = UDim2.fromOffset(24, 26)
+		MoreButton.Text = "..."
+		MoreButton.TextColor3 = CakewareColors.Secondary
+		MoreButton.TextSize = 13
+		MoreButton.TextXAlignment = Enum.TextXAlignment.Center
+		MoreButton.TextYAlignment = Enum.TextYAlignment.Center
+		MoreButton.ZIndex = 21
+		MoreButton.Parent = Nav
+		AddCorner(MoreButton, UDim.new(0, 6))
+		AddTooltip(MoreButton, "more pages and workspace windows")
+
+		local MoreMenu = Interface.Frame(Window, "MorePages", UDim2.new(1, -194, 0, 88), UDim2.fromOffset(184, 300), CakewareColors.Panel, 8)
+		MoreMenu.Visible = false
+		MoreMenu.ZIndex = 20
+		AddShadow(MoreMenu, 18, 0.5)
+		local MoreScroll = Interface.Scroll(MoreMenu, "Pages", 6, 6)
+		MoreScroll.Size = UDim2.new(1, 0, 1, -12)
+		MoreScroll.ZIndex = 21
+		local MoreList = Instance.new("UIListLayout")
+		MoreList.SortOrder = Enum.SortOrder.LayoutOrder
+		MoreList.Padding = UDim.new(0, 3)
+		MoreList.Parent = MoreScroll
+		local MoreOrder = 0
+		local MoreButtons = {}
+
+		local function AddMoreButton(Label: string, Callback: () -> ())
+			MoreOrder += 1
+			local Button = Instance.new("TextButton")
+			Button.AutoButtonColor = false
+			Button.BackgroundTransparency = 1
+			Button.FontFace = UIPallet.Font
+			Button.LayoutOrder = MoreOrder
+			Button.Name = Label
+			Button.Size = UDim2.new(1, -8, 0, 30)
+			Button.Text = Label
+			Button.TextColor3 = CakewareColors.Primary
+			Button.TextSize = 12
+			Button.TextTruncate = Enum.TextTruncate.AtEnd
+			Button.TextXAlignment = Enum.TextXAlignment.Left
+			Button.ZIndex = 22
+			Button.Parent = MoreScroll
+			Button.MouseEnter:Connect(function() Button.TextColor3 = UIPallet.Text end)
+			Button.MouseLeave:Connect(function() Button.TextColor3 = CakewareColors.Primary end)
+			Button.MouseButton1Click:Connect(function()
+				MoreMenu.Visible = false
+				Callback()
+			end)
+			return Button
+		end
+
+		AddMoreButton("Player List", function()
+			if cakeware.PlayerList then
+				cakeware.PlayerList:SetVisible(not cakeware.PlayerList.Window.Visible)
+			end
+		end)
+		AddMoreButton("ESP Preview", function()
+			if cakeware.ESPPreview then
+				cakeware.ESPPreview:SetVisible(not cakeware.ESPPreview.Window.Visible)
+			end
+		end)
+		AddMoreButton("Floating layout", function()
+			Component:SetFloating(not Component.Floating)
+		end)
+		AddMoreButton("Public Profiles", function()
+			local Public = cakeware.PublicProfiles
+			if Public then
+				Public.Window.Visible = true
+				if Public.Center then Public.Center() end
+			end
+		end)
+		if cakeware.DiscordInvite ~= "" and setclipboard then
+			AddMoreButton("Copy Discord invite", function()
+				setclipboard(cakeware.DiscordInvite)
+			end)
+		end
+
+		local function EnsureMorePage(Name: string)
+			if MatchaPrimary[Name] or MoreButtons[Name] then return end
+			MoreButtons[Name] = AddMoreButton(MatchaPageLabels[Name] or Name, function()
+				Component:Select(Name)
+			end)
+		end
+
+		local function ResizeMoreMenu()
+			MoreMenu.Size = UDim2.fromOffset(184, math.clamp(MoreList.AbsoluteContentSize.Y / Scale.Scale + 12, 120, 340))
+		end
+		MoreList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(ResizeMoreMenu)
+		MoreButton.MouseButton1Click:Connect(function()
+			MoreMenu.Visible = not MoreMenu.Visible and not Component.Floating
+		end)
+		MoreButton.MouseEnter:Connect(function() MoreButton.TextColor3 = UIPallet.Text end)
+		MoreButton.MouseLeave:Connect(function() MoreButton.TextColor3 = CakewareColors.Secondary end)
+		ResizeMoreMenu()
+
 		function Component:Register(Name, Page, Controller)
 			Pages[Name] = {Object = Page, Controller = Controller}
+			EnsureMorePage(Name)
 			Page.Parent = self.Content
 			Page.Visible = self.Active == Name
 			if Controller then Controller:SetFloating(self.Floating) end
 			Page.Destroying:Once(function()
 				Pages[Name] = nil
 				self.Buttons[Name] = nil
+				local OverflowButton = MoreButtons[Name]
+				if OverflowButton then
+					OverflowButton:Destroy()
+					MoreButtons[Name] = nil
+				end
 			end)
 			if ClickGUI.Visible then self:Refresh() end
 		end
@@ -10082,6 +10309,13 @@ Components = {
 					Button:Paint()
 				end
 			end
+			for _, Button in self.Buttons do
+				if Button.IsMatchaPrimary then
+					Button.Enabled = not self.Floating and MatchaGroups[self.Active] == Button.MatchaGroup
+					Button:Paint()
+				end
+			end
+			MoreMenu.Visible = MoreMenu.Visible and not self.Floating
 			Settings.ImageColor3 = self.Active == "Settings" and self.Accent or CakewareColors.Secondary
 			LayoutButton.ImageColor3 = self.Floating and self.Accent or CakewareColors.Secondary
 			if cakeware.PaintFavorites then cakeware.PaintFavorites() end
@@ -10096,6 +10330,8 @@ Components = {
 				if self.Active == "Search" and cakeware.SearchBar.Hidden then self.Active = "Themes" end
 			end
 			self.Floating = State
+			MoreMenu.Visible = false
+			MoreButton.Visible = not State
 			self.Content.Visible = not State
 			for _, Module in cakeware.Modules do
 				Module:FitCard()
@@ -10126,6 +10362,7 @@ Components = {
 		end
 
 		function Component:Select(Name: string)
+			MoreMenu.Visible = false
 			self:FinishEditing()
 			if Name == "Search" and cakeware.SearchBar and cakeware.SearchBar.Hidden then Name = "Themes" end
 			if not Pages[Name] then return end
@@ -10193,6 +10430,7 @@ Components = {
 		LayoutButton.MouseButton1Click:Connect(function() Component:SetFloating(not Component.Floating) end)
 		Settings.MouseButton1Click:Connect(function() Component:Select("Settings") end)
 		cakeware.Categories.Main = Component
+		Component:CreateGUIButton({Name = "Settings", Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/settings.png`)})
 		Component:Color(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 		Component.Settings = Components.SettingsPane({Name = "Settings", Main = true}, Component.Content, Component)
 		Component:Register("Settings", Component.Settings.Object)
@@ -10202,44 +10440,51 @@ Components = {
 	GUIButton = function(Props, Children, API)
 		local Component = {Name = Props.Name, Enabled = false, Index = GetTableSize(API.Buttons)}
 		local Nav = API.Type == "MainWindow"
+		local MatchaNav = Nav and API.MatchaShell == true or false
+		local Primary = MatchaNav and MatchaPrimary[Props.Name] or nil
 		local DisplayName = Props.Name
 		if Nav then
-			-- Aliases are presentation only; the original page and config keys stay authoritative.
+			-- Keep the legacy aliases for other MainWindow-style controllers.
 			DisplayName = ({Render = "Visuals", Profiles = "Configs", Friends = "Teams"})[Props.Name] or Props.Name
 		end
+		if Primary then DisplayName = Primary.Label end
 		local Order = {
 			Combat = 0, Render = 1, World = 2, Utility = 3,
 			Profiles = 4, Targets = 5, Friends = 6, Blatant = 7,
 			Inventory = 8, Kits = 9, Themes = 10, Search = 11, Settings = 12
 		}
-		local Width = math.ceil(GetFontBounds(DisplayName, Nav and 11 or 16, UIPallet.Font).X) + (Nav and 20 or 34)
+		local Width = math.ceil(GetFontBounds(DisplayName, MatchaNav and 12 or (Nav and 11 or 16), UIPallet.Font).X) + (MatchaNav and 30 or (Nav and 20 or 34))
 		local Button = Instance.new("TextButton")
 		Button.Name = Props.Name
 		Button.Text = ""
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Size = Nav and UDim2.fromOffset(Width, 26) or UDim2.new(1, -10, 0, 54)
-		Button.LayoutOrder = Nav and (Order[Props.Name] or (100 + Component.Index)) or Component.Index - 100
+		Button.Size = MatchaNav and UDim2.fromOffset(Width, 28) or (Nav and UDim2.fromOffset(Width, 26) or UDim2.new(1, -10, 0, 54))
+		Button.LayoutOrder = MatchaNav and (Primary and Primary.Order or (100 + Component.Index)) or (Nav and (Order[Props.Name] or (100 + Component.Index)) or Component.Index - 100)
+		-- Only the main shell hides legacy pages behind the overflow menu.
+		Button.Visible = not MatchaNav or Primary ~= nil
 		Button.Parent = Children
 		Component.Object = Button
 		Component.DisplayName = DisplayName
+		Component.IsMatchaPrimary = MatchaNav and Primary ~= nil or false
+		Component.MatchaGroup = Primary and Primary.Label or nil
 		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), UDim2.fromScale(1, 1), CakewareColors.Panel, Nav and 6 or 9)
 		local Gradient = Instance.new("UIGradient")
 		Gradient.Parent = Mark
 		local Glow = AddShadow(Mark, 13, 0.32)
-		local Label = Interface.Label(Button, "Label", DisplayName, Nav and 11 or 16,
-			Nav and UDim2.new() or UDim2.fromOffset(16, 0),
-			Nav and UDim2.fromScale(1, 1) or UDim2.new(1, -36, 1, 0))
-		Label.TextXAlignment = Nav and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+		local Label = Interface.Label(Button, "Label", DisplayName, MatchaNav and 12 or (Nav and 11 or 16),
+			MatchaNav and UDim2.fromOffset(25, 0) or (Nav and UDim2.new() or UDim2.fromOffset(16, 0)),
+			MatchaNav and UDim2.new(1, -31, 1, 0) or (Nav and UDim2.fromScale(1, 1) or UDim2.new(1, -36, 1, 0)))
+		Label.TextXAlignment = MatchaNav and Enum.TextXAlignment.Left or (Nav and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left)
 		Label.TextYAlignment = Enum.TextYAlignment.Center
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
-		Icon.Image = Props.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
-		Icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		Icon.Position = Nav and UDim2.new() or UDim2.new(1, -22, 0.5, 0)
-		Icon.Size = Nav and UDim2.fromOffset(12, 12) or UDim2.fromOffset(6, 12)
+		Icon.Image = Props.Icon or (Primary and GetCakewareAsset(`{cakeware.Directory}/assets/new/{Primary.Icon}.png`)) or GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
+		Icon.AnchorPoint = MatchaNav and Vector2.new(0, 0.5) or Vector2.new(0.5, 0.5)
+		Icon.Position = MatchaNav and UDim2.new(0, 9, 0.5, 0) or (Nav and UDim2.new() or UDim2.new(1, -22, 0.5, 0))
+		Icon.Size = MatchaNav and UDim2.fromOffset(13, 13) or (Nav and UDim2.fromOffset(12, 12) or UDim2.fromOffset(6, 12))
 		Icon.ScaleType = Enum.ScaleType.Fit
-		Icon.Visible = not Nav
+		Icon.Visible = MatchaNav or not Nav
 		Icon.Parent = Button
 		Component.Icon = Icon
 		if Props.Name == "Profiles" and not Nav then
@@ -10257,9 +10502,13 @@ Components = {
 				Gradient.Enabled = false
 				Mark.BackgroundColor3 = (On or Hover) and CakewareColors.Raised or CakewareColors.Panel
 				Mark.BackgroundTransparency = On and 0 or (Hover and 0.35 or 1)
-				Mark.UIStroke.Color = On and Accent or CakewareColors.Outline
-				Mark.UIStroke.Transparency = On and 0.35 or 1
+				local Stroke = GetModifier(Mark, "UIStroke")
+				if Stroke then
+					Stroke.Color = On and Accent or CakewareColors.Outline
+					Stroke.Transparency = On and 0.35 or 1
+				end
 				Label.TextColor3 = On and Accent or (Hover and UIPallet.Text or CakewareColors.Secondary)
+				Icon.ImageColor3 = On and Label.TextColor3 or CakewareColors.Icon
 				return
 			end
 			Glow.Enabled = On
@@ -10610,12 +10859,12 @@ Components = {
 		    self.Notch = Notch
 		    Preview.ImageColor3 = Color3.fromHSV(self.Hue, self.Sat, self.Value)
 		
-		    SaturationSlider.Holder.UIGradient.Color = ColorSequence.new({
+		    GetModifier(SaturationSlider.Holder, "UIGradient").Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, self.Value)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, 1, self.Value))
 		    })
 		
-		    VibranceSlider.Holder.UIGradient.Color = ColorSequence.new({
+		    GetModifier(VibranceSlider.Holder, "UIGradient").Color = ColorSequence.new({
 		        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, 0)),
 		        ColorSequenceKeypoint.new(1, Color3.fromHSV(self.Hue, self.Sat, 1))
 		    })
@@ -12339,6 +12588,7 @@ Components = {
 		EditBox.Size = UDim2.fromOffset(8, 8)
 		EditBox.Parent = Edit
 		local EditBorder: UIStroke = Instance.new("UIStroke")
+		EditBorder.Name = "EditBorder"
 		EditBorder.BorderOffset = UDim.new(0, 1)
 		EditBorder.LineJoinMode = Enum.LineJoinMode.Miter
 		EditBorder.Parent = EditBox
@@ -15557,7 +15807,7 @@ Components = {
 		Holder.BackgroundColor3 = Color.Light(UIPallet.Main, 0.034)
 		Holder.BorderSizePixel = 0
 		Holder.Position = UDim2.fromOffset(10, Compact and 35 or 37)
-		Holder.Size = UDim2.new(1, -20, 0, Compact and 3 or 2)
+		Holder.Size = UDim2.new(1, -20, 0, 2)
 		Holder.Parent = Slider
 		local Fill: Frame = Instance.new("Frame")
 		Fill.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
@@ -15569,7 +15819,7 @@ Components = {
 		KnobHolder.BackgroundColor3 = Slider.BackgroundColor3
 		KnobHolder.BorderSizePixel = 0
 		KnobHolder.Position = UDim2.fromScale(1, 0.5)
-		KnobHolder.Size = UDim2.fromOffset(24, 4)
+		KnobHolder.Size = UDim2.fromOffset(Compact and 12 or 24, 4)
 		KnobHolder.Parent = Fill
 		local Knob: Frame = Instance.new("Frame")
 		Knob.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -15579,7 +15829,7 @@ Components = {
 		Knob.Parent = KnobHolder
 		AddCorner(Knob, UDim.new(1, 0))
 		if Compact then
-			Knob.BackgroundTransparency = 1
+			Knob.Size = UDim2.fromOffset(8, 8)
 			KnobHolder.BackgroundTransparency = 1
 		end
 		Props.Function = Props.Function or function() end
@@ -15672,13 +15922,13 @@ Components = {
 		
 		Slider.MouseEnter:Connect(function()
 		    Tween:Tween(Knob, UIPallet.Tween, {
-		        Size = UDim2.fromOffset(16, 16)
+		        Size = UDim2.fromOffset(Compact and 10 or 16, Compact and 10 or 16)
 		    })
 		end)
 		
 		Slider.MouseLeave:Connect(function()
 		    Tween:Tween(Knob, UIPallet.Tween, {
-		        Size = UDim2.fromOffset(14, 14)
+		        Size = UDim2.fromOffset(Compact and 8 or 14, Compact and 8 or 14)
 		    })
 		end)
 		
@@ -16568,13 +16818,13 @@ Components = {
 		Holder.Position = Compact and UDim2.new(1, -30, 0.5, -10) or UDim2.new(1, -32, 0.5, -6)
 		Holder.Size = Compact and UDim2.fromOffset(20, 20) or UDim2.fromOffset(22, 12)
 		Holder.Parent = Toggle
-		AddCorner(Holder, Compact and UDim.new(0, 5) or UDim.new(1, 0))
+		AddCorner(Holder, Compact and UDim.new(0, 4) or UDim.new(1, 0))
 		local Knob: Frame = Instance.new("Frame")
 		Knob.BackgroundColor3 = Compact and Color3.fromRGB(35, 35, 42) or Color3.fromRGB(174, 174, 182)
 		Knob.Position = UDim2.fromOffset(2, 2)
 		Knob.Size = Compact and UDim2.fromOffset(16, 16) or UDim2.fromOffset(8, 8)
 		Knob.Parent = Holder
-		AddCorner(Knob, Compact and UDim.new(0, 4) or UDim.new(1, 0))
+		AddCorner(Knob, Compact and UDim.new(0, 3) or UDim.new(1, 0))
 		Props.Function = Props.Function or function() end
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
