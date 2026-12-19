@@ -9799,8 +9799,9 @@ Components = {
 		GridButton.MouseButton1Click:Connect(function() SetViewMode("Grid") end)
 		Search:GetPropertyChangedSignal("Text"):Connect(Refresh)
 		cakeware:Clean(Players.PlayerAdded:Connect(Refresh))
-		cakeware:Clean(Players.PlayerRemoving:Connect(Refresh))
-		cakeware:Clean(Players.PlayerRemoved:Connect(Refresh))
+		cakeware:Clean(Players.PlayerRemoving:Connect(function()
+			task.defer(Refresh)
+		end))
 		local LastDetails = 0
 		cakeware:Clean(RunService.Heartbeat:Connect(function()
 			if not Window.Visible or os.clock() - LastDetails < 0.5 then return end
@@ -9956,8 +9957,9 @@ Components = {
 			FooterProfile.Text = `{#Players:GetPlayers()} online`
 		end
 		cakeware:Clean(Players.PlayerAdded:Connect(RefreshPlayerCount))
-		cakeware:Clean(Players.PlayerRemoving:Connect(RefreshPlayerCount))
-		cakeware:Clean(Players.PlayerRemoved:Connect(RefreshPlayerCount))
+		cakeware:Clean(Players.PlayerRemoving:Connect(function()
+			task.defer(RefreshPlayerCount)
+		end))
 
 		-- Quick actions at the top right of the header.
 		local function HeaderAction(Name: string, Asset: string, X: number, Hint: string): ImageButton
