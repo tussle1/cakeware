@@ -368,14 +368,14 @@ local WriteJSON = Interface.WriteJSON
                 if Spec.Type == "Targets" then
                     table.insert(List, {
                         Name = "Target",
-                        Option = Module.Options.Targets,
+                        Option = Spec.Option or Module.Options.Targets,
                         Settings = Settings,
                         Type = Spec.Type
                     })
                 elseif typeof(Settings.Name) == "string" and Spec.Type ~= "Divider" then
                     table.insert(List, {
                         Name = Settings.Name,
-                        Option = Module.Options[Settings.Name],
+                        Option = Spec.Option or Module.Options[Settings.Name],
                         Settings = Settings,
                         Type = Spec.Type
                     })
