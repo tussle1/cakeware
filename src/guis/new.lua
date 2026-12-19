@@ -1,5 +1,5 @@
 local License = ... or {}
-local DefaultHue, DefaultSat, DefaultValue = Color3.fromHex("5aeeff"):ToHSV()
+local DefaultHue, DefaultSat, DefaultValue = Color3.fromHex("e8e8ec"):ToHSV()
 local cakeware = {
     ActiveBinds = {},
     Categories = {},
@@ -10,7 +10,7 @@ local cakeware = {
         Hue = DefaultHue,
         Sat = DefaultSat,
         Value = DefaultValue,
-        Theme = "Frost"
+        Theme = "Mono"
     },
     HeldKeybinds = {},
     Loaded = false,
@@ -40,6 +40,7 @@ local GuiService = cloneref(game:GetService("GuiService"))
 local RunService = cloneref(game:GetService("RunService"))
 local HttpService = cloneref(game:GetService("HttpService"))
 local Lighting = cloneref(game:GetService("Lighting"))
+local Players = cloneref(game:GetService("Players"))
 
 local FontSize: GetTextBoundsParams = Instance.new("GetTextBoundsParams")
 FontSize.Width = math.huge
@@ -1018,8 +1019,10 @@ function HexColor.Parse(Text: string): Color3?
 end
 
 local Tween = setmetatable({}, {
-    __index = function()
-        return {}
+    __index = function(self, Index: string)
+        local Values = {}
+        rawset(self, Index, Values)
+        return Values
     end
 })
 
@@ -1031,7 +1034,8 @@ do
             Index[Object] = nil
         end
 
-        if cakeware.Loaded and Object.Parent and (Object:IsA("UIStroke") or Object.Visible) then
+        local HasVisibility = not Object:IsA("GuiObject") or Object.Visible
+        if cakeware.Loaded and Object.Parent and (Object:IsA("UIStroke") or HasVisibility) then
             Index[Object] = TweenService:Create(Object, Info, Goal)
             Index[Object].Completed:Once(function()
                 if Index then
@@ -1060,14 +1064,15 @@ end
 
 
 UIPallet = {
-    Main = Color3.fromRGB(31, 29, 47),
-    Text = Color3.fromRGB(246, 244, 255),
+    Main = Color3.fromRGB(17, 17, 23),
+    Text = Color3.fromRGB(232, 232, 238),
     Font = Font.fromEnum(Enum.Font.Arial),
     FontSemiBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.SemiBold),
     FontBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.Bold),
     FontDisplay = Font.new(Font.fromEnum(Enum.Font.Roboto).Family, Enum.FontWeight.Medium),
     DisplayScale = 0.845,
-    Tween = TweenInfo.new(0.16, Enum.EasingStyle.Linear)
+    Tween = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Spring = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 }
 
 do
@@ -1149,17 +1154,20 @@ do
 end
 
 CakewareColors = {
-    Primary = Color3.fromRGB(224, 222, 238),
-    Secondary = Color3.fromRGB(167, 164, 189),
-    Muted = Color3.fromRGB(141, 139, 163),
-    Icon = Color3.fromRGB(146, 144, 171),
-    IconHover = Color3.fromRGB(237, 236, 255),
-    Panel = Color3.fromRGB(20, 19, 34),
-    Raised = Color3.fromRGB(47, 45, 66),
-    Outline = Color3.fromRGB(78, 76, 100),
-    Input = Color3.fromRGB(14, 13, 26),
+    Primary = Color3.fromRGB(210, 210, 219),
+    Secondary = Color3.fromRGB(151, 151, 163),
+    Muted = Color3.fromRGB(105, 105, 119),
+    Icon = Color3.fromRGB(137, 137, 150),
+    IconHover = Color3.fromRGB(255, 255, 255),
+    Panel = Color3.fromRGB(20, 20, 27),
+    Raised = Color3.fromRGB(42, 42, 52),
+    Outline = Color3.fromRGB(48, 48, 59),
+    Input = Color3.fromRGB(32, 32, 41),
+    Shell = Color3.fromRGB(17, 17, 23),
+    Navigation = Color3.fromRGB(17, 17, 23),
+    Footer = Color3.fromRGB(17, 17, 23),
     Accent = Color3.fromHSV(DefaultHue, DefaultSat, DefaultValue),
-    AccentHover = Color3.fromRGB(138, 246, 255),
+    AccentHover = Color3.fromRGB(255, 255, 255),
     Danger = Color3.fromRGB(250, 50, 56),
     Favorite = Color3.fromRGB(236, 129, 44),
     Share = Color3.fromRGB(236, 170, 118)
@@ -1214,7 +1222,7 @@ end
 
 local function AddCorner(Parent: Instance, Radius: UDim?)
     local Corner: UICorner = Instance.new("UICorner")
-    Corner.CornerRadius = Radius or UDim.new(0, 12)
+    Corner.CornerRadius = Radius or UDim.new(0, 10)
     Corner.Parent = Parent
 
     return Corner
@@ -1251,7 +1259,7 @@ local function AddCloseButton(Parent: Instance, Mini: boolean?, Offset: UDim2?)
     return Close
 end
 
-local function AddDragHandler(Gui: GuiObject, Window, CanDrag: ((InputObject) -> boolean)?)
+local function AddDragHandler(Gui: GuiObject, Window, CanDrag: ((InputObject) -> boolean)?, DragTarget: GuiObject?)
     Gui.InputBegan:Connect(function(Input: InputObject)
         if CanDrag and not CanDrag(Input) then return end
         if cakeware.ThreadFix then
@@ -1267,7 +1275,8 @@ local function AddDragHandler(Gui: GuiObject, Window, CanDrag: ((InputObject) ->
             (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch)
             and (Input.Position.Y - Gui.AbsolutePosition.Y < 40 or Window)
         then
-            local DragPosition = Gui.Position
+            local Target = DragTarget or Gui
+            local DragPosition = Target.Position
             local Origin = Input.Position
 
             local ReleaseConnection
@@ -1282,7 +1291,7 @@ local function AddDragHandler(Gui: GuiObject, Window, CanDrag: ((InputObject) ->
                     if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
                         Position = UDim2.new(Position.X.Scale, Position.X.Offset // 3 * 3, Position.Y.Scale, Position.Y.Offset // 3 * 3)
                     end
-                    Gui.Position = Position
+                    Target.Position = Position
                 end
             end)
 
@@ -1562,9 +1571,11 @@ local function CreateWordmark(Size: number): (TextLabel, TextLabel)
         return Label
     end
 
-    local Logo = Part("cake")
+    -- Keep the legacy instance names for existing scripts, but present the
+    -- Matcha shell identity without changing any config or module keys.
+    local Logo = Part("Match")
     Logo.Name = "CakewareLogo"
-    local Accent = Part("ware")
+    local Accent = Part("a")
     Accent.Name = "Accent"
     Accent.Position = UDim2.fromScale(1, 0)
     Accent.Parent = Logo
@@ -1710,8 +1721,10 @@ end
 -- The workspace and the optional floating layout share the same controls.
 -- A preset is a pair of stops plus the accent used by existing HSV controls.
 local Interface = {
-    Width = 886,
-    Height = 658,
+    Width = 602,
+    Height = 966,
+    LegitWidth = 886,
+    LegitHeight = 658,
     Rail = 218,
     Themes = {
         {Name = "Blossom", Start = "e2c7ff", Finish = "527787", Accent = "c4b6ff", Tags = {6, 8, 9, 10}},
@@ -1730,6 +1743,8 @@ local Interface = {
         {Name = "Mint", Start = "6df7ce", Finish = "20946d", Accent = "6df7ce", Tags = {4, 5, 6}},
         {Name = "Pine", Start = "589873", Finish = "194d51", Accent = "7edca1", Tags = {4, 5}},
         {Name = "Midnight", Start = "636bdf", Finish = "382566", Accent = "a5a7ff", Tags = {7, 8}},
+        {Name = "Mono", Start = "f0f0f2", Finish = "555560", Accent = "e8e8ec", Tags = {10}},
+        {Name = "Matcha", Start = "ff8fc5", Finish = "7d285d", Accent = "ff5ca8", Tags = {1, 9}},
         {Name = "Silver", Start = "f0f4ff", Finish = "82849b", Accent = "e3e8fa", Tags = {10}},
         {Name = "Velvet", Start = "fe5685", Finish = "611743", Accent = "ff78a3", Tags = {1, 9}}
     }
@@ -1764,7 +1779,7 @@ function Interface.Frame(Parent: Instance, Name: string, Position: UDim2, Size: 
         local Stroke = Instance.new("UIStroke")
         Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         Stroke.Color = CakewareColors.Outline
-        Stroke.Transparency = 0.72
+        Stroke.Transparency = 0.82
         Stroke.Parent = Frame
     end
     Frame.Parent = Parent
@@ -1794,6 +1809,27 @@ function Interface.Outline(Parent: Instance, Tint: Color3, Alpha: number): UIStr
     Stroke.Transparency = Alpha
     Stroke.Parent = Parent
     return Stroke
+end
+
+-- Spring-based reveal used by the docked shell and floating preview windows.
+-- GroupTransparency fades the complete subtree without changing saved positions.
+function Interface.Reveal(Object: GuiObject)
+    if not Object or not Object.Parent then return end
+
+    local Motion = Object:FindFirstChild("InterfaceMotion")
+    if Motion and not Motion:IsA("UIScale") then Motion = nil end
+    if not Motion then
+        Motion = Instance.new("UIScale")
+        Motion.Name = "InterfaceMotion"
+        Motion.Parent = Object
+    end
+
+    Tween:Cancel(Object, "reveal")
+    Tween:Cancel(Motion, "reveal")
+    Object.GroupTransparency = 1
+    Motion.Scale = 0.965
+    Tween:Tween(Object, UIPallet.Tween, {GroupTransparency = 0}, "reveal")
+    Tween:Tween(Motion, UIPallet.Spring, {Scale = 1}, "reveal")
 end
 
 function Interface.Scroll(Parent: Instance, Name: string, Top: number, Bottom: number): ScrollingFrame
@@ -2005,7 +2041,8 @@ function Interface.AttachPanel(Panel, Props, Window, Scroll, List, Blur, Stroke,
 
     function Panel:ShowPage(Visible)
         SetVisible(Visible)
-        if Visible and not self.Expanded then self:Expand() end
+        if Visible and self.Workspace and self.RefreshModules then self:RefreshModules() end
+        if Visible and not self.Expanded and not self.Workspace then self:Expand() end
     end
 
     function Panel:WindowState()
@@ -2024,6 +2061,7 @@ function Interface.AttachPanel(Panel, Props, Window, Scroll, List, Blur, Stroke,
         Stroke.Enabled = State
         Window.Parent = State and ClickGUI or Main.Content
         Window.BackgroundTransparency = State and 0 or 1
+        if Panel.SetWorkspace then Panel:SetWorkspace(not State) end
         Window.Position = State and Desktop.Position or UDim2.new()
         if State then
             SetVisible(Desktop.Enabled)
@@ -2068,6 +2106,22 @@ end
 
 function Interface.FitCard(Button, Editing: boolean, Reserved: number?)
     local Narrow = cakeware.Categories.Main.Floating
+    local InReferenceCard = Button.Parent and Button.Parent.Name == "ModuleCard"
+
+    if InReferenceCard then
+        Button.Size = UDim2.new(1, 0, 0, 34)
+        Button.BackgroundTransparency = 1
+        Button.Title.TextSize = 12
+        Button.Title.Position = UDim2.fromOffset(12, 0)
+        Button.Title.Size = UDim2.new(1, -12 - math.clamp(Reserved or 36, 36, 90), 1, 0)
+        Button.Title.TextXAlignment = Enum.TextXAlignment.Left
+        Button.Title.TextYAlignment = Enum.TextYAlignment.Center
+        Button.Description.Visible = false
+        Button.Accent.Visible = false
+        return
+    end
+
+    Button.Description.Visible = true
     local X = Editing and 46 or (Narrow and 10 or 16)
     local HasText = Button.Description.Text ~= ""
     Button.Size = UDim2.new(1, -10, 0, Narrow and 58 or 86)
@@ -2087,11 +2141,12 @@ function Interface.PaintCard(Module, Button, Hover: boolean)
     end
     local Accent, Tail = Interface.Accents(Hue, Sat, Value)
     local Base = Hover and CakewareColors.Raised or CakewareColors.Panel
-    Button.BackgroundTransparency = Hover and 0 or 0.16
-    Button.BackgroundColor3 = Module.Enabled and Color3.new(1, 1, 1) or Base
-    Button.UIGradient.Enabled = Module.Enabled
-    Button.Title.TextColor3 = Module.Enabled and Accent:Lerp(UIPallet.Text, 0.26) or UIPallet.Text
-    Button.Accent.Visible = Module.Enabled
+    local InReferenceCard = Button.Parent and Button.Parent.Name == "ModuleCard"
+    Button.BackgroundTransparency = InReferenceCard and 1 or (Hover and 0 or 0.16)
+    Button.BackgroundColor3 = Module.Enabled and not InReferenceCard and Color3.new(1, 1, 1) or Base
+    Button.UIGradient.Enabled = Module.Enabled and not InReferenceCard
+    Button.Title.TextColor3 = InReferenceCard and UIPallet.Text or (Module.Enabled and Accent:Lerp(UIPallet.Text, 0.26) or UIPallet.Text)
+    Button.Accent.Visible = Module.Enabled and not InReferenceCard
     if Module.Enabled then
         Button.Accent.BackgroundColor3 = Accent
         Button.UIGradient.Color = ColorSequence.new(Base:Lerp(Accent, 0.13), Base:Lerp(Tail, 0.04))
@@ -2902,8 +2957,8 @@ function cakeware:LoadGUI()
 	ScaledGUI.Size = UDim2.fromScale(1, 1)
 	ScaledGUI.Parent = GUI
 	ClickGUI = Instance.new("Frame")
-	ClickGUI.BackgroundColor3 = Color3.fromRGB(7, 6, 16)
-	ClickGUI.BackgroundTransparency = 0.52
+	ClickGUI.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+	ClickGUI.BackgroundTransparency = 0.42
 	ClickGUI.BorderSizePixel = 0
 	ClickGUI.Name = "ClickGui"
 	ClickGUI.Size = UDim2.fromScale(1, 1)
@@ -3124,6 +3179,7 @@ function cakeware:LoadGUI()
 	
 	Components.LegitWindow()
 	Components.ESPPreview()
+	Components.PlayerList()
 	cakeware.SearchBar = Components.SearchBar()
 	cakeware.Categories.Main:CreateOverlayBar()
 	
@@ -3653,7 +3709,7 @@ function cakeware:LoadGUI()
 		Watermark = TextGUI:CreateToggle({
 		    Name = "Watermark",
 		    Default = true,
-		    Tooltip = "show the cakeware logo",
+		    Tooltip = "show the Matcha logo",
 		    Function = function()
 		        if cakeware.Loaded then cakeware:UpdateTextGUI() end
 		    end
@@ -3770,7 +3826,8 @@ function cakeware:LoadGUI()
 		Cake.Name = "Cake"
 		Cake.BackgroundTransparency = 1
 		Cake.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`)
-		Cake.Visible = Cake.Image ~= ""
+		-- The text watermark uses the Matcha wordmark; do not show the old cake icon beside it.
+		Cake.Visible = false
 		Cake.Size = UDim2.fromOffset(126, 126)
 		Cake.Position = UDim2.fromOffset(-9, -18)
 		Cake.Parent = Brand
@@ -4557,7 +4614,7 @@ function cakeware:LoadGUI()
 		    Chat.Visible = ChatVisible
 		    if Saved then AttemptLoad(Assistant, Saved, "Assistant") end
 		    local Main = cakeware.Categories.Main
-		    local Help = Interface.Action(ClickGUI, "Help", "cakeware", 18, "toggle cakeware help")
+		    local Help = Interface.Action(ClickGUI, "Help", "cakeware", 18, "toggle Matcha help")
 		    Help.Position = UDim2.new(1, -50, 1, -50)
 		    Help.Size = UDim2.fromOffset(40, 40)
 		    local Popup = false
@@ -4614,7 +4671,13 @@ function cakeware:LoadGUI()
 	local CursorConnection
 	cakeware:Clean(ClickGUI:GetPropertyChangedSignal("Visible"):Connect(function()
 	    if ClickGUI.Visible then
-	        MountWindows()
+        MountWindows()
+        local Main = cakeware.Categories.Main
+        if Main and Main.Refresh then Main:Refresh() end
+        if Main and Main.Reveal then Main:Reveal() end
+	        for _, Window: Frame in cakeware.Windows do
+	            if Window.Visible then Interface.Reveal(Window) end
+	        end
 	    end
 	
 	    cakeware.SearchBar:Refresh()
@@ -5027,6 +5090,12 @@ end
 function cakeware:SortCategories(Immediate: boolean?)
     if not Immediate and not self.Loaded then
         SortQueued = true
+        -- Module construction can happen before the first profile load. Keep
+        -- the workspace dirty without mounting its deferred options yet.
+        for _, Category: any in self.Categories do
+            if Category.QueueRefresh then Category:QueueRefresh() end
+        end
+        if self.SearchBar and ClickGUI.Visible then self.SearchBar:Refresh() end
         return
     end
 
@@ -5058,7 +5127,12 @@ function cakeware:SortCategories(Immediate: boolean?)
             end
         end
     end
+    for _, Category: any in self.Categories do
+        if Category.QueueRefresh then Category:QueueRefresh() end
+    end
     if self.SearchBar and ClickGUI.Visible then self.SearchBar:Refresh() end
+    local Main = self.Categories.Main
+    if Main and ClickGUI.Visible and Main.Refresh then Main:Refresh() end
 end
 
 function cakeware:Uninject()
@@ -5186,6 +5260,7 @@ end
 
 Components = {
 	Bind = function(Props, Children, API)
+		local CompactBind = Props.Module and API.Type == "Module"
 		local Component = {
 		    Hold = Props.Hold or false,
 		    Keys = {},
@@ -5196,14 +5271,15 @@ Components = {
 		local Bind: TextButton = Instance.new("TextButton")
 		Bind.AnchorPoint = Vector2.new(1, 0)
 		Bind.AutoButtonColor = false
-		Bind.BackgroundColor3 = Color3.new(1, 1, 1)
-		Bind.BackgroundTransparency = 0.92
+		Bind.BackgroundColor3 = CompactBind and CakewareColors.Input or Color3.new(1, 1, 1)
+		Bind.BackgroundTransparency = CompactBind and 0.12 or 0.92
 		Bind.BorderSizePixel = 0
 		Bind.Name = "Bind"
 		Bind.Size = UDim2.fromOffset(20, 20)
 		Bind.Visible = false
 		Bind.Text = ""
-		AddCorner(Bind, UDim.new(0, 4))
+		AddCorner(Bind, CompactBind and UDim.new(1, 0) or UDim.new(0, 4))
+		if CompactBind then Interface.Outline(Bind, CakewareColors.Outline, 0.62) end
 		AddTooltip(Bind, "", function()
 		    local HoldText: string = `Bind functionality = {Component.Hold and "Enable while held" or "Toggle"}`
 		    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
@@ -5418,7 +5494,7 @@ Components = {
 		        Bind.Visible = true
 		        Label.Visible = true
 		        Icon.Visible = false
-		        Label.Text = table.concat(Keys, " + "):upper()
+		        Label.Text = CompactBind and table.concat(Keys, " + "):lower() or table.concat(Keys, " + "):upper()
 		        Bind.Size = UDim2.fromOffset(math.max(GetFontBounds(Label.Text, Label.TextSize, Label.FontFace).X + 10, 20), 20)
 		
 		        if not table.find(cakeware.ActiveBinds, Component) then
@@ -5671,8 +5747,311 @@ Components = {
 		local WindowList: UIListLayout = Instance.new("UIListLayout")
 		WindowList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		WindowList.SortOrder = Enum.SortOrder.LayoutOrder
-		WindowList.Padding = UDim.new(0, 12)
+		WindowList.Padding = UDim.new(0, 8)
 		WindowList.Parent = Children
+
+		-- The docked reference layout is a pair of independent scrolling columns.
+		-- Cards own the original module instances; floating mode puts them back.
+		local ReferenceRoot: Frame = Instance.new("Frame")
+		ReferenceRoot.BackgroundTransparency = 1
+		ReferenceRoot.Name = "ReferenceWorkspace"
+		ReferenceRoot.Size = UDim2.fromScale(1, 1)
+		ReferenceRoot.Visible = false
+		ReferenceRoot.Parent = Window
+
+		local Columns: {ScrollingFrame} = {}
+		local ColumnLayouts: {UIListLayout} = {}
+		for Index: number = 1, 2 do
+			local Column: ScrollingFrame = Instance.new("ScrollingFrame")
+			Column.BackgroundTransparency = 1
+			Column.BorderSizePixel = 0
+			Column.CanvasSize = UDim2.new()
+			Column.Name = `ReferenceColumn{Index}`
+			Column.Position = Index == 1 and UDim2.new() or UDim2.new(0.5, 7, 0, 0)
+			Column.ScrollBarImageColor3 = CakewareColors.Secondary
+			Column.ScrollBarImageTransparency = 0.72
+			Column.ScrollBarThickness = 3
+			Column.ScrollingDirection = Enum.ScrollingDirection.Y
+			Column.Size = UDim2.new(0.5, -7, 1, 0)
+			Column.Parent = ReferenceRoot
+
+			local Layout: UIListLayout = Instance.new("UIListLayout")
+			Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			Layout.Padding = UDim.new(0, 10)
+			Layout.SortOrder = Enum.SortOrder.LayoutOrder
+			Layout.Parent = Column
+
+			local Padding: UIPadding = Instance.new("UIPadding")
+			Padding.PaddingBottom = UDim.new(0, 4)
+			Padding.PaddingLeft = UDim.new(0, 4)
+			Padding.PaddingRight = UDim.new(0, 4)
+			Padding.PaddingTop = UDim.new(0, 4)
+			Padding.Parent = Column
+
+			Columns[Index] = Column
+			ColumnLayouts[Index] = Layout
+		end
+
+		local Empty = Interface.Label(ReferenceRoot, "Empty", "No visible modules", 13,
+			UDim2.fromOffset(12, 12), UDim2.new(1, -24, 0, 40), CakewareColors.Muted)
+		Empty.TextXAlignment = Enum.TextXAlignment.Center
+		Empty.Visible = false
+
+		local Cards: {[any]: Frame} = {}
+		local RefreshQueued: boolean = false
+		local Destroyed: boolean = false
+		Window.Destroying:Once(function() Destroyed = true end)
+
+		local function UpdateColumn(Index: number)
+			local Column = Columns[Index]
+			local Layout = ColumnLayouts[Index]
+			if Column and Layout then
+				Column.CanvasSize = UDim2.fromOffset(0, Layout.AbsoluteContentSize.Y / Scale.Scale + 8)
+			end
+		end
+
+		for Index: number = 1, 2 do
+			ColumnLayouts[Index]:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+				UpdateColumn(Index)
+			end)
+		end
+
+		local function QueueRefresh()
+			if RefreshQueued or Destroyed then return end
+			RefreshQueued = true
+			task.delay(0.04, function()
+				RefreshQueued = false
+				if not Destroyed and Component.Workspace then
+					Component:RefreshModules()
+				end
+			end)
+		end
+
+		local function ResizeReferenceCard(Module: any)
+			local Card = Cards[Module]
+			if not Card or not Module.Children then return end
+			local OptionsLayout = Module.Children:FindFirstChildOfClass("UIListLayout")
+			local Height = Module.Children.Visible and (OptionsLayout and OptionsLayout.AbsoluteContentSize.Y / Scale.Scale or 0) or 0
+			Module.Children.Size = UDim2.new(1, -20, 0, Height)
+			Card.Size = UDim2.new(1, -8, 0, 34 + Height + (Height > 0 and 12 or 8))
+			for Index: number, Column: ScrollingFrame in Columns do
+				if Card.Parent == Column then UpdateColumn(Index) end
+			end
+		end
+		Component.ResizeModule = ResizeReferenceCard
+
+		local function RestoreModule(Module: any)
+			local Card = Cards[Module]
+			if not Card then return end
+			if Module.ReferenceResizeConnection then
+				Module.ReferenceResizeConnection:Disconnect()
+				Module.ReferenceResizeConnection = nil
+			end
+
+			if Module.Object then
+				Module.Object.Parent = Children
+				Module.Object.Position = UDim2.new()
+				if Module.ReferenceTitleText then
+					Module.Object.Title.Text = Module.ReferenceTitleText
+					Module.Object.Title.RichText = true
+					Module.Object.Title.TextTruncate = Enum.TextTruncate.None
+					Module.ReferenceTitleText = nil
+				end
+				if Module.ReferenceDescriptionText then
+					Module.Object.Description.Text = Module.ReferenceDescriptionText
+					Module.ReferenceDescriptionText = nil
+				end
+				Module.Object.Description.Visible = true
+				Module.Object.Dots.Visible = true
+				Module.Object.Indicators.Visible = true
+				if Module.Bind and not Module.Bind.Deferred and Module.Bind.Object then
+					Module.Bind.Object.Position = UDim2.new(1, -36, 0, 14)
+				end
+				Module:FitCard()
+				Interface.PaintCard(Module, Module.Object, false)
+			end
+
+			if Module.Children then
+				Module.FloatingExpanded = Module.Expanded == true
+				Module.Children.Parent = Children
+				Module.Children.Position = UDim2.new()
+				local OptionsLayout = Module.Children:FindFirstChildOfClass("UIListLayout")
+				local Height = OptionsLayout and OptionsLayout.AbsoluteContentSize.Y / Scale.Scale or Module.Children.AbsoluteSize.Y / Scale.Scale
+				Module.Children.Size = UDim2.new(1, -16, 0, Height)
+				Module.Children.Visible = Module.FloatingExpanded == true
+				Module.Expanded = Module.Children.Visible
+			end
+
+			Cards[Module] = nil
+			Card:Destroy()
+		end
+		Component.RestoreModule = RestoreModule
+
+		local function EnsureCard(Module: any): Frame?
+			if not Component.Workspace or not Module.Object or not Module.Object.Parent or not Module.Children then return nil end
+			local Existing = Cards[Module]
+			if Existing then
+				Existing.Visible = true
+				if Module.Object.Parent ~= Existing then Module.Object.Parent = Existing end
+				if Module.Children.Parent ~= Existing then Module.Children.Parent = Existing end
+				return Existing
+			end
+
+			if Module.Children.Parent == Children then
+				Module.FloatingExpanded = Module.Children.Visible
+			elseif Module.FloatingExpanded == nil then
+				Module.FloatingExpanded = false
+			end
+			if not Module.ReferenceTitleText then
+				Module.ReferenceTitleText = Module.Object.Title.Text
+				Module.ReferenceDescriptionText = Module.Object.Description.Text
+			end
+			if Module.ReferenceExpanded == nil then Module.ReferenceExpanded = Module.Expanded == true end
+
+			local Card: Frame = Instance.new("Frame")
+			Card.BackgroundColor3 = CakewareColors.Panel
+			Card.BorderSizePixel = 0
+			Card.Name = "ModuleCard"
+			Card.Size = UDim2.new(1, -8, 0, 42)
+			AddCorner(Card, UDim.new(0, 10))
+			Interface.Outline(Card, CakewareColors.Outline, 0.74)
+			Card.Parent = Columns[1]
+			Cards[Module] = Card
+
+			Module.Object.Parent = Card
+			Module.Object.Position = UDim2.new()
+			Module.Object.Title.Text = Module.Name
+			Module.Object.Title.RichText = false
+			Module.Object.Title.TextTruncate = Enum.TextTruncate.AtEnd
+			Module.Object.Dots.Visible = true
+			Module.Object.Indicators.Visible = true
+			Module.Children.Parent = Card
+			Module.Children.Position = UDim2.fromOffset(10, 34)
+			Module.Children.Size = UDim2.new(1, -20, 0, 0)
+			Module.Children.BackgroundTransparency = 1
+			Module.Children.Visible = Module.ReferenceExpanded
+			Module.Expanded = Module.ReferenceExpanded
+
+			if Module.ReferenceExpanded then
+				for _, Option: any in Module.Options do
+					if Option.Mount then Option:Mount() end
+				end
+			end
+			local Bind = Module.Bind
+			if Bind and Bind.Deferred and (Module.ReferenceExpanded or #Bind.Keys > 0) then Bind:Mount() end
+			if Bind and not Bind.Deferred and Bind.Object then
+				Bind.Object.Position = UDim2.new(1, -36, 0, 7)
+				Bind:SetVisible(#Bind.Keys > 0)
+			end
+			Module:FitCard()
+			Interface.PaintCard(Module, Module.Object, Module.Children.Visible)
+
+			local OptionsLayout = Module.Children:FindFirstChildOfClass("UIListLayout")
+			if OptionsLayout then
+				if Module.ReferenceResizeConnection then Module.ReferenceResizeConnection:Disconnect() end
+				Module.ReferenceResizeConnection = OptionsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+					ResizeReferenceCard(Module)
+				end)
+			end
+			ResizeReferenceCard(Module)
+
+			Module.Object.Destroying:Once(function()
+				if Cards[Module] == Card then
+					Cards[Module] = nil
+					Card:Destroy()
+				end
+			end)
+			return Card
+		end
+
+		function Component:RefreshModules()
+			if not self.Workspace or Destroyed then return end
+			-- LoadGUI registers pages before the game scripts register modules.
+			-- Mount only the visible workspace; SortCategories/open-menu refreshes
+			-- will build it after the authoritative module table is populated.
+			local Main = cakeware.Categories.Main
+			if not ClickGUI.Visible or (Main and Main.Active ~= self.Name) then return end
+			local Modules: {any} = {}
+			for _, Module: any in cakeware.Modules do
+				if Module.Category == self.Name and Module.Visible and Module.Object then
+					table.insert(Modules, Module)
+				end
+			end
+			table.sort(Modules, function(A, B)
+				if A.Index == B.Index then return A.Name < B.Name end
+				return A.Index < B.Index
+			end)
+
+			local Seen: {[any]: boolean} = {}
+			for Index: number, Module: any in Modules do
+				local Card = EnsureCard(Module)
+				if Card then
+					Seen[Module] = true
+					Card.LayoutOrder = Index
+					Card.Parent = Columns[(Index - 1) % 2 + 1]
+				end
+			end
+			for Module: any, Card: Frame in Cards do
+				if not Seen[Module] then Card.Visible = false end
+			end
+			Empty.Visible = #Modules == 0
+			UpdateColumn(1)
+			UpdateColumn(2)
+		end
+		Component.QueueRefresh = QueueRefresh
+
+		function Component:SetWorkspace(State: boolean)
+			-- Favorites is a standalone mirror list, not a module category workspace.
+			if Props.NoButton then return end
+			local ReturningFromFloating = State and self.Workspace == false
+			self.Workspace = State
+			ReferenceRoot.Visible = State
+			Children.Visible = not State and self.Expanded
+			Title.Visible = not State
+			Icon.Visible = not State
+			ArrowButton.Visible = not State
+			PencilButton.Visible = not State and UserInputService.TouchEnabled
+			Done.Visible = not State and cakeware.EditGUI == true
+			HiddenCount.Visible = false
+			Divider.Visible = false
+
+			if State then
+				if ReturningFromFloating then
+					for _, Module: any in cakeware.Modules do
+						if Module.Category == self.Name and Module.FloatingExpanded ~= nil then
+							Module.ReferenceExpanded = Module.FloatingExpanded
+						end
+					end
+				end
+				Stroke.Enabled = false
+				self:RefreshModules()
+			else
+				local Existing: {any} = {}
+				for Module: any in Cards do table.insert(Existing, Module) end
+				for _, Module: any in Existing do RestoreModule(Module) end
+				Title.Visible = true
+				Icon.Visible = true
+				ArrowButton.Visible = true
+				Children.Visible = self.Expanded
+			end
+		end
+
+		function Component:ShowModuleOptions(Module: any, State: boolean)
+			if not self.Workspace then return end
+			local Card = EnsureCard(Module)
+			if not Card then return end
+			if State then
+				for _, Option: any in Module.Options do
+					if Option.Mount then Option:Mount() end
+				end
+			end
+			Module.ReferenceExpanded = State
+			Module.Expanded = State
+			Module.Children.Visible = State
+			Module:FitCard()
+			Interface.PaintCard(Module, Module.Object, State)
+			ResizeReferenceCard(Module)
+		end
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
 		    if self.Paint then
@@ -5681,6 +6060,11 @@ Components = {
 		end
 		
 		function Component:Expand()
+		    if self.Workspace then
+		        ReferenceRoot.Visible = true
+		        Children.Visible = false
+		        return
+		    end
 		    self.Expanded = not self.Expanded
 		    Children.Visible = self.Expanded
 		    Arrow.Rotation = self.Expanded and 0 or 180
@@ -5703,6 +6087,17 @@ Components = {
 		    Row.LayoutOrder = (Module.FavoriteIndex or 0) * 2
 		    Row.Name = Module.Name
 		    Row.Parent = Children
+		    if Module.ReferenceTitleText then
+		        Row.Title.Text = Module.ReferenceTitleText
+		        Row.Title.RichText = true
+		        Row.Title.TextTruncate = Enum.TextTruncate.None
+		    end
+		    if Module.ReferenceDescriptionText then
+		        Row.Description.Text = Module.ReferenceDescriptionText
+		    end
+		    Row.Description.Visible = true
+		    Row.Dots.Visible = true
+		    Row.Indicators.Visible = true
 		    AddTooltip(Row, Module.Tooltip)
 		    local Cover = Row:FindFirstChild("Cover")
 		    if Cover then Cover:Destroy() end
@@ -5912,11 +6307,13 @@ Components = {
 		end)
 		
 		Window.MouseEnter:Connect(function()
+		    if Component.Workspace then return end
 		    PencilButton.Visible = not cakeware.EditGUI
 		    Component:UpdateHidden()
 		end)
 		
 		Window.MouseLeave:Connect(function()
+		    if Component.Workspace then return end
 		    PencilButton.Visible = UserInputService.TouchEnabled and not cakeware.EditGUI
 		    HiddenCount.Visible = false
 		end)
@@ -5926,7 +6323,7 @@ Components = {
 		        setthreadidentity(8)
 		    end
 		
-		    if Input.Position.Y < Window.AbsolutePosition.Y + 41 and Input.UserInputType == Enum.UserInputType.MouseButton2 then
+		    if not Component.Workspace and Input.Position.Y < Window.AbsolutePosition.Y + 41 and Input.UserInputType == Enum.UserInputType.MouseButton2 then
 		        Component:Expand()
 		    end
 		end)
@@ -8810,6 +9207,7 @@ Components = {
 		end
 	end,
 	Dropdown = function(Props, Children, API)
+		local Compact = API.Type == "Module"
 		local Component = {
 		    Default = Props.Default or Props.List[1] or "None",
 		    Index = 0,
@@ -8821,8 +9219,9 @@ Components = {
 		local Dropdown: TextButton = Instance.new("TextButton")
 		Dropdown.AutoButtonColor = false
 		Dropdown.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
+		Dropdown.BackgroundTransparency = Compact and 1 or 0
 		Dropdown.BorderSizePixel = 0
-		Dropdown.Size = UDim2.new(1, 0, 0, 40)
+		Dropdown.Size = UDim2.new(1, 0, 0, Compact and 54 or 40)
 		Dropdown.Text = ""
 		Dropdown.Visible = Props.Visible == nil or Props.Visible
 		Dropdown.Parent = Children
@@ -8831,13 +9230,13 @@ Components = {
 		AddTooltip(Dropdown, Props.Tooltip or Props.Name)
 		local Holder: Frame = Instance.new("Frame")
 		Holder.BackgroundColor3 = Color.Light(UIPallet.Main, 0.034)
-		Holder.Position = UDim2.fromOffset(10, 4)
-		Holder.Size = UDim2.new(1, -20, 1, -11)
+		Holder.Position = Compact and UDim2.fromOffset(0, 18) or UDim2.fromOffset(10, 4)
+		Holder.Size = Compact and UDim2.new(1, 0, 0, 32) or UDim2.new(1, -20, 1, -11)
 		Holder.Parent = Dropdown
-		AddCorner(Holder, UDim.new(0, 6))
+		AddCorner(Holder, Compact and UDim.new(0, 7) or UDim.new(0, 6))
 		local Button: TextButton = Instance.new("TextButton")
 		Button.AutoButtonColor = false
-		Button.BackgroundColor3 = UIPallet.Main
+		Button.BackgroundColor3 = Compact and CakewareColors.Input or UIPallet.Main
 		Button.Position = UDim2.fromOffset(1, 1)
 		Button.Size = UDim2.new(1, -2, 1, -2)
 		Button.Text = ""
@@ -8848,23 +9247,28 @@ Components = {
 		Title.Position = UDim2.fromOffset(10, 0)
 		Title.Size = UDim2.new(1, -166, 0, 29)
 		Title.Text = Props.Name
-		Title.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
-		Title.TextSize = 13
+		Title.TextColor3 = Compact and CakewareColors.Primary or Color.Dark(UIPallet.Text, 0.16)
+		Title.TextSize = Compact and 12 or 13
 		Title.TextTruncate = Enum.TextTruncate.AtEnd
 		Title.TextXAlignment = Enum.TextXAlignment.Left
 		Title.Parent = Button
+		if Compact then
+			Title.Parent = Dropdown
+			Title.Position = UDim2.fromOffset(0, 0)
+			Title.Size = UDim2.new(1, 0, 0, 16)
+		end
 		AddCorner(Button, UDim.new(0, 6))
 		local Current: TextLabel = Instance.new("TextLabel")
 		Current.BackgroundTransparency = 1
 		Current.FontFace = UIPallet.Font
 		Current.Name = "Value"
-		Current.Position = UDim2.new(1, -154, 0, 0)
-		Current.Size = UDim2.fromOffset(120, 29)
+		Current.Position = Compact and UDim2.fromOffset(10, 0) or UDim2.new(1, -154, 0, 0)
+		Current.Size = Compact and UDim2.new(1, -34, 0, 32) or UDim2.fromOffset(120, 29)
 		Current.Text = Component.Value
-		Current.TextColor3 = CakewareColors.Secondary
+		Current.TextColor3 = Compact and CakewareColors.Primary or CakewareColors.Secondary
 		Current.TextSize = 12
 		Current.TextTruncate = Enum.TextTruncate.AtEnd
-		Current.TextXAlignment = Enum.TextXAlignment.Right
+		Current.TextXAlignment = Compact and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
 		Current.Parent = Button
 		local Arrow: ImageLabel = Instance.new("ImageLabel")
 		Arrow.BackgroundTransparency = 1
@@ -8917,7 +9321,7 @@ Components = {
 		        Arrow.Rotation = 90
 		        DropdownChildren:Destroy()
 		        DropdownChildren = nil
-		        Dropdown.Size = UDim2.new(1, 0, 0, 40)
+		        Dropdown.Size = UDim2.new(1, 0, 0, Compact and 54 or 40)
 		    end
 		
 		    cakeware:QueueSave()
@@ -8927,10 +9331,10 @@ Components = {
 		Button.MouseButton1Click:Connect(function()
 		    if not DropdownChildren then
 		        Arrow.Rotation = 270
-		        Dropdown.Size = UDim2.new(1, 0, 0, 43 + (#Props.List - 1) * 26)
+		        Dropdown.Size = UDim2.new(1, 0, 0, (Compact and 54 or 43) + (#Props.List - 1) * 26)
 		        DropdownChildren = Instance.new("Frame")
 		        DropdownChildren.BackgroundTransparency = 1
-		        DropdownChildren.Position = UDim2.fromOffset(0, 27)
+		        DropdownChildren.Position = Compact and UDim2.fromOffset(0, 32) or UDim2.fromOffset(0, 27)
 		        DropdownChildren.Size = UDim2.new(1, 0, 0, (#Props.List - 1) * 26)
 		        DropdownChildren.Parent = Button
 		
@@ -9053,8 +9457,413 @@ Components = {
 		
 		return Component
 	end,
+	PlayerList = function()
+		local Component = {Type = "PlayerList"}
+		local Holder = Instance.new("Frame")
+		Holder.BackgroundTransparency = 1
+		Holder.Name = "PlayerListHolder"
+		Holder.Size = UDim2.fromScale(1, 1)
+		Holder.Parent = ScaledGUI
+
+		local Window = Instance.new("Frame")
+		Window.BackgroundColor3 = CakewareColors.Shell
+		Window.BackgroundTransparency = 0.04
+		Window.Name = "PlayerListGUI"
+		Window.Size = UDim2.fromOffset(815, 544)
+		Window.Visible = false
+		StageWindow(Window, Holder)
+		table.insert(cakeware.Windows, Window)
+		AddShadow(Window, 30, 0.42)
+		AddCorner(Window, UDim.new(0, 14))
+		Interface.Outline(Window, CakewareColors.Outline, 0.68)
+
+		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 42), CakewareColors.Navigation, 0)
+		Header.UIStroke.Enabled = false
+		local Title = Interface.Label(Header, "Title", "Matcha  Player List", 13,
+			UDim2.fromOffset(14, 0), UDim2.fromOffset(250, 42), UIPallet.Text)
+		Title.FontFace = UIPallet.FontBold
+		Title.TextYAlignment = Enum.TextYAlignment.Center
+		local Count = Interface.Label(Header, "Count", "", 10,
+			UDim2.fromOffset(270, 11), UDim2.fromOffset(30, 20), CakewareColors.Secondary)
+		Count.TextYAlignment = Enum.TextYAlignment.Center
+		Count.TextXAlignment = Enum.TextXAlignment.Center
+		Count.BackgroundColor3 = CakewareColors.Raised
+		AddCorner(Count, UDim.new(1, 0))
+		local Close = AddCloseButton(Window, false, UDim2.new(1, -35, 0, 9))
+
+		local SearchHolder = Interface.Frame(Window, "Search", UDim2.fromOffset(14, 54), UDim2.new(0.55, -28, 0, 32), CakewareColors.Input, 7)
+		local Search = Instance.new("TextBox")
+		Search.BackgroundTransparency = 1
+		Search.ClearTextOnFocus = false
+		Search.FontFace = UIPallet.Font
+		Search.PlaceholderText = "Search player..."
+		Search.PlaceholderColor3 = CakewareColors.Muted
+		Search.Position = UDim2.fromOffset(8, 4)
+		Search.Size = UDim2.new(1, -100, 1, -8)
+		Search.Text = ""
+		Search.TextColor3 = UIPallet.Text
+		Search.TextSize = 11
+		Search.TextXAlignment = Enum.TextXAlignment.Left
+		Search.Parent = SearchHolder
+
+		local ViewMode = "List"
+		local function PaintMode(Button: TextButton, Active: boolean)
+			Button.BackgroundColor3 = Active and CakewareColors.Raised or CakewareColors.Input
+			Button.TextColor3 = Active and UIPallet.Text or CakewareColors.Secondary
+		end
+		local function ModeButton(Name: string, X: number): TextButton
+			local Button = Instance.new("TextButton")
+			Button.AutoButtonColor = false
+			Button.BackgroundColor3 = CakewareColors.Input
+			Button.FontFace = UIPallet.Font
+			Button.Name = Name
+			Button.Position = UDim2.new(1, X, 0, 4)
+			Button.Size = UDim2.fromOffset(40, 24)
+			Button.Text = Name
+			Button.TextColor3 = CakewareColors.Secondary
+			Button.TextSize = 10
+			Button.Parent = SearchHolder
+			AddCorner(Button, UDim.new(0, 6))
+			return Button
+		end
+		local ListButton = ModeButton("List", -88)
+		local GridButton = ModeButton("Grid", -44)
+
+		local ListScroll = Instance.new("ScrollingFrame")
+		ListScroll.BackgroundTransparency = 1
+		ListScroll.BorderSizePixel = 0
+		ListScroll.CanvasSize = UDim2.new()
+		ListScroll.Name = "Players"
+		ListScroll.Position = UDim2.fromOffset(14, 104)
+		ListScroll.ScrollBarImageColor3 = CakewareColors.Secondary
+		ListScroll.ScrollBarImageTransparency = 0.72
+		ListScroll.ScrollBarThickness = 3
+		ListScroll.Size = UDim2.new(0.55, -28, 1, -118)
+		ListScroll.Parent = Window
+		local ListLayout = Instance.new("UIListLayout")
+		ListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		ListLayout.Padding = UDim.new(0, 4)
+		ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		ListLayout.Parent = ListScroll
+		local GridLayout = Instance.new("UIGridLayout")
+		GridLayout.CellPadding = UDim2.fromOffset(4, 4)
+		GridLayout.CellSize = UDim2.new(0.5, -6, 0, 50)
+		GridLayout.Enabled = false
+		GridLayout.FillDirectionMaxCells = 2
+		GridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		GridLayout.Parent = ListScroll
+		local ListPadding = Instance.new("UIPadding")
+		ListPadding.PaddingBottom = UDim.new(0, 4)
+		ListPadding.PaddingLeft = UDim.new(0, 4)
+		ListPadding.PaddingRight = UDim.new(0, 4)
+		ListPadding.PaddingTop = UDim.new(0, 4)
+		ListPadding.Parent = ListScroll
+
+		local Details = Interface.Frame(Window, "Details", UDim2.new(0.55, 14, 0, 54), UDim2.new(0.45, -28, 1, -68), CakewareColors.Panel, 10)
+		local DetailAvatar = Instance.new("ImageLabel")
+		DetailAvatar.BackgroundTransparency = 1
+		DetailAvatar.Image = AvatarPlaceholder
+		DetailAvatar.Name = "Avatar"
+		DetailAvatar.Position = UDim2.fromOffset(14, 14)
+		DetailAvatar.ScaleType = Enum.ScaleType.Crop
+		DetailAvatar.Size = UDim2.fromOffset(52, 52)
+		DetailAvatar.Parent = Details
+		AddCorner(DetailAvatar, UDim.new(1, 0))
+		local DetailName = Interface.Label(Details, "Name", "No player selected", 13,
+			UDim2.fromOffset(76, 34), UDim2.new(1, -90, 0, 20), UIPallet.Text)
+		DetailName.FontFace = UIPallet.FontBold
+		local DetailUsername = Interface.Label(Details, "Username", "", 10,
+			UDim2.fromOffset(76, 56), UDim2.new(1, -90, 0, 18), CakewareColors.Secondary)
+		local function DetailField(Name: string, Y: number): TextLabel
+			Interface.Label(Details, `{Name}Label`, Name, 10,
+				UDim2.fromOffset(14, Y), UDim2.fromOffset(100, 18), CakewareColors.Muted)
+			local Value = Interface.Label(Details, `{Name}Value`, "--", 11,
+				UDim2.new(1, -166, 0, Y), UDim2.fromOffset(152, 18), CakewareColors.Primary)
+			Value.TextXAlignment = Enum.TextXAlignment.Right
+			return Value
+		end
+		local DetailId = DetailField("User ID", 100)
+		local DetailTeam = DetailField("Team", 130)
+		local DetailStatus = DetailField("Status", 170)
+		for _, Y: number in {80, 150} do
+			local Divider = Interface.Frame(Details, `Divider{Y}`, UDim2.fromOffset(14, Y), UDim2.new(1, -28, 0, 1), CakewareColors.Outline, 0)
+			Divider.BackgroundTransparency = 0.45
+		end
+		local StatusMenu = Interface.Label(Details, "StatusMenu", "None", 11,
+			UDim2.fromOffset(14, 190), UDim2.new(1, -28, 0, 32), CakewareColors.Primary)
+		StatusMenu.BackgroundColor3 = CakewareColors.Input
+		StatusMenu.BackgroundTransparency = 0
+		StatusMenu.TextXAlignment = Enum.TextXAlignment.Left
+		StatusMenu.TextYAlignment = Enum.TextYAlignment.Center
+		AddCorner(StatusMenu, UDim.new(0, 7))
+		local StatusArrow = Instance.new("ImageLabel")
+		StatusArrow.BackgroundTransparency = 1
+		StatusArrow.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
+		StatusArrow.ImageColor3 = CakewareColors.Muted
+		StatusArrow.Position = UDim2.new(1, -18, 0, 12)
+		StatusArrow.Rotation = 90
+		StatusArrow.Size = UDim2.fromOffset(4, 8)
+		StatusArrow.Parent = StatusMenu
+		local ActionHint = Interface.Label(Details, "Actions", "Player actions unavailable in this build", 10,
+			UDim2.fromOffset(14, 250), UDim2.new(1, -28, 0, 36), CakewareColors.Muted)
+		ActionHint.TextWrapped = true
+
+		local Rows: {[Player]: any} = {}
+		local SelectedPlayer: Player?
+		local ThumbnailCache: {[string]: string} = {}
+		local ThumbnailPending: {[string]: boolean} = {}
+		local ThumbnailFailed: {[string]: boolean} = {}
+
+		local function TeamName(Player: Player): string
+			if Player.Team then return Player.Team.Name end
+			local Team = Player:GetAttribute("Team")
+			if type(Team) == "string" and Team ~= "" then return Team end
+			return "Unteamed"
+		end
+
+		local function StatusName(Player: Player): string
+			if Player:GetAttribute("Spectator") then return "Spectator" end
+			local Character = Player.Character
+			if not Character then return "No character" end
+			local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+			if Humanoid and Humanoid.Health <= 0 then return "Dead" end
+			return "Alive"
+		end
+
+		local function LoadThumbnail(Player: Player, Image: ImageLabel, Size: EnumItem)
+			local Key = `{Player.UserId}:{Size.Name}`
+			Image:SetAttribute("PlayerUserId", Player.UserId)
+			Image:SetAttribute("ThumbnailKey", Key)
+			if ThumbnailCache[Key] then
+				Image.Image = ThumbnailCache[Key]
+				return
+			end
+			if ThumbnailPending[Key] or ThumbnailFailed[Key] then return end
+			ThumbnailPending[Key] = true
+			task.spawn(function()
+				if cakeware.ThreadFix then setthreadidentity(8) end
+				local Success, Thumbnail, Ready = pcall(Players.GetUserThumbnailAsync, Players, Player.UserId, Enum.ThumbnailType.HeadShot, Size)
+				ThumbnailPending[Key] = nil
+				if Success and type(Thumbnail) == "string" and Thumbnail ~= "" and (Ready == nil or Ready) then
+					ThumbnailCache[Key] = Thumbnail
+					if Image.Parent and Image:GetAttribute("ThumbnailKey") == Key then Image.Image = Thumbnail end
+				else
+					ThumbnailFailed[Key] = true
+				end
+			end)
+		end
+
+		local function UpdateCanvas()
+			local Layout = ViewMode == "Grid" and GridLayout or ListLayout
+			ListScroll.CanvasSize = UDim2.fromOffset(0, Layout.AbsoluteContentSize.Y / Scale.Scale + 8)
+		end
+		ListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(UpdateCanvas)
+		GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(UpdateCanvas)
+
+		local function PaintRows()
+			for Player: Player, Row: any in Rows do
+				local Selected = SelectedPlayer == Player
+				Row.Object.BackgroundColor3 = Selected and CakewareColors.Raised or CakewareColors.Panel
+				Row.Object.BackgroundTransparency = Selected and 0 or 0.18
+				Row.Team.Text = Player == Players.LocalPlayer and "You" or TeamName(Player)
+			end
+		end
+
+		local function RefreshDetails()
+			local Player = SelectedPlayer
+			if not Player or not Player.Parent then
+				DetailName.Text = "No player selected"
+				DetailUsername.Text = ""
+				DetailId.Text = "--"
+				DetailTeam.Text = "--"
+				DetailStatus.Text = "--"
+				StatusMenu.Text = "None"
+				return
+			end
+			DetailName.Text = Player.DisplayName
+			DetailUsername.Text = `@{Player.Name}`
+			DetailId.Text = tostring(Player.UserId)
+			DetailTeam.Text = TeamName(Player)
+			DetailStatus.Text = StatusName(Player)
+			StatusMenu.Text = StatusName(Player)
+			LoadThumbnail(Player, DetailAvatar, Enum.ThumbnailSize.Size352x352)
+		end
+
+		local SelectPlayer
+		SelectPlayer = function(Player: Player)
+			SelectedPlayer = Player
+			PaintRows()
+			RefreshDetails()
+		end
+
+		local function CreateRow(Player: Player): any
+			local Row = Instance.new("TextButton")
+			Row.AutoButtonColor = false
+			Row.BackgroundColor3 = CakewareColors.Panel
+			Row.BackgroundTransparency = 0.18
+			Row.BorderSizePixel = 0
+			Row.Name = `Player{Player.UserId}`
+			Row.Size = UDim2.new(1, -8, 0, 50)
+			Row.Text = ""
+			Row.Parent = ListScroll
+			AddCorner(Row, UDim.new(0, 8))
+			local Avatar = Instance.new("ImageLabel")
+			Avatar.BackgroundTransparency = 1
+			Avatar.Image = AvatarPlaceholder
+			Avatar.Name = "Avatar"
+			Avatar.Position = UDim2.fromOffset(10, 7)
+			Avatar.ScaleType = Enum.ScaleType.Crop
+			Avatar.Size = UDim2.fromOffset(36, 36)
+			Avatar.Parent = Row
+			AddCorner(Avatar, UDim.new(1, 0))
+			local NameLabel = Interface.Label(Row, "Name", Player.DisplayName, 12,
+				UDim2.fromOffset(54, 5), UDim2.new(1, -120, 0, 18), UIPallet.Text)
+			NameLabel.FontFace = UIPallet.FontBold
+			local Username = Interface.Label(Row, "Username", `@{Player.Name}`, 10,
+				UDim2.fromOffset(54, 25), UDim2.new(1, -120, 0, 18), CakewareColors.Secondary)
+			local TeamPill = Interface.Label(Row, "Team", TeamName(Player), 9,
+				UDim2.new(1, -66, 0.5, -10), UDim2.fromOffset(56, 20), CakewareColors.Secondary)
+			TeamPill.BackgroundColor3 = CakewareColors.Raised
+			TeamPill.BackgroundTransparency = 0
+			TeamPill.TextXAlignment = Enum.TextXAlignment.Center
+			TeamPill.TextYAlignment = Enum.TextYAlignment.Center
+			AddCorner(TeamPill, UDim.new(1, 0))
+			local Data = {Avatar = Avatar, Object = Row, Name = NameLabel, Username = Username, Team = TeamPill}
+			Rows[Player] = Data
+			LoadThumbnail(Player, Avatar, Enum.ThumbnailSize.Size48x48)
+			Row.MouseButton1Click:Connect(function() SelectPlayer(Player) end)
+			Row.MouseEnter:Connect(function()
+				if SelectedPlayer ~= Player then Row.BackgroundColor3 = CakewareColors.Raised end
+			end)
+			Row.MouseLeave:Connect(function()
+				if SelectedPlayer ~= Player then Row.BackgroundColor3 = CakewareColors.Panel end
+			end)
+			return Data
+		end
+
+		local function Matches(Player: Player): boolean
+			local Query = Search.Text:lower()
+			if Query == "" then return true end
+			return Player.Name:lower():find(Query, 1, true) ~= nil
+				or Player.DisplayName:lower():find(Query, 1, true) ~= nil
+		end
+
+		local function Refresh()
+			local Live = Players:GetPlayers()
+			table.sort(Live, function(A: Player, B: Player)
+				if A == Players.LocalPlayer then return B ~= Players.LocalPlayer end
+				if B == Players.LocalPlayer then return false end
+				local AName = A.DisplayName:lower()
+				local BName = B.DisplayName:lower()
+				if AName == BName then return A.Name < B.Name end
+				return AName < BName
+			end)
+			local LiveSet: {[Player]: boolean} = {}
+			for Index: number, Player: Player in Live do
+				LiveSet[Player] = true
+				local Row = Rows[Player] or CreateRow(Player)
+				Row.Object.LayoutOrder = Index
+				Row.Object.Visible = Matches(Player)
+				Row.Name.Text = Player.DisplayName
+				Row.Username.Text = `@{Player.Name}`
+			end
+			local Removed: {Player} = {}
+			for Player: Player in Rows do
+				if not LiveSet[Player] then table.insert(Removed, Player) end
+			end
+			for _, Player: Player in Removed do
+				Rows[Player].Object:Destroy()
+				Rows[Player] = nil
+			end
+			if not SelectedPlayer or not LiveSet[SelectedPlayer] then
+				SelectedPlayer = Players.LocalPlayer and LiveSet[Players.LocalPlayer] and Players.LocalPlayer or Live[1]
+			end
+			Count.Text = tostring(#Live)
+			PaintRows()
+			RefreshDetails()
+			UpdateCanvas()
+		end
+
+		local function SetViewMode(Mode: string)
+			ViewMode = Mode
+			ListLayout.Enabled = Mode == "List"
+			GridLayout.Enabled = Mode == "Grid"
+			PaintMode(ListButton, Mode == "List")
+			PaintMode(GridButton, Mode == "Grid")
+			for _, Row: any in Rows do
+				Row.Object.Size = Mode == "Grid" and UDim2.new(0.5, -6, 0, 50) or UDim2.new(1, -8, 0, 50)
+			end
+			UpdateCanvas()
+		end
+		ListButton.MouseButton1Click:Connect(function() SetViewMode("List") end)
+		GridButton.MouseButton1Click:Connect(function() SetViewMode("Grid") end)
+		Search:GetPropertyChangedSignal("Text"):Connect(Refresh)
+		cakeware:Clean(Players.PlayerAdded:Connect(Refresh))
+		cakeware:Clean(Players.PlayerRemoving:Connect(Refresh))
+		cakeware:Clean(Players.PlayerRemoved:Connect(Refresh))
+		local LastDetails = 0
+		cakeware:Clean(RunService.Heartbeat:Connect(function()
+			if not Window.Visible or os.clock() - LastDetails < 0.5 then return end
+			LastDetails = os.clock()
+			PaintRows()
+			RefreshDetails()
+		end))
+
+		local Docked = true
+		local function Place()
+			if not Docked then return end
+			local View = GUI.AbsoluteSize / Scale.Scale
+			local Width = math.min(815, math.max(1, View.X - 24))
+			local Height = math.min(544, math.max(1, View.Y - 48))
+			Window.Size = UDim2.fromOffset(Width, Height)
+			local X, Y = 64, 56
+			local Main = cakeware.Categories.Main
+			if Main and Main.Object and ClickGUI.Visible and not Main.Floating and Main.Object.Visible then
+				X = Main.Object.Position.X.Offset
+				Y = Main.Object.Position.Y.Offset
+			end
+			Window.Position = UDim2.fromOffset(
+				math.clamp(X, 0, math.max(0, View.X - Width)),
+				math.clamp(Y, 0, math.max(0, View.Y - Height))
+			)
+		end
+		Place()
+		local Main = cakeware.Categories.Main
+		if Main and Main.Object then
+			cakeware:Clean(Main.Object:GetPropertyChangedSignal("Position"):Connect(Place))
+			cakeware:Clean(Main.Object:GetPropertyChangedSignal("Size"):Connect(Place))
+		end
+		cakeware:Clean(GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(Place))
+		cakeware:Clean(Scale:GetPropertyChangedSignal("Scale"):Connect(Place))
+		AddDragHandler(Header, Window, function(Input)
+			return (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch)
+				and Input.Position.Y - Header.AbsolutePosition.Y < 42
+		end, Window)
+		Header.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Docked = false
+			end
+		end)
+		Close.MouseButton1Click:Connect(function() Component:SetVisible(false) end)
+
+		function Component:SetVisible(State: boolean)
+			Window.Visible = State
+			if State then
+				if Docked then Place() end
+				Refresh()
+				Interface.Reveal(Window)
+			end
+		end
+		Component.Window = Window
+		Component.Refresh = Refresh
+		cakeware.PlayerList = Component
+		SetViewMode("List")
+		Refresh()
+		if ClickGUI.Visible then Component:SetVisible(true) end
+		return Component
+	end,
 	GUI = function()
-		local Component = {Buttons = {}, Type = "MainWindow", Active = "Search", Floating = false}
+		local Component = {Buttons = {}, Type = "MainWindow", Active = "Combat", Floating = false}
 		local Pages = {}
 		local DesktopPosition = UDim2.fromOffset(6, 60)
 		local Offset = Vector2.zero
@@ -9062,25 +9871,28 @@ Components = {
 		Window.AutoButtonColor = false
 		Window.Name = "GUICategory"
 		Window.Text = ""
-		Window.BackgroundColor3 = Color3.new(1, 1, 1)
-		AddCorner(Window, UDim.new(0, 20))
+		Window.BackgroundColor3 = CakewareColors.Shell
+		Window.BackgroundTransparency = 0.04
+		AddCorner(Window, UDim.new(0, 14))
 		AddShadow(Window, 38, 0.24)
-		Interface.Outline(Window, Color3.new(1, 1, 1), 0.92)
+		Interface.Outline(Window, CakewareColors.Outline, 0.78)
 		local Wash = Instance.new("UIGradient")
 		Wash.Rotation = 38
+		Wash.Transparency = NumberSequence.new(0.94, 0.96)
 		Wash.Parent = Window
 		StageWindow(Window, ClickGUI)
 		Component.Object = Window
-		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(10, 118), UDim2.new(1, -20, 1, -126))
+		Component.Content = Interface.Frame(Window, "Pages", UDim2.fromOffset(14, 86), UDim2.new(1, -28, 1, -110))
 
 		-- Header bar: drag area, wordmark, version badge.
-		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 60), UIPallet.Main, 0)
-		Header.BackgroundTransparency = 0.55
+		local Header = Interface.Frame(Window, "Header", UDim2.new(), UDim2.new(1, 0, 0, 42), CakewareColors.Navigation, 0)
+		Header.BackgroundTransparency = 0
+		Header.UIStroke.Enabled = false
 		local Grip = Instance.new("Frame")
 		Grip.Name = "Grip"
 		Grip.BackgroundTransparency = 1
 		Grip.Position = UDim2.new()
-		Grip.Size = UDim2.new(1, 0, 0, 60)
+		Grip.Size = UDim2.new(1, 0, 0, 42)
 		Grip.Active = true
 		Grip.Parent = Header
 		local Icon = Instance.new("ImageLabel")
@@ -9088,31 +9900,64 @@ Components = {
 		Icon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/cakeware.png`)
 		Icon.Position = UDim2.fromOffset(14, 11)
 		Icon.Size = UDim2.fromOffset(38, 38)
-		Icon.Visible = Icon.Image ~= ""
+		Icon.Visible = false
 		Icon.Active = false
 		Icon.Parent = Header
-		local Logo, LogoAccent = CreateWordmark(27)
-		Logo.Position = UDim2.fromOffset(Icon.Visible and 56 or 20, 17)
+		local Logo, LogoAccent = CreateWordmark(15)
+		Logo.Position = UDim2.fromOffset(16, 12)
 		Logo.Parent = Header
-		local Version = Interface.Label(Header, "Version", cakeware.Version, 12,
-			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 6, 27), UDim2.fromOffset(40, 16), CakewareColors.Muted)
-
+		local InterfaceLabel = Interface.Label(Header, "Interface", "Interface", 11,
+			UDim2.fromOffset(Logo.Position.X.Offset + Logo.Size.X.Offset + LogoAccent.Size.X.Offset + 8, 15),
+			UDim2.fromOffset(60, 16), CakewareColors.Secondary)
+		local Version = Interface.Label(Header, "Version", "Pro", 10,
+			UDim2.fromOffset(InterfaceLabel.Position.X.Offset + InterfaceLabel.Size.X.Offset + 8, 10), UDim2.fromOffset(34, 20), CakewareColors.Primary)
+		Version.BackgroundColor3 = CakewareColors.Raised
+		Version.TextXAlignment = Enum.TextXAlignment.Center
+		Version.TextYAlignment = Enum.TextYAlignment.Center
+		AddCorner(Version, UDim.new(1, 0))
+		local Close = AddCloseButton(Header, true, UDim2.new(1, -30, 0, 11))
+		Close.MouseButton1Click:Connect(function()
+			ClickGUI.Visible = false
+			cakeware:BlurCheck()
+		end)
 		-- Horizontal navigation bar with all sidebar pages.
-		local Nav = Interface.Frame(Window, "Nav", UDim2.new(0, 0, 0, 60), UDim2.new(1, 0, 0, 46), UIPallet.Main, 0)
-		Nav.BackgroundTransparency = 0.7
+		local Nav = Interface.Frame(Window, "Nav", UDim2.new(0, 0, 0, 42), UDim2.new(1, 0, 0, 44), CakewareColors.Navigation, 0)
+		Nav.BackgroundTransparency = 0
+		Nav.UIStroke.Enabled = false
 		local Navigation = Interface.HScroll(Nav, "Navigation")
 		local List = Instance.new("UIListLayout")
 		List.SortOrder = Enum.SortOrder.LayoutOrder
 		List.FillDirection = Enum.FillDirection.Horizontal
-		List.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		List.Padding = UDim.new(0, 8)
+		List.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		List.VerticalAlignment = Enum.VerticalAlignment.Center
+		List.Padding = UDim.new(0, 4)
 		List.Parent = Navigation
 		local Padding = Instance.new("UIPadding")
-		Padding.PaddingLeft = UDim.new(0, 6)
-		Padding.PaddingRight = UDim.new(0, 6)
+		Padding.PaddingLeft = UDim.new(0, 10)
+		Padding.PaddingRight = UDim.new(0, 10)
 		Padding.Parent = Navigation
-		local FooterLine = Interface.Frame(Window, "Divider", UDim2.new(0, 14, 0, 106), UDim2.new(1, -28, 0, 1), UIPallet.Text)
-		FooterLine.BackgroundTransparency = 0.91
+
+		local Footer = Interface.Frame(Window, "Footer", UDim2.new(0, 0, 1, -24), UDim2.new(1, 0, 0, 24), CakewareColors.Footer, 0)
+		Footer.BackgroundTransparency = 0
+		Footer.UIStroke.Enabled = false
+		local FooterProfile = Interface.Label(Footer, "Profile", `{#Players:GetPlayers()} online`, 10,
+			UDim2.fromOffset(14, 0), UDim2.fromOffset(150, 24), CakewareColors.Muted)
+		FooterProfile.TextYAlignment = Enum.TextYAlignment.Center
+		local InviteText = cakeware.DiscordInvite and cakeware.DiscordInvite:gsub("^https?://", ""):gsub("/$", "") or ""
+		local FooterInvite = Interface.Label(Footer, "Invite", InviteText, 10,
+			UDim2.new(0.5, -100, 0, 0), UDim2.fromOffset(200, 24), CakewareColors.Muted)
+		FooterInvite.TextXAlignment = Enum.TextXAlignment.Center
+		FooterInvite.TextYAlignment = Enum.TextYAlignment.Center
+		local FooterBuild = Interface.Label(Footer, "Build", `v{cakeware.Version}`, 10,
+			UDim2.new(1, -104, 0, 0), UDim2.fromOffset(90, 24), CakewareColors.Muted)
+		FooterBuild.TextXAlignment = Enum.TextXAlignment.Right
+		FooterBuild.TextYAlignment = Enum.TextYAlignment.Center
+		local function RefreshPlayerCount()
+			FooterProfile.Text = `{#Players:GetPlayers()} online`
+		end
+		cakeware:Clean(Players.PlayerAdded:Connect(RefreshPlayerCount))
+		cakeware:Clean(Players.PlayerRemoving:Connect(RefreshPlayerCount))
+		cakeware:Clean(Players.PlayerRemoved:Connect(RefreshPlayerCount))
 
 		-- Quick actions at the top right of the header.
 		local function HeaderAction(Name: string, Asset: string, X: number, Hint: string): ImageButton
@@ -9122,8 +9967,8 @@ Components = {
 			Button.BackgroundTransparency = 1
 			Button.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/{Asset}.png`)
 			Button.ImageColor3 = CakewareColors.Secondary
-			Button.Position = UDim2.new(1, X, 0, 18)
-			Button.Size = UDim2.fromOffset(22, 22)
+			Button.Position = UDim2.new(1, X, 0, 10)
+			Button.Size = UDim2.fromOffset(20, 20)
 			Button.ScaleType = Enum.ScaleType.Fit
 			Button.Parent = Header
 			AddCorner(Button, UDim.new(1, 0))
@@ -9132,17 +9977,23 @@ Components = {
 			Button.MouseLeave:Connect(function() Button.ImageColor3 = CakewareColors.Secondary end)
 			return Button
 		end
-		local LayoutButton = HeaderAction("Layout", "profilesicon", -32, "switch between the sidebar and floating windows")
-		local Settings = HeaderAction("Settings", "settings", -62, "settings")
-		local ESPPreviewButton = HeaderAction("ESP Preview", "targetinfo", -92, "toggle ESP preview")
+		local LayoutButton = HeaderAction("Layout", "profilesicon", -64, "switch between the sidebar and floating windows")
+		local Settings = HeaderAction("Settings", "settings", -94, "settings")
+		local ESPPreviewButton = HeaderAction("ESP Preview", "targetinfo", -124, "toggle ESP preview")
+		local PlayerListButton = HeaderAction("Player List", "friends", -154, "open live player list")
+		PlayerListButton.MouseButton1Click:Connect(function()
+			if cakeware.PlayerList then
+				cakeware.PlayerList:SetVisible(not cakeware.PlayerList.Window.Visible)
+			end
+		end)
 		ESPPreviewButton.MouseButton1Click:Connect(function()
 			if cakeware.ESPPreview then
-				cakeware.ESPPreview.Window.Visible = not cakeware.ESPPreview.Window.Visible
+				cakeware.ESPPreview:SetVisible(not cakeware.ESPPreview.Window.Visible)
 			end
 		end)
 		local Invite = cakeware.DiscordInvite
 		if Invite and Invite ~= "" and setclipboard then
-			local Discord = HeaderAction("Discord", "discord", -122, "copy discord invite")
+			local Discord = HeaderAction("Discord", "discord", -184, "copy discord invite")
 			Discord.MouseButton1Click:Connect(function()
 				setclipboard(Invite)
 				Tooltip.Text = "copied"
@@ -9151,10 +10002,10 @@ Components = {
 
 		function Component:Reflow()
 			local View = GUI.AbsoluteSize / Scale.Scale
-			local Width = self.Floating and 460 or math.clamp(View.X - 24, 540, Interface.Width)
-			local Height = self.Floating and 110 or math.clamp(View.Y - 24, 270, Interface.Height)
+			local Width = self.Floating and 460 or math.min(Interface.Width, math.max(1, View.X - 24))
+			local Height = self.Floating and 110 or math.min(Interface.Height, math.max(1, View.Y - 48))
 			local Free = Vector2.new(math.max(0, View.X - Width), math.max(0, View.Y - Height))
-			local Origin = self.Floating and Vector2.new(DesktopPosition.X.Offset, DesktopPosition.Y.Offset) or Free / 2 + Offset
+			local Origin = self.Floating and Vector2.new(DesktopPosition.X.Offset, DesktopPosition.Y.Offset) or Vector2.new(math.min(72, Free.X), math.min(70, Free.Y)) + Offset
 			Window.Size = UDim2.fromOffset(Width, Height)
 			Window.Position = UDim2.fromOffset(math.clamp(Origin.X, 0, Free.X), math.clamp(Origin.Y, 0, Free.Y))
 		end
@@ -9178,7 +10029,7 @@ Components = {
 			if Component.Floating then
 				DesktopPosition = UDim2.fromOffset(Point.X, Point.Y)
 			else
-				Offset = Point - (GUI.AbsoluteSize - Window.AbsoluteSize) / (2 * Scale.Scale)
+				Offset = Point - Vector2.new(72, 70)
 			end
 			Component:Reflow()
 		end))
@@ -9201,6 +10052,11 @@ Components = {
 				Pages[Name] = nil
 				self.Buttons[Name] = nil
 			end)
+			if ClickGUI.Visible then self:Refresh() end
+		end
+
+		function Component:Reveal()
+			Interface.Reveal(Window)
 		end
 
 		function Component:Refresh()
@@ -9270,6 +10126,7 @@ Components = {
 			if not Pages[Name] then return end
 			self.Active = Name
 			if self.Floating then self:SetFloating(false) else self:Refresh() end
+			if not self.Floating and Pages[Name] then Interface.Reveal(Pages[Name].Object) end
 		end
 
 		function Component:OpenSettings(Name: string?)
@@ -9309,6 +10166,7 @@ Components = {
 			if Data.DockOffset then Offset = Vector2.new(Data.DockOffset.X, Data.DockOffset.Y) end
 			self:SetFloating(Data.Floating == true)
 			self:Reflow()
+			self:Refresh()
 		end
 
 		function Component:Save(Data)
@@ -9339,29 +10197,44 @@ Components = {
 	GUIButton = function(Props, Children, API)
 		local Component = {Name = Props.Name, Enabled = false, Index = GetTableSize(API.Buttons)}
 		local Nav = API.Type == "MainWindow"
+		local DisplayName = Props.Name
+		if Nav then
+			-- Aliases are presentation only; the original page and config keys stay authoritative.
+			DisplayName = ({Render = "Visuals", Profiles = "Configs", Friends = "Teams"})[Props.Name] or Props.Name
+		end
+		local Order = {
+			Combat = 0, Render = 1, World = 2, Utility = 3,
+			Profiles = 4, Targets = 5, Friends = 6, Blatant = 7,
+			Inventory = 8, Kits = 9, Themes = 10, Search = 11, Settings = 12
+		}
+		local Width = math.ceil(GetFontBounds(DisplayName, Nav and 11 or 16, UIPallet.Font).X) + (Nav and 20 or 34)
 		local Button = Instance.new("TextButton")
 		Button.Name = Props.Name
 		Button.Text = ""
 		Button.AutoButtonColor = false
 		Button.BackgroundTransparency = 1
-		Button.Size = Nav and UDim2.fromOffset(math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44, 40) or UDim2.new(1, -10, 0, 54)
-		local Order = {Search = -1, Themes = 90, Friends = 91, Profiles = 92, Targets = 93}
-		Button.LayoutOrder = Nav and (Order[Props.Name] or Component.Index) or Component.Index - 100
+		Button.Size = Nav and UDim2.fromOffset(Width, 26) or UDim2.new(1, -10, 0, 54)
+		Button.LayoutOrder = Nav and (Order[Props.Name] or (100 + Component.Index)) or Component.Index - 100
 		Button.Parent = Children
 		Component.Object = Button
-		local Width = math.ceil(GetFontBounds(Props.Name, 16, UIPallet.Font).X) + 44
-		local Mark = Interface.Frame(Button, "Selection", Nav and UDim2.fromOffset(2, 2) or UDim2.new(), Nav and UDim2.fromOffset(Width - 4, 36) or UDim2.fromScale(1, 1), CakewareColors.Panel, 10)
+		Component.DisplayName = DisplayName
+		local Mark = Interface.Frame(Button, "Selection", UDim2.new(), UDim2.fromScale(1, 1), CakewareColors.Panel, Nav and 6 or 9)
 		local Gradient = Instance.new("UIGradient")
 		Gradient.Parent = Mark
 		local Glow = AddShadow(Mark, 13, 0.32)
-		local Label = Interface.Label(Button, "Label", Props.Name, 16, UDim2.fromOffset(Nav and 28 or 16, 0), Nav and UDim2.new(1, -32, 1, 0) or UDim2.new(1, -36, 1, 0))
+		local Label = Interface.Label(Button, "Label", DisplayName, Nav and 11 or 16,
+			Nav and UDim2.new() or UDim2.fromOffset(16, 0),
+			Nav and UDim2.fromScale(1, 1) or UDim2.new(1, -36, 1, 0))
+		Label.TextXAlignment = Nav and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+		Label.TextYAlignment = Enum.TextYAlignment.Center
 		local Icon = Instance.new("ImageLabel")
 		Icon.BackgroundTransparency = 1
 		Icon.Image = Props.Icon or GetCakewareAsset(`{cakeware.Directory}/assets/new/expandarrow.png`)
 		Icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		Icon.Position = Nav and UDim2.new(0, 18, 0.5, 0) or UDim2.new(1, -22, 0.5, 0)
-		Icon.Size = Nav and UDim2.fromOffset(15, 15) or UDim2.fromOffset(6, 12)
+		Icon.Position = Nav and UDim2.new() or UDim2.new(1, -22, 0.5, 0)
+		Icon.Size = Nav and UDim2.fromOffset(12, 12) or UDim2.fromOffset(6, 12)
 		Icon.ScaleType = Enum.ScaleType.Fit
+		Icon.Visible = not Nav
 		Icon.Parent = Button
 		Component.Icon = Icon
 		if Props.Name == "Profiles" and not Nav then
@@ -9373,6 +10246,17 @@ Components = {
 		local Hover = false
 		function Component:Paint()
 			local On = self.Enabled
+			if Nav then
+				local Accent = API.Accent or CakewareColors.Accent
+				Glow.Enabled = false
+				Gradient.Enabled = false
+				Mark.BackgroundColor3 = (On or Hover) and CakewareColors.Raised or CakewareColors.Panel
+				Mark.BackgroundTransparency = On and 0 or (Hover and 0.35 or 1)
+				Mark.UIStroke.Color = On and Accent or CakewareColors.Outline
+				Mark.UIStroke.Transparency = On and 0.35 or 1
+				Label.TextColor3 = On and Accent or (Hover and UIPallet.Text or CakewareColors.Secondary)
+				return
+			end
 			Glow.Enabled = On
 			Gradient.Enabled = On
 			if On then
@@ -9380,13 +10264,15 @@ Components = {
 				Gradient.Color = ColorSequence.new(API.Accent, API.Accent:Lerp(API.Tail, 0.5))
 			end
 			Mark.BackgroundColor3 = On and Color3.new(1, 1, 1) or (Hover and CakewareColors.Raised or CakewareColors.Panel)
-			Mark.BackgroundTransparency = On and 0.44 or (Hover and 0.16 or Nav and 1 or 0.15)
+			Mark.BackgroundTransparency = On and 0.44 or (Hover and 0.16 or 0.15)
 			Label.TextColor3 = (On or Hover) and Color3.new(1, 1, 1) or CakewareColors.Primary
 			Icon.ImageColor3 = On and Label.TextColor3 or CakewareColors.Secondary
 		end
 		function Component:Toggle()
 			if Props.Function then
 				Props.Function()
+			elseif Nav and not API.Floating then
+				API:Select(Props.Name)
 			elseif API.Floating and Props.Window then
 				self.Enabled = not self.Enabled
 				Props.Window.Visible = self.Enabled
@@ -9415,7 +10301,7 @@ Components = {
 		    Hue = DefaultHue,
 		    Rainbow = false,
 		    Sat = DefaultSat,
-		    Theme = "Frost",
+		    Theme = "Mono",
 		    Type = "GUISlider",
 		    Value = DefaultValue
 		}
@@ -9971,7 +10857,7 @@ Components = {
 		Holder.Parent = Toggle
 		AddCorner(Holder, UDim.new(1, 0))
 		local Knob: Frame = Instance.new("Frame")
-		Knob.BackgroundColor3 = UIPallet.Main
+		Knob.BackgroundColor3 = Color3.fromRGB(174, 174, 182)
 		Knob.Position = UDim2.fromOffset(2, 2)
 		Knob.Size = UDim2.fromOffset(8, 8)
 		Knob.Parent = Holder
@@ -9997,8 +10883,9 @@ Components = {
 		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(cakeware:Color((cakeware.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
 		    })
 		
-		    Tween:Tween(Knob, UIPallet.Tween, {
-		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2)
+		    Tween:Tween(Knob, UIPallet.Spring, {
+		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2),
+		        BackgroundColor3 = self.Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(174, 174, 182)
 		    })
 		
 		    cakeware:QueueSave()
@@ -10128,7 +11015,7 @@ Components = {
 		Holder.Parent = Button
 		AddCorner(Holder, UDim.new(1, 0))
 		local Knob: Frame = Instance.new("Frame")
-		Knob.BackgroundColor3 = UIPallet.Main
+		Knob.BackgroundColor3 = Color3.fromRGB(174, 174, 182)
 		Knob.Position = UDim2.fromOffset(2, 2)
 		Knob.Size = UDim2.fromOffset(8, 8)
 		Knob.Parent = Holder
@@ -10561,8 +11448,9 @@ Components = {
 		        BackgroundColor3 = self.Enabled and Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value) or Color.Light(UIPallet.Main, 0.14)
 		    })
 		
-		    Tween:Tween(Knob, UIPallet.Tween, {
-		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2)
+		    Tween:Tween(Knob, UIPallet.Spring, {
+		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2),
+		        BackgroundColor3 = self.Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(174, 174, 182)
 		    })
 		
 		    if not self.Enabled then
@@ -10740,7 +11628,7 @@ Components = {
 		Window.BackgroundColor3 = UIPallet.Main
 		local function Center()
 		    local View = GUI.AbsoluteSize / Scale.Scale
-		    local W, H = math.clamp(View.X - 24, 540, Interface.Width), math.clamp(View.Y - 100, 270, Interface.Height)
+		    local W, H = math.clamp(View.X - 24, 540, Interface.LegitWidth), math.clamp(View.Y - 100, 270, Interface.LegitHeight)
 		    Window.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
 		    Window.Size = UDim2.fromOffset(W, H)
 		end
@@ -10993,13 +11881,40 @@ Components = {
 
 		local Window = Instance.new("Frame")
 		Window.BackgroundColor3 = CakewareColors.Panel
+		Window.BackgroundTransparency = 0.08
 		Window.Name = "ESPPreviewGUI"
-		Window.Position = UDim2.new(0.5, -160, 0, 18)
-		Window.Size = UDim2.fromOffset(320, 458)
+		Window.Position = UDim2.new(0.5, -180, 0, 18)
+		Window.Size = UDim2.fromOffset(360, 370)
 		Window.Visible = false
 
 		StageWindow(Window, Holder)
 		table.insert(cakeware.Windows, Window)
+
+		local Docked = true
+		local MainWindow = cakeware.Categories.Main
+		local function Place()
+			if not Docked or not MainWindow or not MainWindow.Object or MainWindow.Floating then return end
+			local View = GUI.AbsoluteSize / Scale.Scale
+			local X = MainWindow.Object.Position.X.Offset + MainWindow.Object.Size.X.Offset + 12
+			local Y = MainWindow.Object.Position.Y.Offset
+			if X + Window.Size.X.Offset <= View.X then
+				Window.Position = UDim2.fromOffset(X, Y)
+			else
+				Window.Position = UDim2.new(0.5, -Window.Size.X.Offset / 2, 0, 18)
+			end
+		end
+		Place()
+		if MainWindow and MainWindow.Object then
+			cakeware:Clean(MainWindow.Object:GetPropertyChangedSignal("Position"):Connect(Place))
+			cakeware:Clean(MainWindow.Object:GetPropertyChangedSignal("Size"):Connect(Place))
+		end
+		cakeware:Clean(GUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(Place))
+		cakeware:Clean(Scale:GetPropertyChangedSignal("Scale"):Connect(Place))
+		Window.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Docked = false
+			end
+		end)
 
 		AddShadow(Window, 30, 0.5)
 		AddCorner(Window, UDim.new(0, 16))
@@ -11092,8 +12007,8 @@ Components = {
 		local ViewportBg = Instance.new("Frame")
 		ViewportBg.BackgroundColor3 = CakewareColors.Input
 		ViewportBg.Name = "ViewportBg"
-		ViewportBg.Position = UDim2.fromOffset(12, 84)
-		ViewportBg.Size = UDim2.new(1, -24, 0, 328)
+		ViewportBg.Position = UDim2.fromOffset(12, 76)
+		ViewportBg.Size = UDim2.new(1, -24, 0, 250)
 		ViewportBg.Parent = Window
 		AddCorner(ViewportBg, UDim.new(0, 12))
 		local ViewportStroke = Instance.new("UIStroke")
@@ -11258,7 +12173,7 @@ Components = {
 		Caption.BackgroundTransparency = 1
 		Caption.FontFace = UIPallet.Font
 		Caption.Name = "Caption"
-		Caption.Position = UDim2.fromOffset(0, 424)
+		Caption.Position = UDim2.fromOffset(0, 330)
 		Caption.Size = UDim2.new(1, 0, 0, 15)
 		Caption.Text = "drag to rotate"
 		Caption.TextColor3 = CakewareColors.Muted
@@ -11270,7 +12185,7 @@ Components = {
 		Attribution.BackgroundTransparency = 1
 		Attribution.FontFace = UIPallet.Font
 		Attribution.Name = "Attribution"
-		Attribution.Position = UDim2.fromOffset(0, 444)
+		Attribution.Position = UDim2.fromOffset(0, 348)
 		Attribution.Size = UDim2.new(1, 0, 0, 13)
 		Attribution.Text = "default avatar mesh © Imanexpertmodeler · CC-BY-4.0"
 		Attribution.TextColor3 = CakewareColors.Muted
@@ -11282,7 +12197,9 @@ Components = {
 		SetTab("3D")
 
 		function Component:SetVisible(State: boolean)
+			if State and Docked then Place() end
 			Window.Visible = State
+			if State then Interface.Reveal(Window) end
 		end
 
 		Component.Window = Window
@@ -11299,6 +12216,7 @@ Components = {
 		cakeware:Remove(Props.Name)
 		local Component = {
 		    Category = API.Name,
+		    Type = "Module",
 		    ConfigName = Props.ConfigName or Props.Name,
 		    Enabled = false,
 		    ExtraText = Props.ExtraText,
@@ -11799,6 +12717,8 @@ Components = {
 		end
 		
 		function Component:Destroy()
+		    local Category = cakeware.Categories[self.Category]
+		    if Category and Category.RestoreModule then Category:RestoreModule(self) end
 		    self:Select(false)
 		    for _, v: RBXScriptConnection in HUDConnections do v:Disconnect() end
 		    table.clear(HUDConnections)
@@ -11901,6 +12821,8 @@ Components = {
 		    if API.UpdateHidden then
 		        API:UpdateHidden()
 		    end
+		    local Category = cakeware.Categories[self.Category]
+		    if Category and Category.QueueRefresh then Category:QueueRefresh() end
 		
 		    cakeware:QueueSave()
 		end
@@ -11965,6 +12887,8 @@ Components = {
 		end
 		
 		local function MountChildren()
+		    local Category = cakeware.Categories[self.Category]
+		    if not cakeware.Categories.Main.Floating and Category and Category.Workspace then return end
 		    if ModuleChildren.Parent then return end
 		
 		    ModuleChildren.Parent = Button.Parent
@@ -11972,19 +12896,29 @@ Components = {
 		end
 		
 		function Component:SetExpanded(State: boolean)
+		    local Category = cakeware.Categories[self.Category]
+		    local ReferenceWorkspace = not cakeware.Categories.Main.Floating and Category and Category.Workspace
 		    if State then
 		        for _, Option: any in self.Options do
 		            if Option.Mount then Option:Mount() end
 		        end
 		    end
-		    MountChildren()
-		    ModuleChildren.Visible = State
+		    self.Expanded = State
+		    if cakeware.Categories.Main.Floating then
+		        self.FloatingExpanded = State
+		    end
+		    if not ReferenceWorkspace then MountChildren() end
+		    if ReferenceWorkspace then
+		        Category:ShowModuleOptions(self, State)
+		    else
+		        ModuleChildren.Visible = State
+		    end
 		    Interface.PaintCard(self, Button, IsHover or State)
 		    UpdateIndicators()
 		end
 		
 		local function ToggleChildren()
-		    Component:SetExpanded(not ModuleChildren.Visible)
+		    Component:SetExpanded(not Component.Expanded)
 		end
 		
 		Button.MouseEnter:Connect(function()
@@ -12048,6 +12982,11 @@ Components = {
 		WindowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		    if cakeware.ThreadFix then
 		        setthreadidentity(8)
+		    end
+		    local Category = cakeware.Categories[self.Category]
+		    if not cakeware.Categories.Main.Floating and Category and Category.Workspace then
+		        if Category.ResizeModule then Category:ResizeModule(self) end
+		        return
 		    end
 		
 		    ModuleChildren.Size = UDim2.new(1, -16, 0, WindowList.AbsoluteContentSize.Y / Scale.Scale)
@@ -12139,6 +13078,8 @@ Components = {
 		cakeware.Modules[Props.Name] = Component
 		
 		cakeware:SortCategories()
+		local Category = cakeware.Categories[self.Category]
+		if Category and Category.QueueRefresh then Category:QueueRefresh() end
 		
 		return Component
 		
@@ -14323,17 +15264,27 @@ Components = {
 		end
 		Component:ShowLegit(true)
 
-		-- Docked search borrows the live rows (including their lazy option frame).
-		-- Only the detached search needs mirrors because both views can be open.
+		-- Docked search normally borrows live rows. Workspace cards keep ownership
+		-- of their rows, so search uses the existing mirror view for those modules.
 		local Rows = {}
+		local function UsesMirror(Module)
+			if Main.Floating then return true end
+			local Parent = Module.Object and Module.Object.Parent
+			return Parent ~= nil and Parent.Name == "ModuleCard"
+		end
 		local function Release(Module, Row)
 			if Row.Mirror then
 				Row.Mirror:Destroy()
 			elseif Module.Object and Module.Object.Parent == Children then
-				Module.Object.LayoutOrder = Module.HighlightOrder or Module.Index * 2
-				Module.Object.Parent = Row.Parent
-				Module.Children.LayoutOrder = Module.Object.LayoutOrder + 1
-				if Module.Children.Parent then Module.Children.Parent = Row.Parent end
+				local Parent = Row.Parent
+				if Parent then
+					Module.Object.LayoutOrder = Module.HighlightOrder or Module.Index * 2
+					Module.Object.Parent = Parent
+					if Module.Children then
+						Module.Children.LayoutOrder = Module.Object.LayoutOrder + 1
+						if Module.Children.Parent == Children then Module.Children.Parent = Parent end
+					end
+				end
 			end
 			Rows[Module] = nil
 		end
@@ -14351,7 +15302,8 @@ Components = {
 				end
 			end
 			for Module, Row in Rows do
-				if not Shown[Module] then Release(Module, Row) end
+				local Mirror = Row.Mirror ~= nil
+				if not Shown[Module] or Mirror ~= UsesMirror(Module) then Release(Module, Row) end
 			end
 			table.sort(Matches, function(A, B)
 				local First = A:lower():sub(1, #Query) == Query
@@ -14361,19 +15313,22 @@ Components = {
 			end)
 			for i, Name in Matches do
 				local Module = cakeware.Modules[Name]
-				if Main.Floating then
-					if not Rows[Module] then
-						Rows[Module] = {Mirror = cakeware.Categories.Favorites:MirrorModule(Module, Children)}
-					end
-					Rows[Module].Mirror.LayoutOrder = i * 2
-				else
-					if not Rows[Module] then
-						Rows[Module] = {Parent = Module.Object.Parent}
+				local Row = Rows[Module]
+				if not Row then
+					if UsesMirror(Module) then
+						Row = {Mirror = cakeware.Categories.Favorites:MirrorModule(Module, Children)}
+					else
+						Row = {Parent = Module.Object.Parent}
 						Module.Object.Parent = Children
-						if Module.Children.Parent then Module.Children.Parent = Children end
+						if Module.Children and Module.Children.Parent then Module.Children.Parent = Children end
 					end
+					Rows[Module] = Row
+				end
+				if Row.Mirror then
+					Row.Mirror.LayoutOrder = i * 2
+				else
 					Module.Object.LayoutOrder = i * 2
-					Module.Children.LayoutOrder = i * 2 + 1
+					if Module.Children then Module.Children.LayoutOrder = i * 2 + 1 end
 				end
 			end
 			Empty.Visible = Active and #Matches == 0
@@ -14537,6 +15492,7 @@ Components = {
 		return Component
 	end,
 	Slider = function(Props, Children, API)
+		local Compact = API.Type == "Module"
 		local Component = {
 		    Decimal = Props.Decimal or 1,
 		    Default = Props.Default or Props.Min,
@@ -14551,8 +15507,9 @@ Components = {
 		local Slider: TextButton = Instance.new("TextButton")
 		Slider.AutoButtonColor = false
 		Slider.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
+		Slider.BackgroundTransparency = Compact and 1 or 0
 		Slider.BorderSizePixel = 0
-		Slider.Size = UDim2.new(1, 0, 0, 50)
+		Slider.Size = UDim2.new(1, 0, 0, Compact and 48 or 50)
 		Slider.Text = ""
 		Slider.Visible = Props.Visible == nil or Props.Visible
 		Slider.Parent = Children
@@ -14565,8 +15522,8 @@ Components = {
 		Title.Position = UDim2.fromOffset(10, 2)
 		Title.Size = UDim2.new(1, -86, 0, 30)
 		Title.Text = Props.Name
-		Title.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
-		Title.TextSize = API.Type == "SettingsPane" and 14 or 12
+		Title.TextColor3 = Compact and CakewareColors.Primary or Color.Dark(UIPallet.Text, 0.16)
+		Title.TextSize = Compact and 12 or (API.Type == "SettingsPane" and 14 or 12)
 		Title.TextXAlignment = Enum.TextXAlignment.Left
 		Title.Parent = Slider
 		local ValueLabel: TextButton = Instance.new("TextButton")
@@ -14575,8 +15532,8 @@ Components = {
 		ValueLabel.Position = UDim2.new(1, -69, 0, 9)
 		ValueLabel.Size = UDim2.fromOffset(60, 15)
 		ValueLabel.Text = `{Component.Value}{Props.Suffix and ` {type(Props.Suffix) == "function" and Props.Suffix(Component.Value) or Props.Suffix}` or ""}`
-		ValueLabel.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
-		ValueLabel.TextSize = API.Type == "SettingsPane" and 14 or 12
+		ValueLabel.TextColor3 = Compact and CakewareColors.Primary or Color.Dark(UIPallet.Text, 0.16)
+		ValueLabel.TextSize = Compact and 12 or (API.Type == "SettingsPane" and 14 or 12)
 		ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
 		ValueLabel.Parent = Slider
 		local CustomBox: TextBox = Instance.new("TextBox")
@@ -14586,16 +15543,16 @@ Components = {
 		CustomBox.Position = ValueLabel.Position
 		CustomBox.Size = ValueLabel.Size
 		CustomBox.Text = Component.Value
-		CustomBox.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
-		CustomBox.TextSize = 11
+		CustomBox.TextColor3 = Compact and CakewareColors.Primary or Color.Dark(UIPallet.Text, 0.16)
+		CustomBox.TextSize = Compact and 12 or 11
 		CustomBox.TextXAlignment = Enum.TextXAlignment.Right
 		CustomBox.Visible = false
 		CustomBox.Parent = Slider
 		local Holder: Frame = Instance.new("Frame")
 		Holder.BackgroundColor3 = Color.Light(UIPallet.Main, 0.034)
 		Holder.BorderSizePixel = 0
-		Holder.Position = UDim2.fromOffset(10, 37)
-		Holder.Size = UDim2.new(1, -20, 0, 2)
+		Holder.Position = UDim2.fromOffset(10, Compact and 35 or 37)
+		Holder.Size = UDim2.new(1, -20, 0, Compact and 3 or 2)
 		Holder.Parent = Slider
 		local Fill: Frame = Instance.new("Frame")
 		Fill.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
@@ -14616,6 +15573,10 @@ Components = {
 		Knob.Size = UDim2.fromOffset(14, 14)
 		Knob.Parent = KnobHolder
 		AddCorner(Knob, UDim.new(1, 0))
+		if Compact then
+			Knob.BackgroundTransparency = 1
+			KnobHolder.BackgroundTransparency = 1
+		end
 		Props.Function = Props.Function or function() end
 		Props.Decimal = Props.Decimal or 1
 		
@@ -15567,6 +16528,7 @@ Components = {
 		return Component
 	end,
 	Toggle = function(Props, Children, API)
+		local Compact = API.Type == "Module"
 		local Component = {
 		    Default = Props.Default and true or false,
 		    Enabled = false,
@@ -15579,12 +16541,14 @@ Components = {
 		local Toggle: TextButton = Instance.new("TextButton")
 		Toggle.AutoButtonColor = false
 		Toggle.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
+		Toggle.BackgroundTransparency = Compact and 1 or 0
 		Toggle.BorderSizePixel = 0
 		Toggle.FontFace = UIPallet.Font
-		Toggle.Size = UDim2.new(1, 0, 0, API.Type == "SettingsPane" and 42 or 30)
+		Toggle.Size = UDim2.new(1, 0, 0, Compact and 30 or (API.Type == "SettingsPane" and 42 or 30))
 		Toggle.Text = ""
-		Interface.Label(Toggle, "Title", Props.Name, API.Type == "SettingsPane" and 16 or 14,
-		    UDim2.fromOffset(API.Type == "SettingsPane" and 18 or 12, 0), UDim2.new(1, -54, 1, 0), UIPallet.Text)
+		local Title = Interface.Label(Toggle, "Title", Props.Name, Compact and 12 or (API.Type == "SettingsPane" and 16 or 14),
+		    UDim2.fromOffset(API.Type == "SettingsPane" and 18 or 12, 0), UDim2.new(1, Compact and -42 or -54, 1, 0), Compact and CakewareColors.Primary or UIPallet.Text)
+		Title.TextYAlignment = Enum.TextYAlignment.Center
 		Toggle.TextColor3 = Color.Dark(UIPallet.Text, 0.16)
 		Toggle.TextSize = API.Type == "SettingsPane" and 16 or 14
 		Toggle.TextXAlignment = Enum.TextXAlignment.Left
@@ -15596,16 +16560,16 @@ Components = {
 		local Holder: Frame = Instance.new("Frame")
 		Holder.BackgroundColor3 = Color.Light(UIPallet.Main, 0.14)
 		Holder.Name = "Holder"
-		Holder.Position = UDim2.new(1, -32, 0.5, -6)
-		Holder.Size = UDim2.fromOffset(22, 12)
+		Holder.Position = Compact and UDim2.new(1, -30, 0.5, -10) or UDim2.new(1, -32, 0.5, -6)
+		Holder.Size = Compact and UDim2.fromOffset(20, 20) or UDim2.fromOffset(22, 12)
 		Holder.Parent = Toggle
-		AddCorner(Holder, UDim.new(1, 0))
+		AddCorner(Holder, Compact and UDim.new(0, 5) or UDim.new(1, 0))
 		local Knob: Frame = Instance.new("Frame")
-		Knob.BackgroundColor3 = UIPallet.Main
+		Knob.BackgroundColor3 = Compact and Color3.fromRGB(35, 35, 42) or Color3.fromRGB(174, 174, 182)
 		Knob.Position = UDim2.fromOffset(2, 2)
-		Knob.Size = UDim2.fromOffset(8, 8)
+		Knob.Size = Compact and UDim2.fromOffset(16, 16) or UDim2.fromOffset(8, 8)
 		Knob.Parent = Holder
-		AddCorner(Knob, UDim.new(1, 0))
+		AddCorner(Knob, Compact and UDim.new(0, 4) or UDim.new(1, 0))
 		Props.Function = Props.Function or function() end
 		
 		function Component:Color(Hue: number, Sat: number, Val: number, IsRainbow: boolean)
@@ -15651,9 +16615,17 @@ Components = {
 		        BackgroundColor3 = self.Enabled and (IsRainbow and Color3.fromHSV(cakeware:Color((cakeware.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)) or (IsHover and Color.Light(UIPallet.Main, 0.37) or Color.Light(UIPallet.Main, 0.14))
 		    })
 		
-		    Tween:Tween(Knob, UIPallet.Tween, {
-		        Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2)
-		    })
+		    if Compact then
+		        Tween:Tween(Knob, UIPallet.Spring, {
+		            Position = UDim2.fromOffset(2, 2),
+		            BackgroundColor3 = self.Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(35, 35, 42)
+		        })
+		    else
+		        Tween:Tween(Knob, UIPallet.Spring, {
+		            Position = UDim2.fromOffset(self.Enabled and 12 or 2, 2),
+		            BackgroundColor3 = self.Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(174, 174, 182)
+		        })
+		    end
 		
 		    cakeware:QueueSave()
 		    Props.Function(self.Enabled)
