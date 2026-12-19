@@ -9548,10 +9548,8 @@ Components = {
 		local GridLayout = Instance.new("UIGridLayout")
 		GridLayout.CellPadding = UDim2.fromOffset(4, 4)
 		GridLayout.CellSize = UDim2.new(0.5, -6, 0, 50)
-		GridLayout.Enabled = false
 		GridLayout.FillDirectionMaxCells = 2
 		GridLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		GridLayout.Parent = ListScroll
 		local ListPadding = Instance.new("UIPadding")
 		ListPadding.PaddingBottom = UDim.new(0, 4)
 		ListPadding.PaddingLeft = UDim.new(0, 4)
@@ -9786,8 +9784,13 @@ Components = {
 
 		local function SetViewMode(Mode: string)
 			ViewMode = Mode
-			ListLayout.Enabled = Mode == "List"
-			GridLayout.Enabled = Mode == "Grid"
+			if Mode == "List" then
+				ListLayout.Parent = ListScroll
+				GridLayout.Parent = nil
+			else
+				ListLayout.Parent = nil
+				GridLayout.Parent = ListScroll
+			end
 			PaintMode(ListButton, Mode == "List")
 			PaintMode(GridButton, Mode == "Grid")
 			for _, Row: any in Rows do
