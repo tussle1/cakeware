@@ -4279,7 +4279,7 @@ Run(function()
 	RangeWindow = Reach:CreateTwoSlider({
 	    Name = "Range window",
 	    Min = 8,
-	    Max = 36,
+	    Max = 48,
 	    Default = {8, 14},
 	    Suffix = function(Val: number)
 	        return (Val / 2) .. " studs"
@@ -4325,7 +4325,7 @@ Run(function()
 	SwordRange = Reach:CreateSlider({
 	    Name = "Sword Range",
 	    Min = 1,
-	    Max = 18,
+	    Max = 24,
 	    Decimal = 5,
 	    Darker = true,
 	    Suffix = function(Val: number)
