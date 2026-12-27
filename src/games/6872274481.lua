@@ -3589,7 +3589,7 @@ Run(function()
 	local AutoClicker
 	local CPS
 	local ClickDelay
-	local ClickHook
+	local BuildOnly
 	local Place
 	local Wool
 	local BlockCPS = {}
@@ -3628,16 +3628,29 @@ Run(function()
 	    return typeof(Stamp) == "number" and Stamp or 0
 	end
 	
+	local function GetClickInterval(): number
+	    if Store.hand.toolType == "block" then
+	        return math.max(ClickDelay:GetRandomValue() / 1000, 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12))
+	    end
+	    return 1 / CPS:GetRandomValue()
+	end
+	
 	local function AutoClick(Held: InputObject?)
+	    if BuildOnly.Enabled and Store.hand.toolType ~= "block" then
+	        return
+	    end
 	    if Thread then
 	        task.cancel(Thread)
 	    end
 	
-	    local Interval: number = Store.hand.toolType == "block" and math.max(1 / BlockCPS:GetRandomValue(), 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12)) or 1 / CPS:GetRandomValue()
+	    local Interval: number = GetClickInterval()
 	    Thread = task.delay(canDebug and Interval or 0.05, function()
 	        local First: boolean = true
 	        repeat
 	            if not IsHeld(Held) then
+	                break
+	            end
+	            if BuildOnly.Enabled and Store.hand.toolType ~= "block" then
 	                break
 	            end
 	
@@ -3669,7 +3682,7 @@ Run(function()
 	                end
 	            end
 	
-	            task.wait(Store.hand.toolType == "block" and math.max(1 / BlockCPS:GetRandomValue(), 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12)) or 1 / CPS:GetRandomValue())
+	            task.wait(GetClickInterval())
 	        until not AutoClicker.Enabled
 	    end)
 	end
@@ -3737,6 +3750,19 @@ Run(function()
 	    Max = 20,
 	    DefaultMin = 7,
 	    DefaultMax = 7
+	})
+	BuildOnly = AutoClicker:CreateToggle({
+	    Name = "Building only",
+	    Tooltip = "Only places blocks while holding the build input.",
+	    Default = true
+	})
+	ClickDelay = AutoClicker:CreateTwoSlider({
+	    Name = "Build delay (ms)",
+	    Min = 50,
+	    Max = 1000,
+	    DefaultMin = 100,
+	    DefaultMax = 100,
+	    Darker = true
 	})
 	Place = AutoClicker:CreateToggle({
 	    Name = "Place Blocks",
