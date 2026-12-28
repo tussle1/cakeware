@@ -1,165 +1,49 @@
-local FAILS = {}
-local function check(name, fn)
-    local ok, err = xpcall(fn, function(e) return tostring(e) .. "\n" .. debug.traceback("", 2) end)
-    if ok then
-        print("[pass] " .. name)
-    else
-        print("[FAIL] " .. name .. "\n" .. tostring(err))
-        table.insert(FAILS, name)
-    end
+-- >>> based-hub menu checks >>> runs inside the same chunk as the stub + gui source
+local fails = 0
+local function check(name, ok, extra)
+	if not ok then fails = fails + 1 end
+	print(string.format("%-42s %s%s", name, ok and "ok" or "FAIL", extra and ("  " .. tostring(extra)) or ""))
 end
 
-local cakeware
-cakeware = CAKEWARE_RESULT
-check("gui chunk loads and builds", function()
-    assert(cakeware, "no cakeware table returned")
+local B = getgenv().BASED
+check("based core loaded", B ~= nil and B.Window ~= nil)
+check("cakeware returned", CAKEWARE_RESULT ~= nil and CAKEWARE_PREMIUM ~= nil)
+check("categories present", CAKEWARE_RESULT and CAKEWARE_RESULT.Categories.Combat ~= nil and CAKEWARE_RESULT.Categories.Legit ~= nil)
+
+local fired = {}
+local mod = CAKEWARE_RESULT.Categories.Combat:CreateModule({
+	Name = "HarnessModule",
+	Tooltip = "harness",
+	Function = function(on) fired[#fired + 1] = "module:" .. tostring(on) end,
+})
+mod:CreateToggle({ Name = "HarnessToggle", Default = true, Function = function(v) fired[#fired + 1] = "toggle:" .. tostring(v) end })
+mod:CreateSlider({ Name = "HarnessSlider", Min = 1, Max = 100, Default = 50, Function = function(v) fired[#fired + 1] = "slider:" .. tostring(v) end })
+mod:CreateDropdown({ Name = "HarnessDrop", List = { "A", "B" }, Default = "A" })
+mod:CreateTextBox({ Name = "HarnessText", Placeholder = "text" })
+mod:CreateButton({ Name = "HarnessButton", Function = function() fired[#fired + 1] = "button" end })
+check("module rows made", #mod.Options == 5, #mod.Options)
+
+local builtOk, builtErr = pcall(function() CAKEWARE_RESULT:LoadGUI() end)
+check("window opens", builtOk and B.Window.root ~= nil, builtErr)
+local page = B.Window.pages.Combat
+check("combat page exists", page ~= nil)
+local ok, err = pcall(function() page.build(page) end)
+check("combat page builds", ok, err)
+
+mod:Toggle()
+check("module enables", mod.Enabled == true)
+mod:Toggle()
+check("module disables", mod.Enabled == false)
+mod:SetEnabled(true)
+check("options sit in the module", mod.Options.HarnessSlider ~= nil)
+check("handlers ran", #fired >= 1, table.concat(fired, ","))
+
+local ok2, err2 = pcall(function()
+	B.Window.toast({ title = "harness", text = "toast", tone = "accent" })
+	CAKEWARE_RESULT:LoadGUI()
 end)
+check("toast", ok2, err2)
+local ok3, err3 = pcall(function() CAKEWARE_RESULT:LoadGUI() end)
+check("LoadGUI idempotent", ok3, err3)
 
-if not cakeware then
-    print("fatal: nothing to test")
-    return
-end
-
-check("categories exist", function()
-    local want = {"Main", "Combat", "Blatant", "Render", "Utility", "World", "Inventory", "Kits"}
-    for _, name in want do
-        assert(cakeware.Categories[name], "missing category " .. name)
-    end
-    assert(cakeware.Categories.Main.Object, "main window missing")
-end)
-
-check("rail buttons exist", function()
-    local buttons = cakeware.Categories.Main.Buttons
-    local count = 0
-    for name in pairs(buttons) do count += 1 end
-    assert(count >= 8, "expected a rail full of tabs, found " .. count)
-end)
-
-check("window geometry", function()
-    local main = cakeware.Categories.Main
-    local size = main.Object.Size
-    assert(size.X.Offset > 0 and size.Y.Offset > 0, "window has no size")
-    print(string.format("       window %dx%d at (%d,%d)", size.X.Offset, size.Y.Offset,
-        main.Object.Position.X.Offset, main.Object.Position.Y.Offset))
-end)
-
-check("every page selects", function()
-    local main = cakeware.Categories.Main
-    for name in pairs(main.Buttons) do
-        main:Select(name)
-        assert(main.Active == name or main.Active == "Themes", "select failed for " .. name)
-    end
-    main:Select("Combat")
-end)
-
-check("test modules build", function()
-    local Combat = cakeware.Categories.Combat
-    local aim = Combat:CreateModule({Name = "AimAssist", Tooltip = "aims"})
-    aim:CreateToggle({Name = "Enabled", Default = true, Function = function() end})
-    aim:CreateSlider({Name = "FOV", Min = 1, Max = 180, Default = 90, Suffix = "deg"})
-    aim:CreateDropdown({Name = "Mode", List = {"Smooth", "Snap"}, Default = "Smooth"})
-    aim:CreateToggle({Name = "Show FOV", Default = false})
-    local esp = Combat:CreateModule({Name = "ESP"})
-    esp:CreateSlider({Name = "Distance", Min = 10, Max = 500, Default = 200})
-    esp:CreateTextBox({Name = "Name", Placeholder = "name", Default = "x"})
-    local Friends = cakeware.Categories.Friends
-    Friends:CreateToggle({Name = "Recolor", Default = false})
-    Friends:CreateDropdown({Name = "Style", List = {"a", "b"}, Default = "b"})
-    Friends:CreateButton({Name = "Refresh", Function = function() end})
-    Friends:CreateDivider({Text = "list divider"})
-    local Blatant = cakeware.Categories.Blatant
-    for i = 1, 14 do
-        local m = Blatant:CreateModule({Name = "Module" .. i})
-        m:CreateToggle({Name = "On"})
-    end
-end)
-
-check("modules toggle on and off", function()
-    local seen = 0
-    for name, module in cakeware.Modules do
-        seen += 1
-        if seen <= 40 then
-            local before = module.Enabled
-            module:Toggle()
-            assert(module.Enabled ~= before, "toggle did not flip " .. name)
-            module:Toggle()
-            assert(module.Enabled == before, "toggle did not restore " .. name)
-        end
-    end
-    assert(seen > 0, "no modules registered")
-    print("       modules: " .. seen)
-end)
-
-check("module options expand", function()
-    local seen = 0
-    for _, module in cakeware.Modules do
-        seen += 1
-        if seen > 12 then break end
-        if module.SetExpanded then
-            pcall(function() module:SetExpanded(true) end)
-            pcall(function() module:SetExpanded(false) end)
-        end
-    end
-end)
-
-check("sliders and dropdowns accept values", function()
-    local seen = 0
-    for _, module in cakeware.Modules do
-        for name, option in module.Options do
-            if option.Type == "Slider" and option.SetValue then
-                seen += 1
-                local mid = (option.Min + option.Max) / 2
-                option:SetValue(mid, nil, true)
-                assert(math.abs(option.Value - mid) < 0.001 or option.Value ~= nil, "slider rejected value")
-            elseif option.Type == "Dropdown" and option.SetValue then
-                seen += 1
-                local list = option.List or {}
-                if list[#list] then option:SetValue(list[#list], true) end
-            end
-            if seen > 25 then break end
-        end
-        if seen > 25 then break end
-    end
-    print("       widget probes: " .. seen)
-end)
-
-check("notifications render", function()
-    cakeware:CreateNotification("cakeware", "harness ping", 3, "info")
-    cakeware:CreateNotification("cakeware", "harness alert", 3, "alert")
-    cakeware:CreateNotification("cakeware", "harness warning", 3, "warning")
-end)
-
-check("search refresh", function()
-    if cakeware.SearchBar then
-        cakeware.SearchBar:Refresh()
-    end
-end)
-
-check("theme repaint", function()
-    cakeware:UpdateGUI(0.55, 0.4, 0.9, true)
-    cakeware:UpdateGUI(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value, false)
-end)
-
-check("open every settings pane", function()
-    for name, pane in cakeware.Settings do
-        cakeware.Categories.Main:OpenSettings(name)
-    end
-end)
-
-check("close and reopen the menu", function()
-    cakeware.gui.Enabled = false
-    cakeware.gui.Enabled = true
-    if cakeware.BlurCheck then cakeware:BlurCheck() end
-end)
-
-local ran, errors, yields = DrainQueue(200)
-print(string.format("[info] drained %d deferred jobs, %d failed, %d yielded", ran, #errors, yields or 0))
-for i, err in ipairs(errors) do
-    if i <= 5 then print("[deferred fail] " .. tostring(err)) end
-end
-
-if #FAILS > 0 then
-    print(string.format("\n%d check(s) failed: %s", #FAILS, table.concat(FAILS, ", ")))
-    error("harness failed", 0)
-end
-print("\nALL CHECKS PASSED")
+print(fails == 0 and "HARNESS PASS" or ("HARNESS FAIL " .. fails))

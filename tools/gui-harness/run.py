@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Headless smoke test for the cakeware menu.
 
-Builds `src/guis/new.lua` against a Roblox stub (tools/gui-harness/roblox-stub.lua),
+Builds `src/guis/based.lua` against a Roblox stub (tools/gui-harness/roblox-stub.lua),
 then drives it: every rail tab, module toggles, sliders, dropdowns, notifications,
 settings panes. Any runtime error in the GUI fails the run.
 
@@ -20,8 +20,9 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HARNESS = ROOT / "tools" / "gui-harness"
-GUI = ROOT / "src" / "guis" / "new.lua"
+GUI = ROOT / "src" / "guis" / "based.lua"
 REQUIRED = "return cakeware, RunPremium"
+HUB = ROOT / "src" / "based" / "hub.lua"
 
 
 def luau_binary() -> str:
@@ -41,7 +42,12 @@ def main() -> int:
         sys.exit(f"{GUI} no longer ends with `{REQUIRED}`; update run.py")
 
     # the stub + the gui + the checks share one chunk so they share one global env
+    hub = HUB.read_text()
+    if "]==]" in hub or "]==]" in source:
+        sys.exit("long-string delimiter clash; bump the [==[ level in run.py")
     tail = (
+        "\nlocal GENV = {}\ngetgenv = function() return GENV end\n"
+        'FS["cakeware/based/hub.lua"] = [==[\n' + hub + "\n]==]\n"
         "\n-- >>> gui source >>>\n"
         + source.replace(REQUIRED, "CAKEWARE_RESULT, CAKEWARE_PREMIUM = cakeware, RunPremium")
         + "\n-- <<< gui source <<<\n"

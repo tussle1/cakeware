@@ -165,9 +165,9 @@ local function FinishLoading()
 end
 
 if not isfile(`{Directory}/profiles/gui.txt`) then
-    writefile(`{Directory}/profiles/gui.txt`, "new")
+    writefile(`{Directory}/profiles/gui.txt`, "based")
 end
-local Gui: string = "new"
+local Gui: string = "based"
 
 if not isfolder(`{Directory}/assets/{Gui}`) then
     makefolder(`{Directory}/assets/{Gui}`)
