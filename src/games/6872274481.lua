@@ -11680,6 +11680,179 @@ Run(function()
 end)
 
 Run(function()
+	local DecalCrosshair
+	local Texture
+	local Size
+	local Opacity
+	local Distance
+	local Rotation
+	local HideCursor
+	local Color
+
+	local Folder = Instance.new("Folder")
+	Folder.Name = "cakeware_crosshair"
+
+	local Part = Instance.new("Part")
+	Part.Name = "Crosshair"
+	Part.Anchored = true
+	Part.CanCollide = false
+	Part.CanQuery = false
+	Part.CanTouch = false
+	Part.CastShadow = false
+	Part.Locked = true
+	Part.Massless = true
+	Part.Material = Enum.Material.SmoothPlastic
+	Part.Size = Vector3.new(1, 1, 0.001)
+	Part.Transparency = 1
+
+	local Decal = Instance.new("Decal")
+	Decal.Name = "Crosshair"
+	Decal.Face = Enum.NormalId.Front
+	Decal.Parent = Part
+	Part.Parent = Folder
+
+	local Hue, Sat, Val = 0, 0, 1
+	local Connection: RBXScriptConnection?
+	local Default: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/crosshair_custom.png`)
+
+	local function TextureId(): string
+	    local Value: string = (Texture and Texture.Value or ""):gsub("%s", "")
+	    if Value == "" then
+	        return Default
+	    end
+	    if tonumber(Value) then
+	        return `rbxassetid://{Value}`
+	    end
+	    return Value
+	end
+
+	local function Paint()
+	    Decal.Color3 = Color3.fromHSV(Hue, Sat, Val)
+	    Decal.Transparency = Opacity and Opacity.Value or 0
+	end
+
+	-- the decal lives in the world a fixed distance ahead of the camera, sized so
+	-- it always covers the same number of pixels no matter the field of view
+	local function Place()
+	    local Camera = workspace.CurrentCamera
+	    if not Camera or not Folder.Parent then
+	        return
+	    end
+
+	    local Viewport: Vector2 = Camera.ViewportSize
+	    if Viewport.Y <= 0 then
+	        return
+	    end
+
+	    local Gap: number = Distance and Distance.Value or 0.4
+	    local Pixels: number = Size and Size.Value or 14
+	    local Studs: number = 2 * Gap * math.tan(math.rad(Camera.FieldOfView) / 2) / Viewport.Y * Pixels
+	    Studs = math.clamp(Studs, 0.01, 64)
+
+	    Part.Size = Vector3.new(Studs, Studs, 0.001)
+	    Part.CFrame = Camera.CFrame
+	        * CFrame.new(0, 0, -Gap)
+	        * CFrame.Angles(0, math.pi, 0)
+	        * CFrame.Angles(0, 0, math.rad(Rotation and Rotation.Value or 0))
+	end
+
+	DecalCrosshair = cakeware.Categories.Render:CreateModule({
+	    Name = "DecalCrosshair",
+	    Function = function(Callback: boolean)
+	        if Callback then
+	            Decal.Texture = TextureId()
+	            Paint()
+
+	            if Decal.Texture == "" then
+	                cakeware:CreateNotification("crosshair", "no decal loaded, paste an image id in the settings", 6, "alert")
+	            end
+
+	            if HideCursor.Enabled then
+	                UserInputService.MouseIconEnabled = false
+	            end
+
+	            Folder.Parent = workspace
+	            Connection = RunService.RenderStepped:Connect(Place)
+	            Place()
+	        else
+	            if Connection then
+	                Connection:Disconnect()
+	                Connection = nil
+	            end
+
+	            Folder.Parent = nil
+	            UserInputService.MouseIconEnabled = true
+	        end
+	    end,
+	    Tooltip = "Draws a crosshair of your own in the world with a decal, so any decal or image id works, including the bundled one"
+	})
+
+	Texture = DecalCrosshair:CreateTextBox({
+	    Name = "Decal",
+	    Placeholder = "decal or image id",
+	    Function = function(Enter: boolean)
+	        if DecalCrosshair.Enabled then
+	            Decal.Texture = TextureId()
+	        end
+	    end,
+	    Tooltip = "A decal/image id or a full rbxassetid link, empty uses the crosshair that ships with cakeware"
+	})
+	Size = DecalCrosshair:CreateSlider({
+	    Name = "Size",
+	    Min = 2,
+	    Max = 96,
+	    Default = 14,
+	    Suffix = "px",
+	    Tooltip = "On-screen size in pixels, it stays the same at any field of view"
+	})
+	Opacity = DecalCrosshair:CreateSlider({
+	    Name = "Opacity",
+	    Min = 0,
+	    Max = 1,
+	    Decimal = 100,
+	    Default = 1,
+	    Function = function()
+	        if DecalCrosshair.Enabled then
+	            Paint()
+	        end
+	    end
+	})
+	Distance = DecalCrosshair:CreateSlider({
+	    Name = "Distance",
+	    Min = 0.25,
+	    Max = 4,
+	    Decimal = 100,
+	    Default = 1,
+	    Suffix = "studs",
+	    Tooltip = "How far ahead of the camera the decal sits, closer survives tight corners better"
+	})
+	Rotation = DecalCrosshair:CreateSlider({
+	    Name = "Rotation",
+	    Min = -180,
+	    Max = 180,
+	    Default = 0,
+	    Suffix = "degrees"
+	})
+	Color = DecalCrosshair:CreateColorSlider({
+	    Name = "Color",
+	    DefaultHue = 0,
+	    DefaultSat = 0,
+	    DefaultValue = 1,
+	    Function = function(H: number, S: number, V: number)
+	        Hue, Sat, Val = H, S, V
+	        if DecalCrosshair.Enabled then
+	            Paint()
+	        end
+	    end
+	})
+	HideCursor = DecalCrosshair:CreateToggle({
+	    Name = "Hide cursor",
+	    Default = false,
+	    Tooltip = "Hides the desktop mouse cursor while the crosshair is on"
+	})
+end)
+
+Run(function()
 	local FPSBooster
 	local Cosmetics
 	local Accessories
