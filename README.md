@@ -38,11 +38,15 @@ the API games call (`CreateModule`, `CreateToggle`, `CreateSlider`,
 `CreateDropdown`, `CreateColorSlider`, `CreateTextBox`, `CreateTextList`,
 `CreateTargets`, `CreateNotification`, `LoadGUI`, `Uninject`) did not change.
 
-`cakeware-full.lua` carries the same menu as a base64 entry; refresh it after
-touching the file:
+`cakeware-full.lua` is built from `src/`: every file goes in as a high-compression
+lz4 block behind one base64 payload, so the single-file build stays ~4 MB instead
+of ~11 MB, and a normal launch inflates nothing unless a file actually changed.
+rebuild it after touching anything in `src/`:
 
 ```sh
-python3 tools/bundle_gui.py
+pip install lz4          # build-time only
+python3 tools/pack/bundle.py
+python3 tools/pack/bundle.py --check   # fails if the committed bundle is stale
 ```
 
 ### smoke test
