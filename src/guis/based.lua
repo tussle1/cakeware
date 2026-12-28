@@ -12,6 +12,7 @@
 --   cakeware:CreateNotification(title, text)          -> Window.toast
 --   cakeware:Save() / :Load()                         -> B.Config
 local License = ... or {}
+local RunService = game:GetService("RunService")
 
 local Run = function(Callback: () -> ())
     local Success, Error = pcall(Callback)
@@ -52,6 +53,97 @@ pcall(function()
 end)
 
 -- ---------------------------------------------------------------------------
+-- the runtime half of the old menu
+--
+-- tween, colour helpers, text measuring, the palette and asset lookup all live in
+-- libraries/runtime.lua now; src/games/*.lua reads them off cakeware.Libraries
+-- ---------------------------------------------------------------------------
+do
+    local path = `{Directory}/libraries/runtime.lua`
+    if isfile(path) then
+        local Chunk, CompileError = loadstring(readfile(path), "runtime")
+        if Chunk then
+            local Ok, Error = pcall(Chunk, cakeware)
+            if not Ok then
+                warn(`[cakeware] runtime.lua failed: {Error}`)
+            end
+        else
+            warn(`[cakeware] runtime.lua did not compile: {CompileError}`)
+        end
+    else
+        warn("[cakeware] libraries/runtime.lua is missing, re-run the loader")
+    end
+end
+
+-- bits of the old menu that a few feature files still poke at
+cakeware.Components = cakeware.Components or {}
+cakeware.PaintFavorites = cakeware.PaintFavorites or function() end
+cakeware.PublicProfiles = cakeware.PublicProfiles or { Window = { Position = UDim2.new(), Visible = false } }
+
+-- categories hand out an Update signal the feature files connect to
+local function NewSignal()
+    local Handlers = {}
+    local Event = {}
+    function Event:Connect(Callback: (...any) -> ())
+        table.insert(Handlers, Callback)
+        local Connection = {}
+        function Connection:Disconnect()
+            local At = table.find(Handlers, Callback)
+            if At then
+                table.remove(Handlers, At)
+            end
+        end
+        return Connection
+    end
+    function Event:Once(Callback)
+        local Connection
+        Connection = self:Connect(function(...)
+            Connection:Disconnect()
+            Callback(...)
+        end)
+        return Connection
+    end
+    function Event:Fire(...)
+        local Args = table.pack(...)
+        for _, Callback in table.clone(Handlers) do
+            Run(function()
+                Callback(table.unpack(Args, 1, Args.n))
+            end)
+        end
+    end
+    return Event
+end
+
+-- the target info panel the feature files hang stats on
+cakeware.Libraries = cakeware.Libraries or {}
+cakeware.Libraries = cakeware.Libraries
+do
+    local TargetInfo = {
+        LastTarget = nil,
+        Object = nil,
+        Stats = {},
+        TargetChanged = NewSignal(),
+        Targets = {},
+    }
+
+    function TargetInfo:CreateStat(Properties2: any)
+        local Stat = { Enabled = Properties2.Default == true, Name = Properties2.Name, Properties2 = Properties2 }
+        table.insert(self.Stats, Stat)
+        self.Stats[Properties2.Name] = Stat
+        return Stat
+    end
+    function TargetInfo:SetStat(Name: string, Value: any)
+        local Stat = self.Stats[Name]
+        if Stat then
+            Stat.Enabled = Value
+        end
+    end
+    function TargetInfo:Update() end
+    function TargetInfo:Clear() end
+    cakeware.Libraries.targetinfo = TargetInfo
+end
+
+-- ---------------------------------------------------------------------------
 -- their core
 -- ---------------------------------------------------------------------------
 local B
@@ -73,9 +165,53 @@ do
     end
 end
 
+-- ---------------------------------------------------------------------------
+-- the overlay screengui the old menu handed out
+--
+-- feature files parent their own ESP frames to cakeware.gui, put windows under
+-- cakeware.gui.ScaledGui and read ClickGui.Visible / AbsoluteSize to know whether
+-- the menu is up, so the shape has to survive
+-- ---------------------------------------------------------------------------
+do
+    local gui = B.screen(9999998, "cakeware")
+    cakeware.gui = gui
+
+    local Scaled = Instance.new("Frame")
+    Scaled.Name = "ScaledGui"
+    Scaled.BackgroundTransparency = 1
+    Scaled.Size = UDim2.fromScale(1, 1)
+    Scaled.Parent = gui
+
+    local Click = Instance.new("Frame")
+    Click.Name = "ClickGui"
+    Click.BackgroundTransparency = 1
+    Click.BorderSizePixel = 0
+    Click.Size = UDim2.fromScale(1, 1)
+    Click.Visible = false
+    Click.Parent = Scaled
+
+    -- mirrors the BASED window: games read this to know whether to swallow their keys
+    RunService.RenderStepped:Connect(function()
+        local Open = B.Window.open == true
+        if Click.Visible ~= Open then
+            Click.Visible = Open
+        end
+    end)
+end
+
 local Window, Config, UI, Motion = B.Window, B.Config, B.UI, B.Motion
 local PAGE_ICON = {
+    Main = "home",
     Combat = "swords",
+    Utility = "wrench",
+    World = "globe",
+    Kits = "package",
+    Friends = "users",
+    Targets = "crosshair",
+    Minigames = "gamepad-2",
+    Profiles = "save",
+    Favorites = "star",
+    Assistant = "bot",
     Blatant = "zap",
     Render = "eye",
     Inventory = "box",
@@ -225,7 +361,6 @@ CategoryMethods.__index = CategoryMethods
 function CategoryMethods:CreateModule(Properties: any)
     local Module = {
         Category = self,
-        Children = {},
         Enabled = false,
         Index = #self.Modules + 1,
         Name = Properties.Name or "Module",
@@ -233,7 +368,16 @@ function CategoryMethods:CreateModule(Properties: any)
         Properties = Properties,
     }
 
+    -- feature files treat Module.Children as the frame their own ESP rows live in
+    local Children = Instance.new("Frame")
+    Children.Name = Module.Name
+    Children.BackgroundTransparency = 1
+    Children.Size = UDim2.fromScale(1, 1)
+    Children.Parent = cakeware.gui and cakeware.gui.ScaledGui or nil
+    Module.Children = Children
+
     local EnabledId = NextId(Module.Name .. "_enabled")
+    Config.define(EnabledId, Properties.Default == true)
 
     -- the enabled row is the card's first row, options land under it
     OnRow(self.Name, Module.Name, Properties.Tooltip, function(Section)
@@ -283,18 +427,29 @@ function CategoryMethods:CreateModule(Properties: any)
     -- a row inside the module's card: queue the control, wire its flag
     local function Row(Kind: string, Properties2: any, Translate: ((any) -> any)?)
         local id = NextId(Module.Name .. "_" .. (Properties2.Name or Kind))
+        -- the row's gui object only exists once the page opens; feature files read
+        -- .Object early (adding children, setting Visible), so hand them a stand-in
+        local Stand = Instance.new("Frame")
+        Stand.Name = Properties2.Name or Kind
+        Stand.BackgroundTransparency = 1
+        Stand.Size = UDim2.fromOffset(0, 0)
+        Stand.Parent = Module.Children
+
         local Control = {
             Enabled = false,
             Hue = 0.5,
             ListEnabled = Properties2.Default or {},
             Name = Properties2.Name or Kind,
-            Object = nil,
+            Object = Stand,
             Properties = Properties2,
             Sat = 0.3,
             Value = Properties2.Default,
         }
 
         local Function2 = Properties2.Function
+        if Properties2.Default ~= nil then
+            Config.define(id, Properties2.Default)
+        end
         Config.on(id, function(Value: any)
             if Translate then
                 Value = Translate(Value)
@@ -313,7 +468,7 @@ function CategoryMethods:CreateModule(Properties: any)
                     Function2(Value, Control)
                 end)
             end
-        end)
+        end, Properties2.Default ~= nil)
 
         function Control:SetValue(Value: any)
             Config.set(id, Value)
@@ -342,7 +497,7 @@ function CategoryMethods:CreateModule(Properties: any)
             }
             local Method = Section[Kind]
             if Method then
-                Control.Object = Method(Section, Spec)
+                Control.Control = Method(Section, Spec)
             end
         end)
 
@@ -352,6 +507,122 @@ function CategoryMethods:CreateModule(Properties: any)
     function Module:CreateToggle(Properties2: any) return Row("toggle", Properties2) end
     function Module:CreateSlider(Properties2: any) return Row("slider", Properties2) end
     function Module:CreateDropdown(Properties2: any) return Row("dropdown", Properties2) end
+    function Module:CreateTwoSlider(Properties2: any)
+        local Control = {
+            Max = Properties2.DefaultMax or Properties2.Max or 1,
+            Min = Properties2.DefaultMin or Properties2.Min or 0,
+            Name = Properties2.Name or "range",
+            Properties = Properties2,
+        }
+
+        local LowId = NextId(Module.Name .. "_" .. Control.Name .. "_min")
+        local HighId = NextId(Module.Name .. "_" .. Control.Name .. "_max")
+        Config.define(LowId, Control.Min)
+        Config.define(HighId, Control.Max)
+        Config.on(LowId, function(Value: any)
+            Control.Min = Value
+            if Properties2.Function then
+                Run(function()
+                    Properties2.Function(Control.Min, Control.Max, Control)
+                end)
+            end
+        end, true)
+        Config.on(HighId, function(Value: any)
+            Control.Max = Value
+            if Properties2.Function then
+                Run(function()
+                    Properties2.Function(Control.Min, Control.Max, Control)
+                end)
+            end
+        end, true)
+
+        function Control:GetRandomValue()
+            local Low, High = math.min(self.Min, self.Max), math.max(self.Min, self.Max)
+            if Low == High then
+                return Low
+            end
+            return math.random() * (High - Low) + Low
+        end
+        function Control:SetValue(Low: number, High: number)
+            Config.set(LowId, Low)
+            Config.set(HighId, High)
+        end
+
+        OnRow(self.Name, Module.Name, nil, function(Section)
+            Control.Object = Section:slider({
+                id = LowId,
+                label = `{Properties2.Name} min`,
+                min = Properties2.Min,
+                max = Properties2.Max,
+                step = Properties2.Decimal or 1,
+                default = Control.Min,
+            })
+            Section:slider({
+                id = HighId,
+                label = `{Properties2.Name} max`,
+                min = Properties2.Min,
+                max = Properties2.Max,
+                step = Properties2.Decimal or 1,
+                default = Control.Max,
+            })
+        end)
+
+        return Module:AddOption(Control)
+    end
+    function Module:CreateFont(Properties2: any)
+        local Faces = {
+            "Gotham",
+            "GothamMedium",
+            "GothamBold",
+            "SourceSans",
+            "SourceSansBold",
+            "Roboto",
+            "RobotoBold",
+            "Code",
+            "Ubuntu",
+            "Arial",
+            "ArialBold",
+        }
+        local Control = Row("dropdown", {
+            Name = Properties2.Name or "Font",
+            Tooltip = Properties2.Tooltip,
+            Default = Properties2.Blacklist or "Gotham",
+            List = Faces,
+            Function = function(Value: any, Self: any)
+                local Face = Font.new(Value, Enum.FontWeight.Regular)
+                Self.Font = Face
+                if Properties2.Function then
+                    Run(function()
+                        Properties2.Function(Face)
+                    end)
+                end
+            end,
+        })
+        Control.Font = Font.new(Control.Value or "Gotham", Enum.FontWeight.Regular)
+        return Control
+    end
+    function Module:CreateBind(Properties2: any)
+        local Control = { Name = Properties2.Name or "Bind", Triggered = NewSignal(), Properties = Properties2 }
+        Control.Object = Instance.new("Frame")
+        Control.Object.Parent = self.Children
+        OnRow(self.Name, Module.Name, nil, function(Section)
+            Control.Object = Section:keybind({
+                id = NextId(Module.Name .. "_" .. Control.Name .. "_bind"),
+                label = Properties2.Name,
+                note = Properties2.Tooltip,
+                default = Properties2.Default or "None",
+            })
+        end)
+        return Module:AddOption(Control)
+    end
+    function Module:CreateStat(Properties2: any)
+        return Row("toggle", {
+            Name = Properties2.Name,
+            Tooltip = Properties2.Tooltip,
+            Default = Properties2.Default,
+            Function = Properties2.Function,
+        })
+    end
     function Module:CreateTextBox(Properties2: any) return Row("input", Properties2) end
     function Module:CreateTextList(Properties2: any) return Row("multi", Properties2) end
     function Module:CreateColorSlider(Properties2: any)
@@ -383,6 +654,8 @@ function CategoryMethods:CreateModule(Properties: any)
     end
     function Module:CreateButton(Properties2: any)
         local Control = { Name = Properties2.Name or "button", Object = nil, Properties = Properties2 }
+        Control.Object = Instance.new("Frame")
+        Control.Object.Parent = self.Children
         OnRow(self.Name, Module.Name, nil, function(Section)
             Control.Object = Section:button({
                 label = Properties2.Name,
@@ -415,11 +688,23 @@ function CategoryMethods:CreateModule(Properties: any)
 
     table.insert(self.Modules, Module)
     cakeware.Modules[Module.Name] = Module
+    if self.Update then
+        self.Update.Event:Fire()
+    end
     return Module
 end
 
 local function NewCategory(Name: string, Properties: any)
-    local Category = setmetatable({ Buttons = {}, Modules = {}, Name = Name, Properties = Properties or {} }, CategoryMethods)
+    local Category = setmetatable({
+        Buttons = {},
+        Modules = {},
+        Name = Name,
+        Properties = Properties or {},
+        Update = { Event = NewSignal() },
+    }, CategoryMethods)
+    function Category:SignalUpdate()
+        self.Update.Event:Fire()
+    end
     cakeware.Categories[Name] = Category
     EnsurePage(Name)
     return Category
@@ -430,7 +715,28 @@ function cakeware:CreateCategory(Properties: any)
     return cakeware.Categories[Name] or NewCategory(Name, Properties)
 end
 
-for _, Name in { "Combat", "Blatant", "Render", "Inventory", "Character", "Movement", "Configs", "Teams", "Settings" } do
+for _, Name in {
+    "Main",
+    "Combat",
+    "Blatant",
+    "Utility",
+    "Render",
+    "World",
+    "Kits",
+    "Inventory",
+    "Friends",
+    "Targets",
+    "Minigames",
+    "Profiles",
+    "Favorites",
+    "Assistant",
+    "Character",
+    "Movement",
+    "Configs",
+    "Teams",
+    "Settings",
+    "Overlays",
+} do
     NewCategory(Name, { Name = Name })
 end
 cakeware.Legit = NewCategory("Legit", { Name = "Legit" })
@@ -457,6 +763,7 @@ function cakeware:Load()
         Config.load(cakeware.Profile)
     end)
     cakeware.Loaded = true
+    cakeware:LoadGUI()
 end
 
 function cakeware:Uninject()
@@ -473,30 +780,65 @@ end
 cakeware.Remove = cakeware.Uninject
 
 function cakeware:LoadGUI()
-    Window.build()
     Config.define("app.scale", 100)
 
-    local UserInputService = game:GetService("UserInputService")
-    UserInputService.InputBegan:Connect(function(Input: InputObject, Processed: boolean)
-        if Processed then
+    if not Window.built then
+        local Ok, Error = pcall(Window.build)
+        if not Ok then
+            warn(`[cakeware] the menu could not be built: {Error}`)
             return
         end
-        if Input.KeyCode == Enum.KeyCode.RightShift or Input.KeyCode == Enum.KeyCode.Insert then
-            Window.toggle()
-            cakeware.ClickGuiOpen = Window.open
+    end
+
+    if not cakeware.GUIBound then
+        cakeware.GUIBound = true
+        local UserInputService = game:GetService("UserInputService")
+        UserInputService.InputBegan:Connect(function(Input: InputObject, Processed: boolean)
+            if Processed then
+                return
+            end
+            if Input.KeyCode == Enum.KeyCode.RightShift or Input.KeyCode == Enum.KeyCode.Insert then
+                Window.toggle()
+                cakeware.ClickGuiOpen = Window.open
+            end
+        end)
+    end
+
+    pcall(function()
+        if not Window.open then
+            Window.show(true, true)
         end
     end)
-
-    Window.build()
+    cakeware.ClickGuiOpen = Window.open == true
 end
 
+-- overlays were free-floating windows in the old menu; here they are modules in their
+-- own tab, so CreateToggle/Slider/... on them still work and their flags still save
 function cakeware:CreateOverlay(Properties: any)
-    local Overlay = { Properties = Properties, Object = nil, Enabled = false }
-    function Overlay:Toggle()
-        self.Enabled = not self.Enabled
+    local Name = Properties.Name or "Overlay"
+    local Overlay = cakeware.Categories.Overlays:CreateModule({
+        Default = Properties.Default,
+        Function = Properties.Function,
+        Name = Name,
+        Tooltip = Properties.Tooltip,
+    })
+    Overlay.IsOverlay = true
+    Overlay.Visible = Properties.Default == true
+    Overlay.Window = { Position = UDim2.new(), Visible = Overlay.Visible }
+
+    function Overlay:SetVisible(Value: boolean)
+        self.Visible = Value == true
+        self.Window.Visible = self.Visible
+        if self.Properties.Function then
+            Run(function()
+                self.Properties.Function(self.Visible)
+            end)
+        end
     end
     function Overlay:Remove()
         cakeware.Overlays[self] = nil
+        self.Visible = false
+        self.Window.Visible = false
     end
     cakeware.Overlays[Overlay] = true
     return Overlay
@@ -509,11 +851,7 @@ cakeware.BlurEffects = { Blur = { Size = 24, Enabled = false } }
 cakeware.guiscale = { Value = 1, Scale = 1 }
 cakeware.MovementOwner = nil
 cakeware.Libraries = cakeware.Libraries or {}
-cakeware.Save = cakeware.Save
-cakeware.Load = cakeware.Load
-cakeware.YieldBuild = function(Callback: () -> ())
-    return Callback()
-end
+-- Save/Load/YieldBuild are finished by libraries/runtime.lua
 
 local function RunPremium(Source: string)
     local Chunk = loadstring(Source, "premium")

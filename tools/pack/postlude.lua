@@ -25,10 +25,10 @@ local ls = function(...)
 end
 
 if not isfile(Directory .. "/profiles/gui.txt") then
-	writefile(Directory .. "/profiles/gui.txt", "new")
+	writefile(Directory .. "/profiles/gui.txt", "based")
 end
-if not isfolder(Directory .. "/assets/new") then
-	makefolder(Directory .. "/assets/new")
+if not isfolder(Directory .. "/assets/based") then
+	makefolder(Directory .. "/assets/based")
 end
 local GuiChunk = ls(readfile(Directory .. "/guis/based.lua"), "gui")
 if not GuiChunk then
