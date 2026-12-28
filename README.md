@@ -21,22 +21,42 @@ the old download links are gone so `cakeware-cracked-loader.lua` is off
 
 ## the menu
 
-[src/guis/new.lua](src/guis/new.lua) is one flat window: 575x450, black, a 101px
-text rail down the left and two bordered section boxes on the right. no cards, no
-glow, no drop shadows. it is laid out like juju's menu.
+[src/guis/new.lua](src/guis/new.lua) holds the whole menu: palette, chrome,
+components and the module pages, in that order.
 
-- `Juju` (top of the file, also exported as `cakeware.Juju`) holds every color,
-  the 4px radius, the 20px row height and the window size. restyle there first.
-- `Components.GUI` builds the window and the rail, `Components.GUIButton` is one
-  rail tab, `Components.Category` is the pair of section boxes on a page.
-- module rows are `Interface.CardText` / `Interface.FitCard` / `Interface.PaintCard`
-  (label left, 10px checkbox right, hover wash, accent check).
+- `UIPallet` (and `CakewareColors`) carry the window, text and accent colours plus
+  the tween info everything animates with.
+- `Components.GUI` builds the window, `Components.GUIButton` a tab,
+  `Components.Category` a page and `Components.Module` one module row.
 - elements are `Components.Toggle`, `Slider`, `Dropdown`, `TextBox`, `Button`,
   `Divider` and `Bind`.
+- module rows are painted by `Interface.CardText` / `Interface.FitCard` /
+  `Interface.PaintCard`.
 
 the API games call (`CreateModule`, `CreateToggle`, `CreateSlider`,
 `CreateDropdown`, `CreateColorSlider`, `CreateTextBox`, `CreateTextList`,
-`CreateTargets`, `CreateNotification`, `LoadGUI`, `Uninject`) did not change.
+`CreateTargets`, `CreateNotification`, `LoadGUI`, `Uninject`) is unchanged.
+
+## the based shell (in progress)
+
+`src/based/hub.lua` is the UI core vendored from
+[BasedHub](https://github.com/mrzaytoon/based-hub): kernel and signals, motion, theme
+tokens, the asset registry, the instance factory (`UI`), flags and profiles
+(`Config`), the row controls, and the window shell with its pages, sections, cards,
+toasts and palette. Sections 00-07 of their build, nothing else — no cheats, films,
+packs or sounds.
+
+It loads and builds UI headless:
+
+```sh
+python3 tools/based/load.py      # loads the core, then a page, a section and every control kind
+```
+
+The menu still runs on the stock cakeware GUI. `src/guis/based.lua` (next) is the
+adapter: `CreateCategory` becomes `Window.page`, a page's `CreateModule` becomes
+`Page:section` + `Controls.toggle`, and `CreateToggle` / `CreateSlider` /
+`CreateDropdown` / `CreateColorSlider` / `CreateTextBox` / `CreateTextList` map onto
+the matching control, so `src/games/*.lua` keeps calling the same API.
 
 `cakeware-full.lua` is built from `src/`: every file goes in as a high-compression
 lz4 block behind one base64 payload, so the single-file build stays ~4 MB instead
