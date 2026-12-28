@@ -23,8 +23,13 @@ mod:CreateTextBox({ Name = "HarnessText", Placeholder = "text" })
 mod:CreateButton({ Name = "HarnessButton", Function = function() fired[#fired + 1] = "button" end })
 check("module rows made", #mod.Options == 5, #mod.Options)
 
-local builtOk, builtErr = pcall(function() CAKEWARE_RESULT:LoadGUI() end)
-check("window opens", builtOk and B.Window.root ~= nil, builtErr)
+local loadOk, loadErr = pcall(function() CAKEWARE_RESULT:Load() end)
+check("Load builds the window", loadOk and B.Window.root ~= nil, loadErr)
+check("menu is on screen after Load", B.Window.open == true)
+
+-- a module made after Load (as every game file is) must inherit its default/saved state
+local late = CAKEWARE_RESULT.Categories.Combat:CreateModule({ Name = "LateModule", Default = true })
+check("late module picks up its default", late.Enabled == true)
 local page = B.Window.pages.Combat
 check("combat page exists", page ~= nil)
 local ok, err = pcall(function() page.build(page) end)

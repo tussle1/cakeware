@@ -71,6 +71,14 @@ UDim.__tostring = function(u) return string.format("{%g, %d}", u.Scale, u.Offset
 
 local UDim2 = {}
 UDim2.__index = UDim2
+function UDim2.__add(a, b) return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset) end
+function UDim2.__sub(a, b) return UDim2.new(a.X.Scale - b.X.Scale, a.X.Offset - b.X.Offset, a.Y.Scale - b.Y.Scale, a.Y.Offset - b.Y.Offset) end
+function UDim2.__mul(a, b)
+  if type(b) == "number" then return UDim2.new(a.X.Scale * b, a.X.Offset * b, a.Y.Scale * b, a.Y.Offset * b) end
+  if type(a) == "number" then return UDim2.new(b.X.Scale * a, b.X.Offset * a, b.Y.Scale * a, b.Y.Offset * a) end
+  return UDim2.new(a.X.Scale * b.X.Scale, a.X.Offset * b.X.Offset, a.Y.Scale * b.Y.Scale, a.Y.Offset * b.Y.Offset)
+end
+function UDim2.__tostring(v) return string.format("{%g, %d}, {%g, %d}", v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset) end
 function UDim2.new(xs, xo, ys, yo)
     return setmetatable({X = UDim.new(xs or 0, xo or 0), Y = UDim.new(ys or 0, yo or 0), _t = "UDim2"}, UDim2)
 end
@@ -523,9 +531,9 @@ Instance.new = function(className, parent)
                     old:_fire("ChildRemoved", t)
                 end
                 rawset(t, "_parent", v)
-                if v then
+                if v and type(v) == "table" and v._children then
                     table.insert(v._children, t)
-                    v:_fire("ChildAdded", t)
+                    if v._fire then v:_fire("ChildAdded", t) end
                 end
                 t:_fire("AncestryChanged", t)
                 return
@@ -986,6 +994,38 @@ Fire = function(inst, signal, ...)
 end
 print("[stub] roblox emulation ready")
 
+Region3 = { new = function(a, b)
+  local r = { CFrame = CFrame.identity or {}, Size = Vector3.new(0, 0, 0), Min = a or Vector3.zero, Max = b or Vector3.zero }
+  function r:ExpandToGrid() return r end
+  function r:FindPartsInRegion3() return {} end
+  return r
+end }
+
+warn = warn or function(...) print("[warn]", ...) end
+
+-- datatypes the feature files construct that the stub did not model yet
+RaycastParams = { new = function() return {} end }
+OverlapParams = { new = function() return {} end }
+GetTextBoundsParams = { new = function() return { Width = 0, Size = 14, Text = "" } end }
+Path2D = { new = function() return { Color = { 1, 1, 1 }, Thickness = 1, Transparency = 0, Visible = true, NumbOfPoints = 0,
+    SetColorAt = function() end, RemovePoint = function() end, Update = function() end, Destroy = function() end } end }
+Random = { new = function(seed)
+  local state = seed or 1
+  local api = {}
+  function api:NextNumber(a, b)
+    state = (state * 1103515245 + 12345) % 2147483648
+    local unit = state / 2147483648
+    if a and b then return a + unit * (b - a) end
+    return unit
+  end
+  function api:NextInteger(a, b) return math.floor(self:NextNumber(a, b + 1)) end
+  function api:Clone() return Random.new(state) end
+  return api
+end }
+Drawing = setmetatable({}, { __index = function()
+  return function() return { Remove = function() end } end
+end })
+
 -- luau CLI: bare global writes in this chunk don't reach loadstring'd chunks, so publish
 -- the factories explicitly
 do
@@ -994,11 +1034,13 @@ do
     Color3 = Color3, ColorSequence = ColorSequence, ColorSequenceKeypoint = ColorSequenceKeypoint,
     CFrame = CFrame, Enum = Enum, Font = Font, Instance = Instance, NumberRange = NumberRange,
     NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint, Ray = Ray,
-    Rect = Rect, Region3 = Region3, Signal = Signal, TweenInfo = TweenInfo, UDim = UDim,
+    Rect = Rect, Signal = Signal, TweenInfo = TweenInfo, UDim = UDim,
     UDim2 = UDim2, Vector2 = Vector2, Vector3 = Vector3, Workspace = Workspace,
-    workspace = Workspace, game = game, task = task, wait = wait, warn = warn, typeof = typeof,
+    workspace = Workspace, game = game, task = task, wait = wait, typeof = typeof,
     tick = tick, time = time, spawn = spawn, delay = delay, cloneref = cloneref,
     getgenv = getgenv, getfenv = getfenv, setfenv = setfenv,
+    RaycastParams = RaycastParams, OverlapParams = OverlapParams, Random = Random,
+    Drawing = Drawing, GetTextBoundsParams = GetTextBoundsParams, Path2D = Path2D, Region3 = Region3,
   }
   for Name, Value in Export do
     if Value ~= nil then

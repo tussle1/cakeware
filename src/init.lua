@@ -43,7 +43,7 @@ local ls = function(...)
 end
 
 if not isfile(`{Directory}/profiles/gui.txt`) then
-	writefile(`{Directory}/profiles/gui.txt`, "new")
+	writefile(`{Directory}/profiles/gui.txt`, "based")
 end
 cakeware, RunPremium = ls(readfile(`{Directory}/guis/based.lua`), "gui")(License)
 shared.cakeware = cakeware
