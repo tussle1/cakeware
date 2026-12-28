@@ -1,14 +1,3 @@
-if not game:IsLoaded() then
-	game.Loaded:Wait()
-end
-if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
-	return
-end
-shared.cakewareloading = coroutine.running()
-if shared.cakeware then
-	shared.cakeware:Uninject()
-end
-
 for _, Folder in {Directory, Directory.."/games", Directory.."/profiles", Directory.."/assets", Directory.."/libraries", Directory.."/guis"} do
 	if not isfolder(Folder) then
 		makefolder(Folder)

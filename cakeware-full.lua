@@ -1412,17 +1412,6 @@ local Files = {
 	{"version.txt", 3001076, 22, 20, "build 2026-11-15.59\010", "build 2026-11-15.59\010"},
 }
 
-if not game:IsLoaded() then
-	game.Loaded:Wait()
-end
-if shared.cakewareloading and coroutine.status(shared.cakewareloading) ~= "dead" then
-	return
-end
-shared.cakewareloading = coroutine.running()
-if shared.cakeware then
-	shared.cakeware:Uninject()
-end
-
 for _, Folder in {Directory, Directory.."/games", Directory.."/profiles", Directory.."/assets", Directory.."/libraries", Directory.."/guis"} do
 	if not isfolder(Folder) then
 		makefolder(Folder)

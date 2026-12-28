@@ -47,6 +47,7 @@ rebuild it after touching anything in `src/`:
 pip install lz4          # build-time only
 python3 tools/pack/bundle.py
 python3 tools/pack/bundle.py --check   # fails if the committed bundle is stale
+python3 tools/pack/verify.py           # runs the bundle, byte-checks every file it installs
 ```
 
 ### smoke test
