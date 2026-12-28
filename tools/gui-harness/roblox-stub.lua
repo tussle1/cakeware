@@ -266,6 +266,12 @@ local DEFAULTS = {
     AnchorPoint = function() return Vector2.zero end,
     AbsoluteSize = function() return Vector2.new(400, 200) end,
     AbsolutePosition = function() return Vector2.new(0, 0) end,
+    -- camera / viewport metrics: a fixed 1920x1080 client keeps layout math finite
+    ViewportSize = function() return Vector2.new(1920, 1080) end,
+    -- scrollers ask for these before laying a thumb out; zero-sized canvas means no bar
+    AbsoluteWindowSize = function() return Vector2.new(400, 200) end,
+    AbsoluteCanvasSize = function() return Vector2.new(400, 200) end,
+    AbsoluteContentSize = function() return Vector2.new(400, 200) end,
     CanvasSize = mkUDim2,
     CanvasPosition = function() return Vector2.zero end,
     Visible = function() return true end,
@@ -289,6 +295,11 @@ local DEFAULTS = {
     ZIndex = function() return 1 end,
     LayoutOrder = function() return 0 end,
     Rotation = function() return 0 end,
+    -- UIScale.Scale and friends: scale factors default to 1, not to a sentinel table
+    Scale = function() return 1 end,
+    Thickness = function() return 1 end,
+    BlurRadius = function() return UDim.new(0, 0) end,
+    Transparency = function() return 0 end,
     ClipsDescendants = function() return false end,
     RichText = function() return false end,
     TextWrapped = function() return false end,
@@ -902,7 +913,7 @@ ColorSequence = ColorSequence
 NumberRange = NumberRange
 TweenInfo = TweenInfo
 Font = Font
-game = game
+getfenv(0).game = game
 workspace = Workspace
 Workspace = Workspace
 Signal = Signal
@@ -974,3 +985,25 @@ Fire = function(inst, signal, ...)
     inst._signals[signal]:Fire(...)
 end
 print("[stub] roblox emulation ready")
+
+-- luau CLI: bare global writes in this chunk don't reach loadstring'd chunks, so publish
+-- the factories explicitly
+do
+  local ENV = getfenv(0)
+  local Export = {
+    Color3 = Color3, ColorSequence = ColorSequence, ColorSequenceKeypoint = ColorSequenceKeypoint,
+    CFrame = CFrame, Enum = Enum, Font = Font, Instance = Instance, NumberRange = NumberRange,
+    NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint, Ray = Ray,
+    Rect = Rect, Region3 = Region3, Signal = Signal, TweenInfo = TweenInfo, UDim = UDim,
+    UDim2 = UDim2, Vector2 = Vector2, Vector3 = Vector3, Workspace = Workspace,
+    workspace = Workspace, game = game, task = task, wait = wait, warn = warn, typeof = typeof,
+    tick = tick, time = time, spawn = spawn, delay = delay, cloneref = cloneref,
+    getgenv = getgenv, getfenv = getfenv, setfenv = setfenv,
+  }
+  for Name, Value in Export do
+    if Value ~= nil then
+      ENV[Name] = Value
+    end
+  end
+  print("[stub] exported", #Export, "globals")
+end

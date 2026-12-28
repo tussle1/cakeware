@@ -7,7 +7,7 @@ this is my fork of a roblox script for bedwars and a few other games
 if u wanna change something start in [src](src)
 
 - [scripts for each game](src/games)
-- [the main menu](src/guis/new.lua)
+- [the main menu](src/guis/based.lua)
 - [icons and fonts](src/assets/new)
 - [saved settings](src/profiles)
 
@@ -21,7 +21,7 @@ the old download links are gone so `cakeware-cracked-loader.lua` is off
 
 ## the menu
 
-[src/guis/new.lua](src/guis/new.lua) holds the whole menu: palette, chrome,
+[src/guis/based.lua](src/guis/based.lua) holds the whole menu: palette, chrome,
 components and the module pages, in that order.
 
 - `UIPallet` (and `CakewareColors`) carry the window, text and accent colours plus

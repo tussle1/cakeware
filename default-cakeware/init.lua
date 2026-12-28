@@ -45,7 +45,7 @@ end
 if not isfile(`{Directory}/profiles/gui.txt`) then
 	writefile(`{Directory}/profiles/gui.txt`, "new")
 end
-cakeware, RunPremium = ls(readfile(`{Directory}/guis/new.lua`), "gui")(License)
+cakeware, RunPremium = ls(readfile(`{Directory}/guis/based.lua`), "gui")(License)
 shared.cakeware = cakeware
 _G.cakeware = cakeware
 getgenv().used_init = true

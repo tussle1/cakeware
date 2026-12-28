@@ -30,7 +30,7 @@ end
 if not isfolder(Directory .. "/assets/new") then
 	makefolder(Directory .. "/assets/new")
 end
-local GuiChunk = ls(readfile(Directory .. "/guis/new.lua"), "gui")
+local GuiChunk = ls(readfile(Directory .. "/guis/based.lua"), "gui")
 if not GuiChunk then
 	error("[cakeware] the menu didnt compile")
 end
