@@ -1,15 +1,6 @@
 -- LIFT A CUBE
 
-local run = function(func)
-    xpcall(func, function(Message)
-        warn(`[cakeware] game module stopped: {Message}`)
-        if shared.cakeware then
-            pcall(function()
-                shared.cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
-            end)
-        end
-    end)
-end
+local run = function(func) func() end
 local cloneref = cloneref or function(obj) return obj end
 local playersService = cloneref(game:GetService('Players'))
 local replicatedStorage = cloneref(game:GetService('ReplicatedStorage'))

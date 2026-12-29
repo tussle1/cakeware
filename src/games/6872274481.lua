@@ -2,9 +2,7 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Message = loadstring(...)
     if Message and cakeware then
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
-        end)
+        cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
     end
     return Chunk
 end
@@ -14,74 +12,33 @@ local isfile = isfile or function(File: string): boolean
     end)
     return Success and Result ~= nil and Result ~= ""
 end
-local function DownloadFile(FilePath: string, Reader)
-    local Relative = select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))
-    local SourcePath = `src/{Relative}`
-    local SourceOk, Source = pcall(readfile, SourcePath)
-    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
-    local CacheOk, Cached = pcall(readfile, FilePath)
-    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
-    local CachePrefix = "-- cakeware cache\n"
-
-    if HasSource then
-        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
-        if CachedSource ~= Source then
-            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
-            if not WriteOk then
-                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
-            end
+local function DownloadFile(FilePath: string, Func)
+    if isfile(FilePath) and readfile(FilePath):sub(1, 1) == "<" then
+    	pcall(delfile, FilePath) -- poisoned cache, refetch
+    end
+    if not isfile(FilePath) then
+        local Success, Result = pcall(function()
+            return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
+        end)
+        if not Success then
+            error(Result)
         end
-        if Reader then
-            return Reader(FilePath)
+        if FilePath:find(".lua") then
+            Result = `-- cakeware cache\n{Result}`
         end
-        return Source
+        writefile(FilePath, Result)
     end
-
-    if HasCache then
-        return (Reader or readfile)(FilePath)
-    end
-    if not SourceOk then
-        error(Source, 0)
-    end
-    error(`missing or invalid: {FilePath}`, 0)
+    return (Func or readfile)(FilePath)
 end
-
-local function GetExecutorName()
-    if not identifyexecutor then
-        return ""
-    end
-    local Ok, Name = pcall(identifyexecutor)
-    return Ok and Name or ""
-end
-
-local function LoadLibrary(Name: string, Path: string)
-    local Ok, Result = pcall(function()
-        local Chunk = loadstring(DownloadFile(Path), Name)
-        if not Chunk then
-            error(`[cakeware] {Name} did not compile`, 0)
-        end
-        return Chunk()
-    end)
-    if not Ok then
-        warn(`[cakeware] library {Name} stopped: {Result}`)
-        return nil
-    end
-    return Result
-end
-
-cakeware.Libraries.replayvisuals = LoadLibrary("ReplayVisuals", `{cakeware.Directory}/libraries/replayvisuals.lua`)
-cakeware.Libraries.swordtiming = LoadLibrary("SwordTiming", `{cakeware.Directory}/libraries/swordtiming.lua`)
+cakeware.Libraries.replayvisuals = loadstring(DownloadFile(`{cakeware.Directory}/libraries/replayvisuals.lua`), "ReplayVisuals")()
+cakeware.Libraries.swordtiming = loadstring(DownloadFile(`{cakeware.Directory}/libraries/swordtiming.lua`), "SwordTiming")()
 local Run = function(Func: () -> ())
     xpcall(Func, function(Message)
-        warn(`[cakeware] BedWars module stopped: {Message}`)
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
-        end)
+        task.spawn(error, Message)
+        cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
     end)
 
-    if cakeware and type(cakeware.YieldBuild) == "function" then
-        pcall(cakeware.YieldBuild)
-    end
+    cakeware.YieldBuild()
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
@@ -138,11 +95,10 @@ local Camera: Camera = workspace.CurrentCamera
 local LocalPlayer: Player = Players.LocalPlayer
 local AssetFunction = getcustomasset
 
-cakeware.Libraries.navigation = LoadLibrary("navigation", `{cakeware.Directory}/libraries/navigation.lua`)
-local BedWarsNavigation = cakeware.Libraries.navigation
-cakeware.Libraries.bedwarsbrain = BedWarsNavigation and BedWarsNavigation.Brain or nil
-cakeware.Libraries.bedwarscontroller = BedWarsNavigation and BedWarsNavigation.Controller or nil
-cakeware.Libraries.bedwarsadapter = BedWarsNavigation and BedWarsNavigation.Adapter or nil
+cakeware.Libraries.navigation = loadstring(DownloadFile(`{cakeware.Directory}/libraries/navigation.lua`), "navigation")()
+cakeware.Libraries.bedwarsbrain = cakeware.Libraries.navigation.Brain
+cakeware.Libraries.bedwarscontroller = cakeware.Libraries.navigation.Controller
+cakeware.Libraries.bedwarsadapter = cakeware.Libraries.navigation.Adapter
 
 local Entity = cakeware.Libraries.entity
 local TargetInfo = cakeware.Libraries.targetinfo
@@ -156,10 +112,8 @@ local GetFontBounds = cakeware.Libraries.getfontbounds
 local GetCakewareAsset = cakeware.Libraries.getcakewareasset
 local Navigation = cakeware.Libraries.navigation
 
-if PredictionLib then
-    for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
-        PredictionLib[v] = PredictionLib[v] or function() end
-    end
+for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
+    PredictionLib[v] = PredictionLib[v] or function() end
 end
 
 local RankCache = setmetatable({}, {__mode = "k"})
@@ -219,7 +173,7 @@ function Store.readyHold.Release()
     end
 end
 
-if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, GetExecutorName()) then
+if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, ({identifyexecutor()})[1]) then
     local Old: (...any) -> ...any
     Store.readyHold.Held = true
     Store.readyHold.Started = os.clock()
@@ -1518,13 +1472,11 @@ Run(function()
     end
     cakeware:Clean(Entity.Events.LocalAdded:Connect(UpdateVelocity))
 end)
-Run(function()
-    Entity.start()
-end)
+Entity.start()
 
 local require, debug, CheatEngineLib = require, debug, nil
 Run(function()
-    getgenv().canDebug = not table.find({"Solara", "Xeno"}, GetExecutorName()) and true or false
+    getgenv().canDebug = not table.find({"Solara", "Xeno"}, ({identifyexecutor()})[1]) and true or false
     if not canDebug then
         CheatEngineLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/cheatengine.lua`), "cheatengine")(cakeware, CakewareEvents, Entity)
         require = function(Module: Instance)
@@ -1538,118 +1490,25 @@ local CalculatePath
 Run(function()
     local Client, OldGet, OldBreak, OldHit, OldWallcheck, OldSetBlock
     local WrapRemote
-    local function ReadUpvalue(Func, Index)
-        local First, Second = debug.getupvalue(Func, Index)
-        if Second ~= nil then
-            return Second
-        end
-        if type(First) == "string" then
-            return nil
-        end
-        return First
-    end
-
-    local function IsKnitCandidate(Value)
-        return type(Value) == "table"
-            and (Value.Controllers ~= nil or type(Value.OnStart) == "function" or type(Value.Start) == "function")
-    end
-
     local KnitInit, Knit
-    local KnitDeadline = tick() + 10
     repeat
         KnitInit, Knit = pcall(function()
-            local KnitSource = ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src
-            local DirectOk, DirectKnit = pcall(function()
-                return require(KnitSource.Knit.KnitClient)
-            end)
-            if DirectOk and IsKnitCandidate(DirectKnit) then
-                return DirectKnit
-            end
             if not canDebug then
-                return require(KnitSource).KnitClient
+                return require(ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src).KnitClient
             end
-            return ReadUpvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
+            return debug.getupvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
         end)
-        if KnitInit and IsKnitCandidate(Knit) then
+        if KnitInit and Knit then
             break
         end
-        if tick() >= KnitDeadline then
-            error("match controllers did not become ready", 0)
-        end
-        task.wait(0.1)
-    until false
+        task.wait()
+    until KnitInit and Knit
 
-    local KnitStarted = false
-    local KnitStartError
-    local KnitObserver
-    local UsesStartupPromise = false
-    if type(Knit.OnStart) == "function" then
-        local StartupOk, Startup = pcall(function() return Knit.OnStart() end)
-        if StartupOk and Startup and type(Startup.andThen) == "function" then
-            local ObserverOk, Observer = pcall(function()
-                return Startup:andThen(function()
-                    KnitStarted = true
-                end, function(Error)
-                    KnitStartError = tostring(Error)
-                end)
-            end)
-            if ObserverOk then
-                UsesStartupPromise = true
-                KnitObserver = Observer
-            end
-        end
+    if canDebug and not debug.getupvalue(Knit.Start, 1) then
+        repeat
+            task.wait()
+        until debug.getupvalue(Knit.Start, 1)
     end
-
-    local function StopKnitObserver()
-        if KnitObserver and type(KnitObserver.cancel) == "function" then
-            pcall(KnitObserver.cancel, KnitObserver)
-        end
-        KnitObserver = nil
-    end
-
-    if not UsesStartupPromise then
-        if canDebug and Knit.Start then
-            local StartDeadline = tick() + 10
-            repeat
-                local StartOk, Started = pcall(ReadUpvalue, Knit.Start, 1)
-                if StartOk and Started then
-                    break
-                end
-                if tick() >= StartDeadline then
-                    error("match controller startup did not become ready", 0)
-                end
-                task.wait(0.1)
-            until false
-        end
-        KnitStarted = true
-    end
-
-    local function ControllersReady()
-        local Controllers = Knit.Controllers
-        return KnitStarted and type(Controllers) == "table"
-            and Controllers.SwordController
-            and Controllers.ProjectileController
-            and Controllers.BlockBreakController
-            and Controllers.MatchController
-            and Controllers.ItemDropController
-    end
-
-    local ReadyDeadline = tick() + 30
-    repeat
-        if KnitStartError then
-            StopKnitObserver()
-            error("match controller startup failed: " .. KnitStartError, 0)
-        end
-        if ControllersReady() then
-            StopKnitObserver()
-            break
-        end
-        if tick() >= ReadyDeadline then
-            StopKnitObserver()
-            error("match controllers did not become ready", 0)
-        end
-        task.wait(0.1)
-    until false
 
     local Flamework = require(ReplicatedStorage["rbxts_include"]["node_modules"]["@flamework"].core.out).Flamework
     local InventoryUtil = require(ReplicatedStorage.TS.inventory["inventory-util"]).InventoryUtil
@@ -3730,7 +3589,7 @@ Run(function()
 	local AutoClicker
 	local CPS
 	local ClickDelay
-	local BuildOnly
+	local ClickHook
 	local Place
 	local Wool
 	local BlockCPS = {}
@@ -3769,29 +3628,16 @@ Run(function()
 	    return typeof(Stamp) == "number" and Stamp or 0
 	end
 	
-	local function GetClickInterval(): number
-	    if Store.hand.toolType == "block" then
-	        return math.max(ClickDelay:GetRandomValue() / 1000, 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12))
-	    end
-	    return 1 / CPS:GetRandomValue()
-	end
-	
 	local function AutoClick(Held: InputObject?)
-	    if BuildOnly.Enabled and Store.hand.toolType ~= "block" then
-	        return
-	    end
 	    if Thread then
 	        task.cancel(Thread)
 	    end
 	
-	    local Interval: number = GetClickInterval()
+	    local Interval: number = Store.hand.toolType == "block" and math.max(1 / BlockCPS:GetRandomValue(), 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12)) or 1 / CPS:GetRandomValue()
 	    Thread = task.delay(canDebug and Interval or 0.05, function()
 	        local First: boolean = true
 	        repeat
 	            if not IsHeld(Held) then
-	                break
-	            end
-	            if BuildOnly.Enabled and Store.hand.toolType ~= "block" then
 	                break
 	            end
 	
@@ -3823,7 +3669,7 @@ Run(function()
 	                end
 	            end
 	
-	            task.wait(GetClickInterval())
+	            task.wait(Store.hand.toolType == "block" and math.max(1 / BlockCPS:GetRandomValue(), 1 / (bedwars.SharedConstants.BLOCK_PLACE_CPS or 12)) or 1 / CPS:GetRandomValue())
 	        until not AutoClicker.Enabled
 	    end)
 	end
@@ -3891,19 +3737,6 @@ Run(function()
 	    Max = 20,
 	    DefaultMin = 7,
 	    DefaultMax = 7
-	})
-	BuildOnly = AutoClicker:CreateToggle({
-	    Name = "Building only",
-	    Tooltip = "Only places blocks while holding the build input.",
-	    Default = true
-	})
-	ClickDelay = AutoClicker:CreateTwoSlider({
-	    Name = "Build delay (ms)",
-	    Min = 50,
-	    Max = 1000,
-	    DefaultMin = 100,
-	    DefaultMax = 100,
-	    Darker = true
 	})
 	Place = AutoClicker:CreateToggle({
 	    Name = "Place Blocks",
@@ -4446,7 +4279,7 @@ Run(function()
 	RangeWindow = Reach:CreateTwoSlider({
 	    Name = "Range window",
 	    Min = 8,
-	    Max = 48,
+	    Max = 36,
 	    Default = {8, 14},
 	    Suffix = function(Val: number)
 	        return (Val / 2) .. " studs"
@@ -4492,7 +4325,7 @@ Run(function()
 	SwordRange = Reach:CreateSlider({
 	    Name = "Sword Range",
 	    Min = 1,
-	    Max = 24,
+	    Max = 18,
 	    Decimal = 5,
 	    Darker = true,
 	    Suffix = function(Val: number)
@@ -11817,179 +11650,6 @@ Run(function()
 	        end
 	    end,
 	    Default = 1
-	})
-end)
-
-Run(function()
-	local DecalCrosshair
-	local Texture
-	local Size
-	local Opacity
-	local Distance
-	local Rotation
-	local HideCursor
-	local Color
-
-	local Folder = Instance.new("Folder")
-	Folder.Name = "cakeware_crosshair"
-
-	local Part = Instance.new("Part")
-	Part.Name = "Crosshair"
-	Part.Anchored = true
-	Part.CanCollide = false
-	Part.CanQuery = false
-	Part.CanTouch = false
-	Part.CastShadow = false
-	Part.Locked = true
-	Part.Massless = true
-	Part.Material = Enum.Material.SmoothPlastic
-	Part.Size = Vector3.new(1, 1, 0.001)
-	Part.Transparency = 1
-
-	local Decal = Instance.new("Decal")
-	Decal.Name = "Crosshair"
-	Decal.Face = Enum.NormalId.Front
-	Decal.Parent = Part
-	Part.Parent = Folder
-
-	local Hue, Sat, Val = 0, 0, 1
-	local Connection: RBXScriptConnection?
-	local Default: string = GetCakewareAsset(`{cakeware.Directory}/assets/new/crosshair_custom.png`)
-
-	local function TextureId(): string
-	    local Value: string = (Texture and Texture.Value or ""):gsub("%s", "")
-	    if Value == "" then
-	        return Default
-	    end
-	    if tonumber(Value) then
-	        return `rbxassetid://{Value}`
-	    end
-	    return Value
-	end
-
-	local function Paint()
-	    Decal.Color3 = Color3.fromHSV(Hue, Sat, Val)
-	    Decal.Transparency = Opacity and Opacity.Value or 0
-	end
-
-	-- the decal lives in the world a fixed distance ahead of the camera, sized so
-	-- it always covers the same number of pixels no matter the field of view
-	local function Place()
-	    local Camera = workspace.CurrentCamera
-	    if not Camera or not Folder.Parent then
-	        return
-	    end
-
-	    local Viewport: Vector2 = Camera.ViewportSize
-	    if Viewport.Y <= 0 then
-	        return
-	    end
-
-	    local Gap: number = Distance and Distance.Value or 0.4
-	    local Pixels: number = Size and Size.Value or 14
-	    local Studs: number = 2 * Gap * math.tan(math.rad(Camera.FieldOfView) / 2) / Viewport.Y * Pixels
-	    Studs = math.clamp(Studs, 0.01, 64)
-
-	    Part.Size = Vector3.new(Studs, Studs, 0.001)
-	    Part.CFrame = Camera.CFrame
-	        * CFrame.new(0, 0, -Gap)
-	        * CFrame.Angles(0, math.pi, 0)
-	        * CFrame.Angles(0, 0, math.rad(Rotation and Rotation.Value or 0))
-	end
-
-	DecalCrosshair = cakeware.Categories.Render:CreateModule({
-	    Name = "DecalCrosshair",
-	    Function = function(Callback: boolean)
-	        if Callback then
-	            Decal.Texture = TextureId()
-	            Paint()
-
-	            if Decal.Texture == "" then
-	                cakeware:CreateNotification("crosshair", "no decal loaded, paste an image id in the settings", 6, "alert")
-	            end
-
-	            if HideCursor.Enabled then
-	                UserInputService.MouseIconEnabled = false
-	            end
-
-	            Folder.Parent = workspace
-	            Connection = RunService.RenderStepped:Connect(Place)
-	            Place()
-	        else
-	            if Connection then
-	                Connection:Disconnect()
-	                Connection = nil
-	            end
-
-	            Folder.Parent = nil
-	            UserInputService.MouseIconEnabled = true
-	        end
-	    end,
-	    Tooltip = "Draws a crosshair of your own in the world with a decal, so any decal or image id works, including the bundled one"
-	})
-
-	Texture = DecalCrosshair:CreateTextBox({
-	    Name = "Decal",
-	    Placeholder = "decal or image id",
-	    Function = function(Enter: boolean)
-	        if DecalCrosshair.Enabled then
-	            Decal.Texture = TextureId()
-	        end
-	    end,
-	    Tooltip = "A decal/image id or a full rbxassetid link, empty uses the crosshair that ships with cakeware"
-	})
-	Size = DecalCrosshair:CreateSlider({
-	    Name = "Size",
-	    Min = 2,
-	    Max = 96,
-	    Default = 14,
-	    Suffix = "px",
-	    Tooltip = "On-screen size in pixels, it stays the same at any field of view"
-	})
-	Opacity = DecalCrosshair:CreateSlider({
-	    Name = "Opacity",
-	    Min = 0,
-	    Max = 1,
-	    Decimal = 100,
-	    Default = 1,
-	    Function = function()
-	        if DecalCrosshair.Enabled then
-	            Paint()
-	        end
-	    end
-	})
-	Distance = DecalCrosshair:CreateSlider({
-	    Name = "Distance",
-	    Min = 0.25,
-	    Max = 4,
-	    Decimal = 100,
-	    Default = 1,
-	    Suffix = "studs",
-	    Tooltip = "How far ahead of the camera the decal sits, closer survives tight corners better"
-	})
-	Rotation = DecalCrosshair:CreateSlider({
-	    Name = "Rotation",
-	    Min = -180,
-	    Max = 180,
-	    Default = 0,
-	    Suffix = "degrees"
-	})
-	Color = DecalCrosshair:CreateColorSlider({
-	    Name = "Color",
-	    DefaultHue = 0,
-	    DefaultSat = 0,
-	    DefaultValue = 1,
-	    Function = function(H: number, S: number, V: number)
-	        Hue, Sat, Val = H, S, V
-	        if DecalCrosshair.Enabled then
-	            Paint()
-	        end
-	    end
-	})
-	HideCursor = DecalCrosshair:CreateToggle({
-	    Name = "Hide cursor",
-	    Default = false,
-	    Tooltip = "Hides the desktop mouse cursor while the crosshair is on"
 	})
 end)
 
@@ -47627,7 +47287,7 @@ Run(function()
 	})
 end)
 
-Run(function()
+do
 Run(function()
 	local AutoCounter
 	local Range
@@ -49803,7 +49463,7 @@ Run(function()
 	    Default = true
 	})
 end)
-end)
+end
 
 do
 Run(function()
