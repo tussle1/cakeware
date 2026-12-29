@@ -3763,6 +3763,235 @@ Run(function()
 end)
 
 Run(function()
+	local CrosshairPlace
+	local CPS
+	local OldAutoBridge
+	local OldPlaceCPS
+	local CrosshairAutoBridge
+	local ActiveSession: {any}?
+	local Hooked: {[Instance]: boolean} = {}
+	local Thread: thread?
+	local Holding = false
+	local Generation = 0
+
+	local function GetPlacer()
+	    local Controller = bedwars.BlockPlacementController
+	    if not Controller then
+	        return nil
+	    end
+	    local Placer = typeof(Controller.getBlockPlacer) == "function" and Controller:getBlockPlacer() or Controller.blockPlacer
+	    return Placer
+	end
+
+	local function GetCrosshairRay(): Ray
+	    local Size: Vector2 = Camera.ViewportSize
+	    return Camera:ViewportPointToRay(Size.X / 2, Size.Y / 2)
+	end
+
+	local function CanVoidSave(): boolean
+	    local Controller = bedwars.KnockbackController
+	    local Last = Controller and typeof(Controller.getLastKnockbackTime) == "function" and Controller:getLastKnockbackTime() or 0
+	    return workspace:GetServerTimeNow() - Last >= 0.2
+	end
+
+	local function StopHolding()
+	    Holding = false
+	    Generation += 1
+	    if Thread then
+	        task.cancel(Thread)
+	        Thread = nil
+	    end
+	end
+
+	local function StartHolding()
+	    if Holding or not CrosshairPlace.Enabled then
+	        return
+	    end
+	    Holding = true
+	    Generation += 1
+	    local Current = Generation
+	    Thread = task.spawn(function()
+	        while Holding and Current == Generation and CrosshairPlace.Enabled do
+	            local Placer = GetPlacer()
+	            if Placer and typeof(Placer.autoBridge) == "function" and Entity.isAlive and CanPlace() and Store.hand and Store.hand.toolType == "block" then
+	                task.spawn(Placer.autoBridge, Placer, CanVoidSave())
+	            end
+	            task.wait(1 / math.max(CPS.Value, 1))
+	        end
+	        if Current == Generation then
+	            Holding = false
+	            Thread = nil
+	        end
+	    end)
+	end
+
+	local function NormalizeImage(Image): string
+	    local Value = tostring(Image)
+	    return Value:match("^(%d+)$") or Value:match("^rbxassetid://(%d+)$") or Value
+	end
+
+	local function IsAutoBridgeButton(Button: Instance): boolean
+	    if not Button:IsA("GuiButton") then
+	        return false
+	    end
+	    local Icons: {[string]: boolean} = {}
+	    local MobileImages = bedwars.Images and bedwars.Images.ui and bedwars.Images.ui.mobile_controls
+	    local Icon = MobileImages and MobileImages.build_mobile
+	    local LegacyIcon = bedwars.ImageList and bedwars.ImageList.BUILD_MOBILE
+	    if Icon then
+	        Icons[NormalizeImage(Icon)] = true
+	    end
+	    if LegacyIcon then
+	        Icons[NormalizeImage(LegacyIcon)] = true
+	    end
+	    if not next(Icons) then
+	        return false
+	    end
+	    if Button:IsA("ImageButton") and Icons[NormalizeImage(Button.Image)] then
+	        return true
+	    end
+	    for _, Child: Instance in Button:GetDescendants() do
+	        if (Child:IsA("ImageLabel") or Child:IsA("ImageButton")) and Icons[NormalizeImage(Child.Image)] then
+	            return true
+	        end
+	    end
+	    return false
+	end
+
+	local function HookButton(Button: Instance)
+	    if Hooked[Button] or not IsAutoBridgeButton(Button) then
+	        return
+	    end
+	    Hooked[Button] = true
+	    local ActiveInput: InputObject?
+	    local function Pressed(Input: InputObject?)
+	        if Input then
+	            ActiveInput = Input
+	        end
+	        StartHolding()
+	    end
+	    local function Released(Input: InputObject?)
+	        if not Input or not ActiveInput or Input == ActiveInput then
+	            ActiveInput = nil
+	            StopHolding()
+	        end
+	    end
+	    CrosshairPlace:Clean(Button.MouseButton1Down:Connect(function()
+	        Pressed()
+	    end))
+	    CrosshairPlace:Clean(Button.MouseButton1Up:Connect(function()
+	        Released()
+	    end))
+	    CrosshairPlace:Clean(Button.InputBegan:Connect(function(Input: InputObject)
+	        if Input.UserInputType == Enum.UserInputType.Touch or Input.UserInputType == Enum.UserInputType.MouseButton1 then
+	            Pressed(Input)
+	        end
+	    end))
+	    CrosshairPlace:Clean(Button.InputEnded:Connect(Released))
+	    CrosshairPlace:Clean(UserInputService.InputEnded:Connect(function(Input: InputObject)
+	        if Input == ActiveInput then
+	            Released(Input)
+	        end
+	    end))
+	end
+
+	local function WatchMobileUI(Root: Instance)
+	    for _, Child: Instance in Root:GetDescendants() do
+	        HookButton(Child)
+	    end
+	    CrosshairPlace:Clean(Root.DescendantAdded:Connect(HookButton))
+	end
+
+	CrosshairPlace = cakeware.Categories.World:CreateModule({
+	    Name = "CrosshairPlace",
+	    Function = function(Callback: boolean)
+	        if Callback then
+	            if ActiveSession or not UserInputService.TouchEnabled or typeof(bedwars.BlockPlacer.autoBridge) ~= "function" then
+	                return
+	            end
+	            OldAutoBridge = bedwars.BlockPlacer.autoBridge
+	            OldPlaceCPS = bedwars.SharedConstants.BLOCK_PLACE_CPS or bedwars.DefaultPlaceCPS or 12
+	            local Session: {any} = {Active = true, LastRequest = -math.huge}
+	            ActiveSession = Session
+
+	            CrosshairAutoBridge = function(self, AllowVoidSave: boolean?)
+	                if not Session.Active or ActiveSession ~= Session or not CrosshairPlace.Enabled or not Entity.isAlive or not CanPlace() then
+	                    return
+	                end
+	                local Now = os.clock()
+	                if Now < Session.LastRequest then
+	                    Session.LastRequest = -math.huge
+	                end
+	                if Now - Session.LastRequest + 0.001 < 1 / math.max(CPS.Value, 1) then
+	                    return
+	                end
+	                Session.LastRequest = Now
+	                local Selector = self.clientManager and self.clientManager:getBlockSelector()
+	                if not Selector then
+	                    return
+	                end
+	                if AllowVoidSave == nil then
+	                    AllowVoidSave = CanVoidSave()
+	                end
+	                local MouseInfo = Selector:getMouseInfo(0, {
+	                    ray = GetCrosshairRay(),
+	                    searchOutward = false,
+	                    allowVoidSave = AllowVoidSave
+	                })
+	                local Position = MouseInfo and MouseInfo.placementPosition
+	                if Position and Position == Position then
+	                    self:placeBlock(Position, MouseInfo)
+	                end
+	            end
+	            bedwars.BlockPlacer.autoBridge = CrosshairAutoBridge
+	            bedwars.SharedConstants.BLOCK_PLACE_CPS = CPS.Value
+	            CrosshairPlace:Clean(function()
+	                StopHolding()
+	            end)
+
+	            CrosshairPlace:Clean(task.spawn(function()
+	                local Root = LocalPlayer.PlayerGui:FindFirstChild("MobileUI") or LocalPlayer.PlayerGui:WaitForChild("MobileUI", 20)
+	                if not Root or not CrosshairPlace.Enabled then
+	                    return
+	                end
+	                WatchMobileUI(Root)
+	            end))
+	        else
+	            StopHolding()
+	            if not ActiveSession then
+	                table.clear(Hooked)
+	                return
+	            end
+	            ActiveSession.Active = false
+	            ActiveSession = nil
+	            if bedwars.BlockPlacer.autoBridge == CrosshairAutoBridge then
+	                bedwars.BlockPlacer.autoBridge = OldAutoBridge
+	            end
+	            if bedwars.SharedConstants.BLOCK_PLACE_CPS == CPS.Value then
+	                bedwars.SharedConstants.BLOCK_PLACE_CPS = OldPlaceCPS
+	            end
+	            OldAutoBridge, OldPlaceCPS = nil, nil
+	            CrosshairAutoBridge = nil
+	            table.clear(Hooked)
+	        end
+	    end,
+	    Tooltip = "Makes the mobile AutoBridge button place at the crosshair and supports holding it"
+	})
+
+	CPS = CrosshairPlace:CreateSlider({
+	    Name = "Place CPS",
+	    Min = 1,
+	    Max = 20,
+	    Default = 20,
+	    Function = function(Value: number)
+	        if CrosshairPlace.Enabled and ActiveSession then
+	            bedwars.SharedConstants.BLOCK_PLACE_CPS = Value
+	        end
+	    end
+	})
+end)
+
+Run(function()
 	local BowAssist
 	local Targets
 	local Sort
