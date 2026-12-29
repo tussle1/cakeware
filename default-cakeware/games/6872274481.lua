@@ -32659,6 +32659,37 @@ Run(function()
 	local NextFeed: number = 0
 	local LastNotice: number = 0
 	local Sent: {[Instance]: number} = {}
+	local ObservedCrate: Instance?
+	local ObservedFolder: Instance?
+	local ObservedCharacter: Instance?
+	local LastObserveRequest: number = 0
+
+	local function GetObservedFolder(): Instance?
+	    local Character = LocalPlayer.Character
+	    local Value = Character and Character:FindFirstChild("ObservedChestFolder")
+	    return Value and Value.Value or nil
+	end
+
+	local function RequestObservation(Folder: Instance?)
+	    return pcall(function()
+	        bedwars.Client:GetNamespace("Inventory"):Get("SetObservedChest"):SendToServer(Folder)
+	    end)
+	end
+
+	local function ClearObservation()
+	    if not ObservedCrate then
+	        return
+	    end
+
+	    -- Clear our folder, or cancel a request that has not replicated yet.
+	    -- Never clear a different chest the player opened in the meantime.
+	    local CurrentFolder = GetObservedFolder()
+	    if CurrentFolder == ObservedFolder or CurrentFolder == nil then
+	        RequestObservation(nil)
+	    end
+	    ObservedCrate, ObservedFolder, ObservedCharacter = nil, nil, nil
+	    LastObserveRequest = 0
+	end
 
 	local function Normalize(Name: string): string
 	    return (Name:lower():gsub("[%s%-%.]+", "_"))
@@ -32710,15 +32741,14 @@ Run(function()
 	    return Folder
 	end
 
-	local function Feed(Crate: Instance): number
-	    local Folder = GetFolder(Crate)
+	local function Feed(Folder: Instance): number
 	    local Inventory = Store.inventory and Store.inventory.inventory
-	    if not Folder or not Inventory then
+	    if not Inventory then
 	        return 0
 	    end
 
 	    local Fed: number = 0
-	    for _, v: any in Inventory.items do
+	    for _, v: any in table.clone(Inventory.items or {}) do
 	        local Tool = v.tool
 	        if
 	            Tool
@@ -32737,6 +32767,9 @@ Run(function()
 	                Fed += 1
 	            end
 	            task.wait() -- one stack per frame, the server rate limits the remote
+	            if not AutoFeed.Enabled or GetObservedFolder() ~= Folder then
+	                break
+	            end
 	        end
 	    end
 	    return Fed
@@ -32746,25 +32779,50 @@ Run(function()
 	    Name = "AutoFeed",
 	    Function = function(Callback: boolean)
 	        if Callback then
+	            ClearObservation()
 	            NextFeed = 0
 
 	            repeat
 	                task.wait()
 	            until Store.matchState ~= 0 or (not AutoFeed.Enabled)
 	            if not AutoFeed.Enabled then
+	                ClearObservation()
 	                return
 	            end
 
 	            repeat
 	                if Entity.isAlive and tick() >= NextFeed then
 	                    local Crate = GetCrate(Entity.character.RootPart.Position)
-	                    if Crate then
-	                        NextFeed = tick() + Delay.Value
-	                        local Fed: number = Feed(Crate)
+	                    local Folder = Crate and GetFolder(Crate) or nil
 
-	                        if Fed > 0 and Notify.Enabled and tick() - LastNotice >= 3 then
-	                            LastNotice = tick()
-	                            cakeware:CreateNotification("autofeed", `fed {Fed} stack{Fed == 1 and "" or "s"} to the team crate`, 3)
+	                    if not Crate or not Folder then
+	                        ClearObservation()
+	                    else
+	                        if ObservedCrate ~= Crate or ObservedFolder ~= Folder then
+	                            ClearObservation()
+	                            ObservedCrate, ObservedFolder = Crate, Folder
+	                            LastObserveRequest = 0
+	                        end
+
+	                        local Character = LocalPlayer.Character
+	                        if ObservedCharacter ~= Character then
+	                            ObservedCharacter = Character
+	                            LastObserveRequest = 0
+	                        end
+
+	                        if GetObservedFolder() == Folder then
+	                            NextFeed = tick() + Delay.Value
+	                            local Fed: number = Feed(Folder)
+
+	                            if Fed > 0 and Notify.Enabled and tick() - LastNotice >= 3 then
+	                                LastNotice = tick()
+	                                cakeware:CreateNotification("autofeed", `fed {Fed} stack{Fed == 1 and "" or "s"} to the team crate`, 3)
+	                            end
+	                        elseif tick() - LastObserveRequest >= 0.5 then
+	                            -- SetObservedChest is an event; wait for the replicated
+	                            -- Character value before asking the server to move items.
+	                            LastObserveRequest = tick()
+	                            RequestObservation(Folder)
 	                        end
 	                    end
 	                end
@@ -32772,6 +32830,7 @@ Run(function()
 	            until not AutoFeed.Enabled
 	        end
 
+	        ClearObservation()
 	        table.clear(Sent)
 	    end,
 	    Tooltip = "Moves iron, emeralds, speed pies and apples out of your inventory and into your own team's crate whenever you stand at it"
@@ -34385,22 +34444,62 @@ Run(function()
 	local DepositRange
 	local DepositDelay
 
+	local EquippingBeeNet = false
+
 	local function EquipBeeNet(Net)
 	    if not Net or not Net.tool then
 	        return false
 	    end
+
 	    if Store.hand.tool == Net.tool then
 	        return true
 	    end
 	    local HandValue = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HandInvItem")
+	    if HandValue and HandValue.Value == Net.tool then
+	        return true
+	    end
 	    if not HandValue then
 	        return false
 	    end
-	    local Success, Equipped = bedwars.Handler:Get("SetInvItem"):Fire("CallServerAsync", {hand = Net.tool}):await()
-	    if not Success or Equipped == false then
+	    if EquippingBeeNet then
 	        return false
 	    end
+
+	    EquippingBeeNet = true
+	    local Previous = HandValue.Value
+	    -- Match InventoryEntity.equipItem: update the local hand value as well as
+	    -- asking the server, then wait before sending the catch request.
 	    HandValue.Value = Net.tool
+	    local RequestOk, PromiseOk, Equipped = pcall(function()
+	        return bedwars.Handler:Get("SetInvItem"):Fire("CallServerAsync", {hand = Net.tool}):await()
+	    end)
+	    EquippingBeeNet = false
+
+	    if not RequestOk or not PromiseOk or Equipped == false then
+	        HandValue.Value = Previous
+	        return false
+	    end
+	    return true
+	end
+
+	local function CollectBee(Bee: Instance, Root: BasePart): boolean
+	    local ModelBeeId = Bee:GetAttribute("BeeId")
+	    local BeeId = ModelBeeId or Root:GetAttribute("BeeId")
+	    if BeeId == nil then
+	        return false
+	    end
+
+	    local Controller = bedwars.Knit and bedwars.Knit.Controllers and bedwars.Knit.Controllers.BeeNetController
+	    if ModelBeeId ~= nil and Controller and Controller.trigger then
+	        -- Use the same animation and PickUpBee request as the normal prompt.
+	        local Success = pcall(Controller.trigger, Controller, LocalPlayer, Bee)
+	        if Success then
+	            return true
+	        end
+	    end
+
+	    -- Older clients may only have the id on the root part.
+	    bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {beeId = BeeId})
 	    return true
 	end
 	
@@ -34415,8 +34514,10 @@ Run(function()
 	                    local LocalPosition: Vector3 = Entity.character.RootPart.Position
 	
 	                    local Net = GetItem("bee_net")
+	                    local HandValue = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HandInvItem")
 	                    local HeldTool = Store.hand.tool
-	                    local HasNet = HeldTool and (HeldTool.Name == "bee_net" or (Net and HeldTool == Net.tool))
+	                    local HandTool = HandValue and HandValue.Value
+	                    local HasNet = (HeldTool and (HeldTool.Name == "bee_net" or (Net and HeldTool == Net.tool))) or (HandTool and (HandTool.Name == "bee_net" or (Net and HandTool == Net.tool)))
 	                    if Collect.Enabled and (not LimitCollect.Enabled or HasNet or (Switch.Enabled and Net)) then
 	                        for _, v: Model in CollectionService:GetTagged("bee") do
 	                            local Root = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true)
@@ -34425,15 +34526,10 @@ Run(function()
 	                                if not CanCollect then
 	                                    break
 	                                end
-	                                local BeeId = v:GetAttribute("BeeId") or Root:GetAttribute("BeeId")
-	                                if BeeId ~= nil then
-	                                    bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {
-	                                        beeId = BeeId
-	                                    })
+	                                local Collected = CollectBee(v, Root)
 	
-	                                    if CollectDelay.Value > 0 then
-	                                        task.wait(CollectDelay.Value)
-	                                    end
+	                                if Collected and CollectDelay.Value > 0 then
+	                                    task.wait(CollectDelay.Value)
 	                                end
 	                            end
 	                        end
