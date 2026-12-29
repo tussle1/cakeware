@@ -32722,13 +32722,18 @@ Run(function()
 
 	local function GetCrate(Position: Vector3): Instance?
 	    local Team = LocalPlayer:GetAttribute("Team")
-	    if not Team then
+	    if not Team or Team == 0 or Team ~= Team then
 	        return nil
 	    end
 
 	    for _, v: Instance in CollectionService:GetTagged("team-crate") do
 	        local Part: BasePart? = not v:IsA("Model") and v or (v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true))
-	        if Part and v:GetAttribute("Team") == Team and (Part.Position - Position).Magnitude <= Range.Value then
+	        local Value: Instance? = v:FindFirstChild("ChestFolderValue", true)
+	        local Folder = Value and (Value :: ObjectValue).Value
+	        local FolderTeam = Folder and Folder:GetAttribute("Team")
+	        -- Match the game's team-crate map: it uses ChestFolderValue.Value
+	        -- and compares that folder's Team attribute.
+	        if Part and FolderTeam == Team and (Part.Position - Position).Magnitude <= Range.Value then
 	            return v
 	        end
 	    end
@@ -32763,10 +32768,13 @@ Run(function()
 	                return bedwars.Client:GetNamespace("Inventory"):Get("ChestGiveItem"):CallServer(Folder, Tool)
 	            end)
 
-	            if Ok and Result ~= false then
+	            -- Middleware can return nil for rejected requests, including
+	            -- rate-limit rejections. Only count an explicit successful result.
+	            if Ok and Result then
 	                Fed += 1
 	            end
-	            task.wait() -- one stack per frame, the server rate limits the remote
+	            -- Pace stacks instead of relying on a frame to avoid burst requests.
+	            task.wait(0.25)
 	            if not AutoFeed.Enabled or GetObservedFolder() ~= Folder then
 	                break
 	            end
@@ -34445,6 +34453,7 @@ Run(function()
 	local DepositDelay
 
 	local EquippingBeeNet = false
+	local PendingBees: {[any]: number} = {}
 
 	local function EquipBeeNet(Net)
 	    if not Net or not Net.tool then
@@ -34502,14 +34511,52 @@ Run(function()
 	    bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {beeId = BeeId})
 	    return true
 	end
+
+	local function IsBeeTagged(BeeId: any): boolean
+	    for _, Bee: Model in CollectionService:GetTagged("bee") do
+	        local Root = Bee.PrimaryPart or Bee:FindFirstChildWhichIsA("BasePart", true)
+	        if Bee:GetAttribute("BeeId") == BeeId or (Root and Root:GetAttribute("BeeId") == BeeId) then
+	            return true
+	        end
+	    end
+	    return false
+	end
+
+	local function WatchBeeRemoval()
+	    local Ok, Connection = pcall(function()
+	        local Remote = bedwars.Client:Get("BeeRemoved")
+	        if not Remote or not Remote.Connect then
+	            return nil
+	        end
+
+	        return Remote:Connect(function(Data)
+	            -- The event can precede the normal client's model destruction.
+	            -- Keep the request pending while the bee is still tagged so the
+	            -- next scan cannot send a duplicate pickup in that window.
+	            if Data and Data.beeId ~= nil and not IsBeeTagged(Data.beeId) then
+	                PendingBees[Data.beeId] = nil
+	            end
+	        end)
+	    end)
+	    if Ok and Connection then
+	        AutoBee:Clean(Connection)
+	    end
+	end
 	
 	AutoBee = cakeware.Categories.Kits:CreateModule({
 	    Name = "AutoBeekeeper",
 	    Function = function(Callback: boolean)
 	        if Callback then
+	            table.clear(PendingBees)
+	            WatchBeeRemoval()
 	            local Hives: {BasePart} = Collection("beehive", AutoBee)
 	
 	            repeat
+	                for BeeId, RequestedAt in PendingBees do
+	                    if tick() - RequestedAt >= 2 then
+	                        PendingBees[BeeId] = nil
+	                    end
+	                end
 	                if Entity.isAlive then
 	                    local LocalPosition: Vector3 = Entity.character.RootPart.Position
 	
@@ -34521,12 +34568,17 @@ Run(function()
 	                    if Collect.Enabled and (not LimitCollect.Enabled or HasNet or (Switch.Enabled and Net)) then
 	                        for _, v: Model in CollectionService:GetTagged("bee") do
 	                            local Root = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true)
-	                            if Root and (LocalPosition - Root.Position).Magnitude <= CollectRange.Value then
+	                            local BeeId = v:GetAttribute("BeeId") or (Root and Root:GetAttribute("BeeId"))
+	                            if Root and BeeId ~= nil and not PendingBees[BeeId] and (LocalPosition - Root.Position).Magnitude <= CollectRange.Value then
 	                                local CanCollect = not Switch.Enabled or (Net and EquipBeeNet(Net))
 	                                if not CanCollect then
 	                                    break
 	                                end
+	                                PendingBees[BeeId] = tick()
 	                                local Collected = CollectBee(v, Root)
+	                                if not Collected then
+	                                    PendingBees[BeeId] = nil
+	                                end
 	
 	                                if Collected and CollectDelay.Value > 0 then
 	                                    task.wait(CollectDelay.Value)
@@ -34555,6 +34607,7 @@ Run(function()
 	                task.wait(0.1)
 	            until not AutoBee.Enabled
 	        end
+	        table.clear(PendingBees)
 	    end,
 	    Tooltip = "Automatically deposit bees, and collects nearby bees"
 	})
