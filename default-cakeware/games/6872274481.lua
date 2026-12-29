@@ -14,23 +14,36 @@ local isfile = isfile or function(File: string): boolean
     end)
     return Success and Result ~= nil and Result ~= ""
 end
-local function DownloadFile(FilePath: string, Func)
-    if isfile(FilePath) and readfile(FilePath):sub(1, 1) == "<" then
-    	pcall(delfile, FilePath) -- poisoned cache, refetch
-    end
-    if not isfile(FilePath) then
-        local Success, Result = pcall(function()
-            return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
-        end)
-        if not Success then
-            error(Result)
+local function DownloadFile(FilePath: string, Reader)
+    local Relative = select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))
+    local SourcePath = `src/{Relative}`
+    local SourceOk, Source = pcall(readfile, SourcePath)
+    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
+    local CacheOk, Cached = pcall(readfile, FilePath)
+    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
+    local CachePrefix = "-- cakeware cache\n"
+
+    if HasSource then
+        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
+        if CachedSource ~= Source then
+            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
+            if not WriteOk then
+                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
+            end
         end
-        if FilePath:find(".lua") then
-            Result = `-- cakeware cache\n{Result}`
+        if Reader then
+            return Reader(FilePath)
         end
-        writefile(FilePath, Result)
+        return Source
     end
-    return (Func or readfile)(FilePath)
+
+    if HasCache then
+        return (Reader or readfile)(FilePath)
+    end
+    if not SourceOk then
+        error(Source, 0)
+    end
+    error(`missing or invalid: {FilePath}`, 0)
 end
 
 local function GetExecutorName()
@@ -1525,25 +1538,118 @@ local CalculatePath
 Run(function()
     local Client, OldGet, OldBreak, OldHit, OldWallcheck, OldSetBlock
     local WrapRemote
+    local function ReadUpvalue(Func, Index)
+        local First, Second = debug.getupvalue(Func, Index)
+        if Second ~= nil then
+            return Second
+        end
+        if type(First) == "string" then
+            return nil
+        end
+        return First
+    end
+
+    local function IsKnitCandidate(Value)
+        return type(Value) == "table"
+            and (Value.Controllers ~= nil or type(Value.OnStart) == "function" or type(Value.Start) == "function")
+    end
+
     local KnitInit, Knit
+    local KnitDeadline = tick() + 10
     repeat
         KnitInit, Knit = pcall(function()
-            if not canDebug then
-                return require(ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src).KnitClient
+            local KnitSource = ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src
+            local DirectOk, DirectKnit = pcall(function()
+                return require(KnitSource.Knit.KnitClient)
+            end)
+            if DirectOk and IsKnitCandidate(DirectKnit) then
+                return DirectKnit
             end
-            return debug.getupvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
+            if not canDebug then
+                return require(KnitSource).KnitClient
+            end
+            return ReadUpvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
         end)
-        if KnitInit and Knit then
+        if KnitInit and IsKnitCandidate(Knit) then
             break
         end
-        task.wait()
-    until KnitInit and Knit
+        if tick() >= KnitDeadline then
+            error("match controllers did not become ready", 0)
+        end
+        task.wait(0.1)
+    until false
 
-    if canDebug and not debug.getupvalue(Knit.Start, 1) then
-        repeat
-            task.wait()
-        until debug.getupvalue(Knit.Start, 1)
+    local KnitStarted = false
+    local KnitStartError
+    local KnitObserver
+    local UsesStartupPromise = false
+    if type(Knit.OnStart) == "function" then
+        local StartupOk, Startup = pcall(function() return Knit.OnStart() end)
+        if StartupOk and Startup and type(Startup.andThen) == "function" then
+            local ObserverOk, Observer = pcall(function()
+                return Startup:andThen(function()
+                    KnitStarted = true
+                end, function(Error)
+                    KnitStartError = tostring(Error)
+                end)
+            end)
+            if ObserverOk then
+                UsesStartupPromise = true
+                KnitObserver = Observer
+            end
+        end
     end
+
+    local function StopKnitObserver()
+        if KnitObserver and type(KnitObserver.cancel) == "function" then
+            pcall(KnitObserver.cancel, KnitObserver)
+        end
+        KnitObserver = nil
+    end
+
+    if not UsesStartupPromise then
+        if canDebug and Knit.Start then
+            local StartDeadline = tick() + 10
+            repeat
+                local StartOk, Started = pcall(ReadUpvalue, Knit.Start, 1)
+                if StartOk and Started then
+                    break
+                end
+                if tick() >= StartDeadline then
+                    error("match controller startup did not become ready", 0)
+                end
+                task.wait(0.1)
+            until false
+        end
+        KnitStarted = true
+    end
+
+    local function ControllersReady()
+        local Controllers = Knit.Controllers
+        return KnitStarted and type(Controllers) == "table"
+            and Controllers.SwordController
+            and Controllers.ProjectileController
+            and Controllers.BlockBreakController
+            and Controllers.MatchController
+            and Controllers.ItemDropController
+    end
+
+    local ReadyDeadline = tick() + 30
+    repeat
+        if KnitStartError then
+            StopKnitObserver()
+            error("match controller startup failed: " .. KnitStartError, 0)
+        end
+        if ControllersReady() then
+            StopKnitObserver()
+            break
+        end
+        if tick() >= ReadyDeadline then
+            StopKnitObserver()
+            error("match controllers did not become ready", 0)
+        end
+        task.wait(0.1)
+    until false
 
     local Flamework = require(ReplicatedStorage["rbxts_include"]["node_modules"]["@flamework"].core.out).Flamework
     local InventoryUtil = require(ReplicatedStorage.TS.inventory["inventory-util"]).InventoryUtil

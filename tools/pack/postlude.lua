@@ -24,13 +24,45 @@ local ls = function(...)
 	return Chunk
 end
 
+local function DownloadFile(FilePath: string, Reader)
+    local Relative = select(1, FilePath:gsub(`^{Directory}/`, ""))
+    local SourcePath = `src/{Relative}`
+    local SourceOk, Source = pcall(readfile, SourcePath)
+    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
+    local CacheOk, Cached = pcall(readfile, FilePath)
+    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
+    local CachePrefix = "-- cakeware cache\n"
+
+    if HasSource then
+        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
+        if CachedSource ~= Source then
+            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
+            if not WriteOk then
+                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
+            end
+        end
+        if Reader then
+            return Reader(FilePath)
+        end
+        return Source
+    end
+
+    if HasCache then
+        return (Reader or readfile)(FilePath)
+    end
+    if not SourceOk then
+        error(Source, 0)
+    end
+    error(`missing or invalid: {FilePath}`, 0)
+end
+
 if not isfile(Directory .. "/profiles/gui.txt") then
 	writefile(Directory .. "/profiles/gui.txt", "based")
 end
 if not isfolder(Directory .. "/assets/based") then
 	makefolder(Directory .. "/assets/based")
 end
-local GuiChunk = ls(readfile(Directory .. "/guis/based.lua"), "gui")
+local GuiChunk = ls(DownloadFile(Directory .. "/guis/based.lua"), "gui")
 if not GuiChunk then
 	error("[cakeware] the menu didnt compile")
 end
@@ -76,11 +108,11 @@ local function LoadFeature(Relative, Name, Argument, Optional)
 		warn("[cakeware] " .. Name .. " could not be checked: " .. tostring(Exists))
 		return
 	end
-	if Optional and not Exists then
-		return
-	end
-	local SourceOk, Source = pcall(readfile, Path)
+	local SourceOk, Source = pcall(DownloadFile, Path)
 	if not SourceOk then
+		if Optional and not Exists then
+			return
+		end
 		warn("[cakeware] " .. Name .. " could not be read: " .. tostring(Source))
 		return
 	end

@@ -14,26 +14,36 @@ local isfile = isfile or function(File: string)
     end)
     return Success and Contents ~= nil and Contents ~= ""
 end
-local function DownloadFile(Path: string, Func)
-    local Cached = isfile(Path) and readfile(Path) or nil
-    if Cached and Cached:sub(1, 1) == "<" then
-        Cached = nil -- poisoned cache from a failed download, refetch
-    end
-    if not Cached then
-        local Success, Response = pcall(function()
-            return (select(2, pcall(function() return readfile(`src/{select(1, Path:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
-        end)
-        if not Success or Response == nil or (typeof(Response) == "string" and Response:sub(1, 1) == "<") then
-            error("missing or invalid: " .. Path)
+local function DownloadFile(FilePath: string, Reader)
+    local Relative = select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))
+    local SourcePath = `src/{Relative}`
+    local SourceOk, Source = pcall(readfile, SourcePath)
+    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
+    local CacheOk, Cached = pcall(readfile, FilePath)
+    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
+    local CachePrefix = "-- cakeware cache\n"
+
+    if HasSource then
+        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
+        if CachedSource ~= Source then
+            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
+            if not WriteOk then
+                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
+            end
         end
-        if Path:find(".lua") then
-            Response = `-- cakeware cache\n{Response}`
+        if Reader then
+            return Reader(FilePath)
         end
-        writefile(Path, Response)
-    else
-        return Cached
+        return Source
     end
-    return (Func or readfile)(Path)
+
+    if HasCache then
+        return (Reader or readfile)(FilePath)
+    end
+    if not SourceOk then
+        error(Source, 0)
+    end
+    error(`missing or invalid: {FilePath}`, 0)
 end
 local function GetExecutorName()
     if not identifyexecutor then
