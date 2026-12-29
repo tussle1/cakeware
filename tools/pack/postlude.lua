@@ -34,7 +34,22 @@ local GuiChunk = ls(readfile(Directory .. "/guis/based.lua"), "gui")
 if not GuiChunk then
 	error("[cakeware] the menu didnt compile")
 end
-cakeware, RunPremium = GuiChunk(License)
+
+local GuiOk, GuiError = pcall(function()
+	cakeware, RunPremium = GuiChunk(License)
+end)
+if not GuiOk then
+	warn("[cakeware] the menu failed to start: " .. tostring(GuiError))
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = "cakeware",
+			Text = tostring(GuiError),
+			Duration = 20,
+		})
+	end)
+	print("[cakeware] stopped before the games loaded, see the error above")
+	return
+end
 shared.cakeware = cakeware
 _G.cakeware = cakeware
 getgenv().used_init = true

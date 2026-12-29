@@ -22,6 +22,24 @@ local Run = function(Callback: () -> ())
     warn(`[cakeware] {Error}`)
 end
 
+-- if the menu cannot come up, say why in the console and on screen instead of
+-- dying quietly inside the executor
+local function Report(Message: string)
+    local Text = `[cakeware] {Message}`
+    pcall(function()
+        getgenv().cakewareerror = Text
+    end)
+    warn(Text)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "cakeware",
+            Text = Message,
+            Duration = 20,
+        })
+    end)
+    return Text
+end
+
 local Directory = shared.CakewareDeveloper and "cakeware_dev" or "cakeware"
 local isfile = isfile or function(Path: string): boolean
     local Success, Data = pcall(readfile, Path)
@@ -150,18 +168,21 @@ local B
 do
     local core = `{Directory}/based/hub.lua`
     if not isfile(core) then
-        error("[cakeware] based/hub.lua is missing, re-run the loader", 0)
+        error(Report("based/hub.lua is missing, re-run the loader"), 0)
     end
 
     local Chunk, CompileError = loadstring(readfile(core), "based")
     if not Chunk then
-        error(`[cakeware] based/hub.lua did not compile: {CompileError}`, 0)
+        error(Report(`the menu core did not compile: {CompileError}`), 0)
     end
 
-    Chunk()
+    local Loaded, LoadError = pcall(Chunk)
+    if not Loaded then
+        error(Report(`the menu core crashed while loading: {LoadError}`), 0)
+    end
     B = getgenv().BASED
     if type(B) ~= "table" or not B.Window then
-        error("[cakeware] based/hub.lua did not return a hub", 0)
+        error(Report("the menu core did not hand back a window"), 0)
     end
 end
 
@@ -172,7 +193,7 @@ end
 -- cakeware.gui.ScaledGui and read ClickGui.Visible / AbsoluteSize to know whether
 -- the menu is up, so the shape has to survive
 -- ---------------------------------------------------------------------------
-do
+local GuiOk, GuiError = pcall(function()
     local gui = B.screen(9999998, "cakeware")
     cakeware.gui = gui
 
@@ -197,6 +218,10 @@ do
             Click.Visible = Open
         end
     end)
+end)
+if not GuiOk then
+    Report(`the overlay container failed: {GuiError}`)
+    cakeware.gui = cakeware.gui or { AbsoluteSize = Vector2.new(1920, 1080), ScaledGui = { ClickGui = { Visible = false } } }
 end
 
 local Window, Config, UI, Motion = B.Window, B.Config, B.UI, B.Motion
@@ -779,13 +804,15 @@ function cakeware:Uninject()
 end
 cakeware.Remove = cakeware.Uninject
 
+cakeware.Report = Report
+
 function cakeware:LoadGUI()
     Config.define("app.scale", 100)
 
     if not Window.built then
         local Ok, Error = pcall(Window.build)
         if not Ok then
-            warn(`[cakeware] the menu could not be built: {Error}`)
+            Report(`the menu could not be built: {Error}`)
             return
         end
     end
