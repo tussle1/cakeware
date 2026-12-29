@@ -33572,7 +33572,7 @@ Run(function()
 	    AddButtonIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	    AddButtonIcon.BackgroundTransparency = 1
 	    AddButtonIcon.Image = GetCakewareAsset(`{cakeware.Directory}/assets/new/add.png`)
-	    AddButtonIcon.ImageColor3 = Color3.fromHSV(0.46, 0.96, 0.52)
+	    AddButtonIcon.ImageColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 	    AddButtonIcon.Parent = AddButton
 	    local ChildrenList: Frame = Instance.new("Frame")
 	    ChildrenList.Size = UDim2.new(1, 0, 1, -40)

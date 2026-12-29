@@ -1978,6 +1978,7 @@ function cakeware:CreateOverlay(Properties)
 end
 
 local DefaultGUI, DefaultMain
+local GUIThemeVersion = 2
 
 local function CollectConfig(GuiData, MainData, Skip)
     for _, Category: any in cakeware.Categories do
@@ -2069,6 +2070,25 @@ local function LoadProfile(self, SkipGui: boolean?, Profile: string?, Generation
             end
 
             StripLegacyMax(GuiData.Categories)
+        end
+
+        if not SkipGui and GuiData.GUIThemeVersion ~= GUIThemeVersion then
+            local MainCategory = GuiData.Categories.Main
+            local Settings = type(MainCategory) == "table" and MainCategory.Settings or nil
+            local Options = type(Settings) == "table" and Settings.Settings or nil
+            if type(Options) == "table" and type(Options["GUI Theme"]) == "table" then
+                -- Migrate old profiles once; later theme choices remain customizable.
+                Options["GUI Theme"] = {
+                    Hue = 0,
+                    Sat = 0,
+                    Value = 1,
+                    Notch = 4,
+                    CustomColor = false,
+                    Rainbow = false
+                }
+                GuiData.GUIThemeVersion = GUIThemeVersion
+                NeedsSave = true
+            end
         end
 
         self.Profile = Profile or GuiData.Profile or "default"
@@ -4271,6 +4291,7 @@ function cakeware:Save(NewProfile: string?)
 
     local GuiData = {
         Categories = {},
+        GUIThemeVersion = GUIThemeVersion,
         Profile = NewProfile or self.Profile,
         v = 1
     }
@@ -4357,7 +4378,7 @@ function cakeware:ExportConfig()
         return nil, "your config has not finished loading yet"
     end
 
-    local GuiData = {Categories = {}}
+    local GuiData = {Categories = {}, GUIThemeVersion = GUIThemeVersion}
     local MainData = {Modules = {}, Categories = {}, Legit = {}}
     local Success, Error = pcall(CollectConfig, GuiData, MainData)
 
@@ -9088,7 +9109,7 @@ Components = {
 		        setthreadidentity(8)
 		    end
 		
-		    if Data.Rainbow then
+		    if (Data.Rainbow or false) ~= self.Rainbow then
 		        self:Toggle()
 		    end
 		

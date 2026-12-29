@@ -8974,7 +8974,7 @@ Run(function()
 	end
 	Hand = Instance.new("Frame")
 	Hand.AnchorPoint = Vector2.new(0.5, 1)
-	Hand.BackgroundColor3 = Color3.fromRGB(6, 161, 126)
+	Hand.BackgroundColor3 = Color3.fromHSV(cakeware.GUIColor.Hue, cakeware.GUIColor.Sat, cakeware.GUIColor.Value)
 	Hand.BorderSizePixel = 0
 	Hand.Name = "Hand"
 	Hand.Position = UDim2.fromOffset(70, 65)
