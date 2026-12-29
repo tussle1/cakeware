@@ -6,9 +6,10 @@ local cakeware = {
     DiscordInvite = nil,
     FavoriteCount = 0,
     GUIColor = {
-        Hue = 0.46,
-        Sat = 0.96,
-        Value = 0.52
+        Hue = 0,
+        Rainbow = false,
+        Sat = 0,
+        Value = 1
     },
     HeldKeybinds = {},
     Loaded = false,
@@ -1132,8 +1133,8 @@ CakewareColors = {
     Raised = Color3.fromRGB(40, 39, 40),
     Outline = Color3.fromRGB(54, 53, 54),
     Input = Color3.fromRGB(20, 20, 20),
-    Accent = Color3.fromRGB(5, 134, 105),
-    AccentHover = Color3.fromRGB(6, 161, 126),
+    Accent = Color3.fromRGB(255, 255, 255),
+    AccentHover = Color3.fromRGB(255, 255, 255),
     Danger = Color3.fromRGB(250, 50, 56),
     Favorite = Color3.fromRGB(236, 129, 44),
     Share = Color3.fromRGB(236, 170, 118)
@@ -2585,7 +2586,7 @@ function cakeware:LoadGUI()
 	        Icon = GetCakewareAsset(`{cakeware.Directory}/assets/new/friends.png`),
 	        Size = UDim2.fromOffset(17, 16),
 	        Placeholder = "Roblox username",
-	        Color = Color3.fromRGB(5, 134, 105),
+	        Color = Color3.fromRGB(255, 255, 255),
 	        Function = function()
 	            Friends.Update:Fire()
 	            Friends.ColorUpdate:Fire(FriendsColor.Hue, FriendsColor.Sat, FriendsColor.Value)
@@ -5545,7 +5546,7 @@ Components = {
 		    Options = {},
 		    Type = "CategoryList"
 		}
-		Props.Color = Props.Color or Color3.fromRGB(5, 134, 105)
+		Props.Color = Props.Color or Color3.fromRGB(255, 255, 255)
 		
 		local Window: TextButton = Instance.new("TextButton")
 		Window.AutoButtonColor = false
@@ -8905,18 +8906,18 @@ Components = {
 	GUISlider = function(Props, Children, API)
 		local Component = {
 		    CustomColor = false,
-		    Hue = 0.46,
+		    Hue = 0,
 		    Notch = 4,
 		    Rainbow = false,
-		    Sat = 0.96,
+		    Sat = 0,
 		    Type = "GUISlider",
-		    Value = 0.52
+		    Value = 1
 		}
 		local Colors: {Color3} = {
 		    Color3.fromRGB(250, 50, 56),
 		    Color3.fromRGB(242, 99, 33),
 		    Color3.fromRGB(252, 179, 22),
-		    Color3.fromRGB(5, 133, 104),
+		    Color3.fromRGB(255, 255, 255),
 		    Color3.fromRGB(47, 122, 229),
 		    Color3.fromRGB(126, 84, 217),
 		    Color3.fromRGB(232, 96, 152)
@@ -11804,7 +11805,7 @@ Components = {
 		
 		local function AccentColor()
 		    local GUIColor = cakeware.GUIColor
-		    if not GUIColor then return Color3.fromRGB(5, 133, 102) end
+		    if not GUIColor then return Color3.fromRGB(255, 255, 255) end
 		    return Color3.fromHSV(GUIColor.Hue, GUIColor.Sat, GUIColor.Value)
 		end
 		
@@ -14656,7 +14657,7 @@ Components = {
 		    Window = {Visible = false}
 		}
 		
-		Props.Color = Props.Color or Color3.fromRGB(5, 134, 105)
+		Props.Color = Props.Color or Color3.fromRGB(255, 255, 255)
 		local TextList: TextButton = Instance.new("TextButton")
 		TextList.AutoButtonColor = false
 		TextList.BackgroundColor3 = Color.Dark(Children.BackgroundColor3, Props.Darker and 0.02 or 0)
