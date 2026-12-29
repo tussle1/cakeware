@@ -6857,6 +6857,16 @@ Run(function()
 	    RecoveryCap = 0,
 	    RecoveryStep = 0.015
 	}
+	local function GetHitregHits(): number
+	    local Adjuster = cakeware.Modules and cakeware.Modules.HitregAdjuster
+	    local Option = Adjuster and Adjuster.Options and Adjuster.Options.Hitreg
+	    local Value: number? = tonumber(Option and Option.Value)
+	    if Value and Value == Value and Value > 1 and Value ~= math.huge then
+	        return Value
+	    end
+	    return 35
+	end
+
 	local function GetHitLifetime(): number
 	    return math.max(2, LocalPlayer:GetNetworkPing() * 2 + 0.3, (ConfirmMin or 0) + HitregTiming.Spread + 0.5)
 	end
@@ -7253,15 +7263,16 @@ Run(function()
 	                FrameStep = Delta
 	            end))
 	
-	            local Entities, ScanClock = {}, 0
+	            local Entities, ScanClock = {}, math.huge * -1
 	            local function Rescan()
-	                ScanClock = 0
+	                ScanClock = math.huge * -1
 	            end
 	            Killaura:Clean(Entity.Events.EntityAdded:Connect(Rescan))
 	            Killaura:Clean(Entity.Events.EntityRemoved:Connect(Rescan))
 	
 	            local Attacked, SwingOnly, AttackedPool = {}, {}, {}
 	            local SwingCooldown, LastHit, ProjectileIndex = 0, 0, 1
+	            local HasHit = false
 	            (function()
 	                repeat
 	                    if cakeware.ThreadFix then
@@ -7331,8 +7342,10 @@ Run(function()
 	                            local DisplayName: string = SwordMeta and SwordMeta.displayName or ""
 	                            local FuryMultiplier: number = bedwars.StatusEffectUtil:isActive(LocalPlayer.Character, "fury_potion") and FuryScale or 1
 	                            local SwordSpeed: number = SwordMeta and SwordMeta.sword and SwordMeta.sword.attackSpeed or 0.3
-	                            local Spacing, SpeedScale, GapMin, AttackCooldown, Stock = SwordTiming.Calculate(SwordSpeed, FuryMultiplier, HighHitreg.Enabled, HitBudget)
-	                            local Quantized: boolean = Stock and HighHitreg.Enabled and Hitreg.Value ~= "Burst" and HitregTiming.AlignFrames and FrameTime > 1 / 30
+	                            local HitregHits: number = GetHitregHits()
+	                            local HighTiming: boolean = HighHitreg.Enabled or HitregHits > 35
+	                            local Spacing, SpeedScale, GapMin, AttackCooldown, Stock = SwordTiming.Calculate(SwordSpeed, FuryMultiplier, HighTiming, HitBudget, HitregHits)
+	                            local Quantized: boolean = Stock and HighTiming and Hitreg.Value ~= "Burst" and HitregTiming.AlignFrames and FrameTime > 1 / 30
 	                            local Variation: number = math.max(HitregTiming.Spread, tick() < HitregTiming.PeakUntil and HitregTiming.Peak or 0)
 	                            local Margin: number = 0
 	                            if Stock and HighHitreg.Enabled and Hitreg.Value ~= "Burst" then
@@ -7346,16 +7359,16 @@ Run(function()
 	                                local Jitter: number = Variation > HitregTiming.Noise and math.clamp(Variation * Scale - math.max(Spacing - HitFloor * SpeedScale, 0) + Reserve, 0, HitregTiming.Margin) or 0
 	                                Margin = math.max(Minimum, Warmup, Latency, Jitter)
 	                            end
-	                            if Stock and HighHitreg.Enabled then
+	                            if Stock and HighTiming then
 	                                GapMin = math.max(GapMin + GhostDelay + Margin, AttackSpeed.Value)
 	                            end
-	                            local Band: number = (HighHitreg.Enabled and 10 / 34 or 10 / 33) * SpeedScale
-	                            local BandFloor: number = math.max(HighHitreg.Enabled and 10 / 35 or 10 / 34, CleanFloor) * SpeedScale
+	                            local Band: number = (HighTiming and 10 / 34 or 10 / 33) * SpeedScale
+	                            local BandFloor: number = math.max(HighTiming and 10 / 35 or 10 / 34, CleanFloor) * SpeedScale
 	                            local Frames: number = math.floor(Band / FrameTime)
 	                            if Stock and (math.ceil(Spacing / FrameTime) * FrameTime) > Band and (Frames * FrameTime) >= BandFloor then
 	                                Spacing = math.max((Frames * FrameTime) - (FrameTime * 0.5), GapFloor * SpeedScale)
 	                            end
-	                            local Precise: boolean = Stock and HighHitreg.Enabled and Hitreg.Value ~= "Burst" and not Quantized and (math.ceil(Spacing / FrameTime) * FrameTime) > Band
+	                            local Precise: boolean = Stock and HighTiming and Hitreg.Value ~= "Burst" and (HitregHits > 35 or (not Quantized and (math.ceil(Spacing / FrameTime) * FrameTime) > Band))
 	                            local Reach: number = getReach(Sword.tool)
 	                            local RangeLimit: number = GetRangeLimit(Reach)
 	
@@ -7440,7 +7453,10 @@ Run(function()
 	
 	                                local GameCooldown: number = math.max((bedwars.SwordController.lastAttack + AttackCooldown) - workspace:GetServerTimeNow(), 0)
 	                                local HitDelay: number = Hitreg.Value == "Burst" and math.max(GhostDelay, AttackSpeed.Value, BurstWait) or math.max(HitBudget, Spacing + GhostDelay + Margin, AttackSpeed.Value, GameCooldown)
-	                                local Deadline: number = math.max(SwingCooldown + HitDelay, LastHit + GapMin, tick() + GameCooldown)
+	                                local Deadline: number = tick() + GameCooldown
+	                                if HasHit then
+	                                    Deadline = math.max(SwingCooldown + HitDelay, LastHit + GapMin, Deadline)
+	                                end
 	                                local Tracked: boolean = Hitreg.Value ~= "Burst" and type(v.Character:GetAttribute("LastDamageTakenTime")) == "number"
 	                                local LatencyGuard, Waiting = Tracked and Stock and HighHitreg.Enabled and LocalPlayer:GetNetworkPing() >= 0.12, false
 	                                if Tracked then
@@ -7482,8 +7498,9 @@ Run(function()
 	                                    LastAttack = tick()
 	                                    store.attackReach = (Delta.Magnitude * 100) // 1 / 100
 	                                    store.attackReachUpdate = tick() + 1
-	                                    SwingCooldown = math.max(SwingCooldown + HitDelay, tick() - (Stock and HighHitreg.Enabled and Hitreg.Value ~= "Burst" and math.min(FrameTime, HitDelay - HitFloor * SpeedScale) or 0))
+	                                    SwingCooldown = math.max(Deadline, tick() - (Stock and HighTiming and Hitreg.Value ~= "Burst" and math.min(FrameTime, HitDelay - HitFloor * SpeedScale) or 0))
 	                                    LastHit = tick()
+	                                    HasHit = true
 	                                    if Hitreg.Value == "Burst" then
 	                                        BurstShots += 1
 	                                        if BurstShots >= BurstHits.Value then
@@ -7610,10 +7627,10 @@ Run(function()
 	                                end
 	                            end
 	                        end
-	                    else
-	                        ScanClock = 0
-	                    end
-	
+			                    else
+			                        ScanClock = math.huge * -1
+			                    end
+
 	                    do
 	                        local Ghosted: boolean = false
 	                        local Recovery: boolean = HighHitreg.Enabled and Hitreg.Value ~= "Burst" and SwordMeta and SwordMeta.sword and SwordMeta.sword.attackSpeed == 0.3 and HitregTiming.RecoveryCap > 0 or false
