@@ -51,4 +51,17 @@ check("toast", ok2, err2)
 local ok3, err3 = pcall(function() CAKEWARE_RESULT:LoadGUI() end)
 check("LoadGUI idempotent", ok3, err3)
 
+-- the corner icon: present, parented to the overlay, and one click toggles the menu
+check("cakeware icon exists", CAKEWARE_RESULT.ToggleIcon ~= nil)
+check("icon sits on the overlay", CAKEWARE_RESULT.ToggleIcon and CAKEWARE_RESULT.ToggleIcon.Parent == CAKEWARE_RESULT.gui)
+local Icon = CAKEWARE_RESULT.ToggleIcon
+if Icon then
+	check("icon named", Icon.Name == "cakewareToggle", Icon.Name)
+	local before = B.Window.open
+	Icon:_fire("Activated")
+	check("icon click closes the menu", B.Window.open == not before, tostring(B.Window.open))
+	Icon:_fire("Activated")
+	check("icon click reopens it", B.Window.open == before)
+end
+
 print(fails == 0 and "HARNESS PASS" or ("HARNESS FAIL " .. fails))
