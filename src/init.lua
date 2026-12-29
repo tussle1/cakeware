@@ -45,7 +45,26 @@ end
 if not isfile(`{Directory}/profiles/gui.txt`) then
 	writefile(`{Directory}/profiles/gui.txt`, "based")
 end
-cakeware, RunPremium = ls(readfile(`{Directory}/guis/based.lua`), "gui")(License)
+do
+	local GuiChunk = ls(readfile(`{Directory}/guis/based.lua`), "gui")
+	if not GuiChunk then
+		error("[cakeware] the menu didnt compile")
+	end
+	local GuiOk, GuiError = pcall(function()
+		cakeware, RunPremium = GuiChunk(License)
+	end)
+	if not GuiOk then
+		warn(`[cakeware] the menu failed to start: {GuiError}`)
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = "cakeware",
+				Text = tostring(GuiError),
+				Duration = 20,
+			})
+		end)
+		return
+	end
+end
 shared.cakeware = cakeware
 _G.cakeware = cakeware
 getgenv().used_init = true
