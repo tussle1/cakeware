@@ -224,6 +224,61 @@ if not GuiOk then
     cakeware.gui = cakeware.gui or { AbsoluteSize = Vector2.new(1920, 1080), ScaledGui = { ClickGui = { Visible = false } } }
 end
 
+-- the core registers its fonts, icons and sounds from disk here; without this the
+-- first TextLabel gets a nil FontFace and the whole window fails to build
+do
+    -- the core reads its letters from BasedHub/fonts on disk; we ship Inter under
+    -- assets/new, so put a copy where it looks before it registers them
+    local FontFiles = {
+        ["fonts/Inter-Regular.ttf"] = "inter.ttf",
+        ["fonts/Inter-Medium.ttf"] = "intersb.ttf",
+        ["fonts/Inter-SemiBold.ttf"] = "intersb.ttf",
+        ["fonts/Inter-Bold.ttf"] = "interbd.ttf",
+    }
+    pcall(function()
+        if isfolder and makefolder and writefile and readfile then
+            if not isfolder("BasedHub") then
+                makefolder("BasedHub")
+            end
+            if not isfolder("BasedHub/fonts") then
+                makefolder("BasedHub/fonts")
+            end
+            for Target, Source in FontFiles do
+                local Path = `BasedHub/{Target}`
+                if not isfile(Path) then
+                    local Ok, Data = pcall(readfile, `{Directory}/assets/new/{Source}`)
+                    if Ok and type(Data) == "string" and #Data > 0 then
+                        pcall(writefile, Path, Data)
+                    end
+                end
+            end
+        end
+    end)
+
+    local Ready, BootError = pcall(function()
+        if not B.Assets.ready then
+            B.Assets.init()
+        end
+    end)
+    if not Ready then
+        Report(`the assets did not load: {BootError}`)
+    end
+
+    local Keys = {
+        "text400", "text500", "text600", "text700",
+        "mono400", "mono500",
+        "serif", "serifItalic",
+        "wideBold", "wideBlack",
+        "craft", "proggy", "proggyTiny",
+    }
+    local Fallback = Font.fromEnum(Enum.Font.Gotham)
+    for _, Key in Keys do
+        if B.F[Key] == nil then
+            B.F[Key] = Fallback
+        end
+    end
+end
+
 local Window, Config, UI, Motion = B.Window, B.Config, B.UI, B.Motion
 local PAGE_ICON = {
     Main = "home",
