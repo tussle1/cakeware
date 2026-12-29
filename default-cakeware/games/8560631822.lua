@@ -2,39 +2,26 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Message = loadstring(...)
     if Message and cakeware then
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
-        end)
+        cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
     end
     return Chunk
 end
-
+local isfile = isfile or function(File: string)
+    local Success, Result = pcall(function()
+        return readfile(File)
+    end)
+    return Success and Result ~= nil and Result ~= ""
+end
 cakeware.Place = 6872274481
 local FilePath: string = `{cakeware.Directory}/games/{cakeware.Place}.lua`
-local SourcePath: string = `src/games/{cakeware.Place}.lua`
-local SourceOk, Source = pcall(readfile, SourcePath)
-local CacheOk, Cached = pcall(readfile, FilePath)
-local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
-local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
-local CachePrefix = "-- cakeware cache\n"
-
-if HasSource then
-    local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
-    if CachedSource ~= Source then
-        local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
-        if not WriteOk then
-            warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
-        end
+if not isfile(FilePath) then
+    local Success, Result = pcall(function()
+        return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
+    end)
+    if not Success then
+        error(Result)
     end
-    loadstring(Source, "bedwars")()
-    return
-end
 
-if HasCache then
-    loadstring(Cached, "bedwars")()
-    return
+    writefile(FilePath, `-- cakeware cache\n{Result}`)
 end
-if not SourceOk then
-    error(Source, 0)
-end
-error(`missing or invalid: {FilePath}`, 0)
+loadstring(readfile(FilePath), "bedwars")()

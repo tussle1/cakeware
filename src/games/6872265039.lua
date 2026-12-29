@@ -1,26 +1,15 @@
-local Executor = ""
-if identifyexecutor then
-    local Ok, Name = pcall(identifyexecutor)
-    if Ok then
-        Executor = Name or ""
-    end
-end
-if table.find({"Solara", "Xeno"}, Executor) then
+if table.find({"Solara", "Xeno"}, ({identifyexecutor()})[1]) then
     return false
 end
 local Run = function(Func: () -> ())
     xpcall(Func, function(Message)
-        warn(`[cakeware] BedWars module stopped: {Message}`)
+        warn(`[cakeware] {Message}\n{debug.traceback(nil, 2)}`)
         if shared.cakeware then
-            pcall(function()
-                shared.cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
-            end)
+            shared.cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
         end
     end)
 
-    if shared.cakeware and type(shared.cakeware.YieldBuild) == "function" then
-        pcall(shared.cakeware.YieldBuild)
-    end
+    shared.cakeware.YieldBuild()
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference

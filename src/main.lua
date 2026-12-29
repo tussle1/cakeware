@@ -63,9 +63,7 @@ local cakeware, RunPremium
 local loadstring = function(...)
     local Chunk, Error = loadstring(...)
     if Error and cakeware then
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
-        end)
+        cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
     end
     return Chunk
 end
@@ -107,112 +105,74 @@ if IsMadium and game.GameId == 2619619496 and not Players.LocalPlayer:GetAttribu
 end
 
 local function DownloadFile(FilePath: string, Reader)
-    local Relative = select(1, FilePath:gsub(`^{Directory}/`, ""))
-    local SourcePath = `src/{Relative}`
-    local SourceOk, Source = pcall(readfile, SourcePath)
-    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
-    local CacheOk, Cached = pcall(readfile, FilePath)
-    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
-    local CachePrefix = "-- cakeware cache\n"
-
-    if HasSource then
-        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
-        if CachedSource ~= Source then
-            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
-            if not WriteOk then
-                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
-            end
+    if isfile(FilePath) and readfile(FilePath):sub(1, 1) == "<" then
+    	pcall(delfile, FilePath) -- poisoned cache, refetch
+    end
+    if not isfile(FilePath) then
+        local Success, Response = pcall(function()
+            return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{Directory}/`, ""))}`) end)))
+        end)
+        if not Success then
+            error(Response)
         end
-        if Reader then
-            return Reader(FilePath)
+        if FilePath:find(".lua") then
+            Response = `-- cakeware cache\n{Response}`
         end
-        return Source
+        writefile(FilePath, Response)
     end
-
-    if HasCache then
-        return (Reader or readfile)(FilePath)
-    end
-    if not SourceOk then
-        error(Source, 0)
-    end
-    error(`missing or invalid: {FilePath}`, 0)
+    return (Reader or readfile)(FilePath)
 end
 
 local function FinishLoading()
-    -- A broken feature must not leave the loader permanently marked as running.
-    -- Keep the existing load/teleport sequence, but contain its failures as well.
-    local Ok, Error = pcall(function()
-        cakeware.Init = nil
-        cakeware:Load()
-
-        local TeleportedServers: boolean?
-        cakeware:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
-            if (not TeleportedServers) and (not shared.CakewareIndependent) then
-                TeleportedServers = true
-                local TeleportScript: string = [[
-					shared.cakewarereload = true
-					loadstring(readfile('cakeware/main.lua'), 'main')(_scriptconfig)
-				]]
-                local TeleportConfig: string = HttpService:JSONEncode(License)
-                TeleportConfig = TeleportConfig:gsub('":true', "=true"):gsub('{"', "{")
-                TeleportConfig = TeleportConfig:gsub(',"', ","):gsub('":', "=")
-                TeleportConfig = TeleportConfig:gsub("%[", "{"):gsub("%]", "}")
-                TeleportScript = TeleportScript:gsub("_key", tostring(License.Key or "_key"))
-                TeleportScript = TeleportScript:gsub("_scriptconfig", TeleportConfig)
-                if shared.CakewareDeveloper then
-                    TeleportScript = `shared.CakewareDeveloper = true\n{TeleportScript}`
-                end
-                if shared.CakewareCustomProfile then
-                    TeleportScript = `shared.CakewareCustomProfile = "{shared.CakewareCustomProfile}"\n{TeleportScript}`
-                end
-                cakeware:Save()
-                queue_on_teleport(TeleportScript)
-            end
-        end))
-
-        if not shared.cakewarereload then
-            local OpenMenu = cakeware.CakewareButton and "tap the cake at the top" or `press {table.concat(cakeware.GUIBind and cakeware.GUIBind.Keys or {"RightShift"}, " + ")}`
-            cakeware:CreateNotification("cakeware", OpenMenu .. " to open the menu", 5)
-            task.delay(0.05, function()
-                if shared.updated then
-                    cakeware:CreateNotification("cakeware", `updated from {(shared.updated or ""):sub(1, 8)} to {(readfile(`{Directory}/profiles/commit.txt`) or ""):sub(1, 8)}`, 10, "info")
-                end
-            end)
-        end
-    end)
+    cakeware.Init = nil
+    cakeware:Load()
     shared.cakewareloading = nil
-    if not Ok then
-        warn(`[cakeware] finish loading stopped: {Error}`)
+
+    local TeleportedServers: boolean?
+    cakeware:Clean(Players.LocalPlayer.OnTeleport:Connect(function()
+        if (not TeleportedServers) and (not shared.CakewareIndependent) then
+            TeleportedServers = true
+            local TeleportScript: string = [[
+				shared.cakewarereload = true
+				loadstring(readfile('cakeware/main.lua'), 'main')(_scriptconfig)
+			]]
+            local TeleportConfig: string = HttpService:JSONEncode(License)
+            TeleportConfig = TeleportConfig:gsub('":true', "=true"):gsub('{"', "{")
+            TeleportConfig = TeleportConfig:gsub(',"', ","):gsub('":', "=")
+            TeleportConfig = TeleportConfig:gsub("%[", "{"):gsub("%]", "}")
+            TeleportScript = TeleportScript:gsub("_key", tostring(License.Key or "_key"))
+            TeleportScript = TeleportScript:gsub("_scriptconfig", TeleportConfig)
+            if shared.CakewareDeveloper then
+                TeleportScript = `shared.CakewareDeveloper = true\n{TeleportScript}`
+            end
+            if shared.CakewareCustomProfile then
+                TeleportScript = `shared.CakewareCustomProfile = "{shared.CakewareCustomProfile}"\n{TeleportScript}`
+            end
+            cakeware:Save()
+            queue_on_teleport(TeleportScript)
+        end
+    end))
+
+    if not shared.cakewarereload then
+        local OpenMenu = cakeware.CakewareButton and "tap the cake at the top" or `press {table.concat(cakeware.GUIBind and cakeware.GUIBind.Keys or {"RightShift"}, " + ")}`
+        cakeware:CreateNotification("cakeware", OpenMenu .. " to open the menu", 5)
+        task.delay(0.05, function()
+            if shared.updated then
+                cakeware:CreateNotification("cakeware", `updated from {(shared.updated or ""):sub(1, 8)} to {(readfile(`{Directory}/profiles/commit.txt`) or ""):sub(1, 8)}`, 10, "info")
+            end
+        end)
     end
 end
 
 if not isfile(`{Directory}/profiles/gui.txt`) then
-    writefile(`{Directory}/profiles/gui.txt`, "based")
+    writefile(`{Directory}/profiles/gui.txt`, "new")
 end
-local Gui: string = "based"
+local Gui: string = "new"
 
 if not isfolder(`{Directory}/assets/{Gui}`) then
     makefolder(`{Directory}/assets/{Gui}`)
 end
-local GuiOk, GuiError = pcall(function()
-    local GuiChunk = loadstring(DownloadFile(`{Directory}/guis/{Gui}.lua`), "gui")
-    if not GuiChunk then
-        error("[cakeware] the menu didnt compile", 0)
-    end
-    cakeware, RunPremium = GuiChunk(License)
-end)
-if not GuiOk or type(cakeware) ~= "table" then
-    shared.cakewareloading = nil
-    warn(`[cakeware] the menu failed to start: {GuiError}`)
-    pcall(function()
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "cakeware",
-            Text = tostring(GuiError),
-            Duration = 20,
-        })
-    end)
-    return
-end
+cakeware, RunPremium = loadstring(DownloadFile(`{Directory}/guis/{Gui}.lua`), "gui")(License)
 shared.cakeware = cakeware
 shared.cakewaresmooth = false
 _G.cakeware = cakeware
@@ -237,56 +197,12 @@ if shared.maincakeware then
     return
 end
 
-local function LoadFeature(Relative: string, Name: string, Argument: any, Optional: boolean?)
-    local Path: string = `{Directory}/{Relative}`
-    local ExistsOk, Exists = pcall(isfile, Path)
-    if not ExistsOk then
-        warn(`[cakeware] {Name} could not be checked: {Exists}`)
-        return
-    end
-
-    -- DownloadFile can fail while refreshing a missing cache entry.  Compile and
-    -- execution are separate so the console identifies the failing stage.
-    local SourceOk, Source = pcall(DownloadFile, Path)
-    if not SourceOk then
-        if Optional and not Exists then
-            return
-        end
-        warn(`[cakeware] {Name} could not be read: {Source}`)
-        return
-    end
-    local CompileOk, Chunk, CompileError = pcall(loadstring, Source, Name)
-    if not CompileOk then
-        warn(`[cakeware] {Name} could not compile: {Chunk}`)
-        return
-    end
-    if not Chunk then
-        warn(`[cakeware] {Name} did not compile: {CompileError}`)
-        return
-    end
-    local Ok, Error = pcall(Chunk, Argument)
-    if not Ok then
-        warn(`[cakeware] {Name} stopped: {Error}`)
-    end
-end
-
 if not shared.CakewareIndependent then
-    LoadFeature("games/universal.lua", "universal", License)
-    LoadFeature(`games/{game.PlaceId}.lua`, tostring(game.PlaceId), License, true)
-    LoadFeature("libraries/main.lua", "main", License)
-
-    local Total, Tabs = 0, 0
-    for _, Category in pairs(cakeware.Categories or {}) do
-        local Count = #(Category.Modules or {})
-        Total += Count
-        if Count > 0 then
-            Tabs += 1
-        end
+    loadstring(DownloadFile(`{Directory}/games/universal.lua`), "universal")(License)
+    if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
+        loadstring(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
     end
-    print(`[cakeware] {Total} modules across {Tabs} tabs`)
-    if Total == 0 then
-        warn("[cakeware] nothing registered: a feature file failed; see the errors above")
-    end
+    loadstring(DownloadFile(`{Directory}/libraries/main.lua`), "main")(License)
     FinishLoading()
 else
     cakeware.Init = FinishLoading

@@ -2,9 +2,7 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Error = loadstring(...)
     if Error and cakeware then
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
-        end)
+        cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
     end
     return Chunk
 end
@@ -14,71 +12,31 @@ local isfile = isfile or function(File: string)
     end)
     return Success and Contents ~= nil and Contents ~= ""
 end
-local function DownloadFile(FilePath: string, Reader)
-    local Relative = select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))
-    local SourcePath = `src/{Relative}`
-    local SourceOk, Source = pcall(readfile, SourcePath)
-    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
-    local CacheOk, Cached = pcall(readfile, FilePath)
-    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
-    local CachePrefix = "-- cakeware cache\n"
-
-    if HasSource then
-        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
-        if CachedSource ~= Source then
-            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
-            if not WriteOk then
-                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
-            end
-        end
-        if Reader then
-            return Reader(FilePath)
-        end
-        return Source
+local function DownloadFile(Path: string, Func)
+    local Cached = isfile(Path) and readfile(Path) or nil
+    if Cached and Cached:sub(1, 1) == "<" then
+        Cached = nil -- poisoned cache from a failed download, refetch
     end
-
-    if HasCache then
-        return (Reader or readfile)(FilePath)
-    end
-    if not SourceOk then
-        error(Source, 0)
-    end
-    error(`missing or invalid: {FilePath}`, 0)
-end
-local function GetExecutorName()
-    if not identifyexecutor then
-        return ""
-    end
-    local Ok, Name = pcall(identifyexecutor)
-    return Ok and Name or ""
-end
-
-local function LoadLibrary(Name: string, Path: string)
-    local Ok, Result = pcall(function()
-        local Chunk = loadstring(DownloadFile(Path), Name)
-        if not Chunk then
-            error(`[cakeware] {Name} did not compile`, 0)
-        end
-        return Chunk()
-    end)
-    if not Ok then
-        warn(`[cakeware] library {Name} stopped: {Result}`)
-        return nil
-    end
-    return Result
-end
-
-local Run = function(Func)
-    xpcall(Func, function(Message)
-        warn(`[cakeware] universal module stopped: {Message}`)
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
+    if not Cached then
+        local Success, Response = pcall(function()
+            return (select(2, pcall(function() return readfile(`src/{select(1, Path:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
         end)
-    end)
-
-    if cakeware and type(cakeware.YieldBuild) == "function" then
-        pcall(cakeware.YieldBuild)
+        if not Success or Response == nil or (typeof(Response) == "string" and Response:sub(1, 1) == "<") then
+            error("missing or invalid: " .. Path)
+        end
+        if Path:find(".lua") then
+            Response = `-- cakeware cache\n{Response}`
+        end
+        writefile(Path, Response)
+    else
+        return Cached
     end
+    return (Func or readfile)(Path)
+end
+local Run = function(Func)
+    Func()
+
+    cakeware.YieldBuild()
 end
 local queue_on_teleport = queue_on_teleport or function() end
 local cloneref = cloneref or function(Reference: Instance)
@@ -102,7 +60,7 @@ local ContextActionService: ContextActionService = cloneref(game:GetService("Con
 local CoreGui: CoreGui = cloneref(game:GetService("CoreGui"))
 local Stats: Stats = cloneref(game:GetService("Stats"))
 
-local isnetworkowner = table.find({"AWP", "Nihon"}, GetExecutorName()) and isnetworkowner or function()
+local isnetworkowner = identifyexecutor and table.find({"AWP", "Nihon"}, ({identifyexecutor()})[1]) and isnetworkowner or function()
     return true
 end
 local Camera: Camera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA("Camera")
@@ -306,10 +264,10 @@ local function MotorMove(Target: BasePart, Offset: CFrame)
     task.delay(0, Part.Destroy, Part)
 end
 
-local Hash = LoadLibrary("hash", `{cakeware.Directory}/libraries/hash.lua`)
-local PredictionLib = LoadLibrary("prediction", `{cakeware.Directory}/libraries/prediction.lua`)
-Entity = LoadLibrary("entitylibrary", `{cakeware.Directory}/libraries/entity.lua`)
-local Render = LoadLibrary("render", `{cakeware.Directory}/libraries/render.lua`)
+local Hash = loadstring(DownloadFile(`{cakeware.Directory}/libraries/hash.lua`), "hash")()
+local PredictionLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/prediction.lua`), "prediction")()
+Entity = loadstring(DownloadFile(`{cakeware.Directory}/libraries/entity.lua`), "entitylibrary")()
+local Render = loadstring(DownloadFile(`{cakeware.Directory}/libraries/render.lua`), "render")()
 local Whitelist = {
     alreadychecked = {},
     customtags = {},
@@ -1028,9 +986,7 @@ Run(function()
         table.clear(Whitelist)
     end)
 end)
-Run(function()
-    Entity.start()
-end)
+Entity.start()
 
 Run(function()
 	local AimAssist

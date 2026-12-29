@@ -2,9 +2,7 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Message = loadstring(...)
     if Message and cakeware then
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
-        end)
+        cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
     end
     return Chunk
 end
@@ -14,74 +12,33 @@ local isfile = isfile or function(File: string): boolean
     end)
     return Success and Result ~= nil and Result ~= ""
 end
-local function DownloadFile(FilePath: string, Reader)
-    local Relative = select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))
-    local SourcePath = `src/{Relative}`
-    local SourceOk, Source = pcall(readfile, SourcePath)
-    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
-    local CacheOk, Cached = pcall(readfile, FilePath)
-    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
-    local CachePrefix = "-- cakeware cache\n"
-
-    if HasSource then
-        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
-        if CachedSource ~= Source then
-            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
-            if not WriteOk then
-                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
-            end
+local function DownloadFile(FilePath: string, Func)
+    if isfile(FilePath) and readfile(FilePath):sub(1, 1) == "<" then
+    	pcall(delfile, FilePath) -- poisoned cache, refetch
+    end
+    if not isfile(FilePath) then
+        local Success, Result = pcall(function()
+            return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{cakeware.Directory}/`, ""))}`) end)))
+        end)
+        if not Success then
+            error(Result)
         end
-        if Reader then
-            return Reader(FilePath)
+        if FilePath:find(".lua") then
+            Result = `-- cakeware cache\n{Result}`
         end
-        return Source
+        writefile(FilePath, Result)
     end
-
-    if HasCache then
-        return (Reader or readfile)(FilePath)
-    end
-    if not SourceOk then
-        error(Source, 0)
-    end
-    error(`missing or invalid: {FilePath}`, 0)
+    return (Func or readfile)(FilePath)
 end
-
-local function GetExecutorName()
-    if not identifyexecutor then
-        return ""
-    end
-    local Ok, Name = pcall(identifyexecutor)
-    return Ok and Name or ""
-end
-
-local function LoadLibrary(Name: string, Path: string)
-    local Ok, Result = pcall(function()
-        local Chunk = loadstring(DownloadFile(Path), Name)
-        if not Chunk then
-            error(`[cakeware] {Name} did not compile`, 0)
-        end
-        return Chunk()
-    end)
-    if not Ok then
-        warn(`[cakeware] library {Name} stopped: {Result}`)
-        return nil
-    end
-    return Result
-end
-
-cakeware.Libraries.replayvisuals = LoadLibrary("ReplayVisuals", `{cakeware.Directory}/libraries/replayvisuals.lua`)
-cakeware.Libraries.swordtiming = LoadLibrary("SwordTiming", `{cakeware.Directory}/libraries/swordtiming.lua`)
+cakeware.Libraries.replayvisuals = loadstring(DownloadFile(`{cakeware.Directory}/libraries/replayvisuals.lua`), "ReplayVisuals")()
+cakeware.Libraries.swordtiming = loadstring(DownloadFile(`{cakeware.Directory}/libraries/swordtiming.lua`), "SwordTiming")()
 local Run = function(Func: () -> ())
     xpcall(Func, function(Message)
-        warn(`[cakeware] BedWars module stopped: {Message}`)
-        pcall(function()
-            cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
-        end)
+        task.spawn(error, Message)
+        cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
     end)
 
-    if cakeware and type(cakeware.YieldBuild) == "function" then
-        pcall(cakeware.YieldBuild)
-    end
+    cakeware.YieldBuild()
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
@@ -138,11 +95,10 @@ local Camera: Camera = workspace.CurrentCamera
 local LocalPlayer: Player = Players.LocalPlayer
 local AssetFunction = getcustomasset
 
-cakeware.Libraries.navigation = LoadLibrary("navigation", `{cakeware.Directory}/libraries/navigation.lua`)
-local BedWarsNavigation = cakeware.Libraries.navigation
-cakeware.Libraries.bedwarsbrain = BedWarsNavigation and BedWarsNavigation.Brain or nil
-cakeware.Libraries.bedwarscontroller = BedWarsNavigation and BedWarsNavigation.Controller or nil
-cakeware.Libraries.bedwarsadapter = BedWarsNavigation and BedWarsNavigation.Adapter or nil
+cakeware.Libraries.navigation = loadstring(DownloadFile(`{cakeware.Directory}/libraries/navigation.lua`), "navigation")()
+cakeware.Libraries.bedwarsbrain = cakeware.Libraries.navigation.Brain
+cakeware.Libraries.bedwarscontroller = cakeware.Libraries.navigation.Controller
+cakeware.Libraries.bedwarsadapter = cakeware.Libraries.navigation.Adapter
 
 local Entity = cakeware.Libraries.entity
 local TargetInfo = cakeware.Libraries.targetinfo
@@ -156,10 +112,8 @@ local GetFontBounds = cakeware.Libraries.getfontbounds
 local GetCakewareAsset = cakeware.Libraries.getcakewareasset
 local Navigation = cakeware.Libraries.navigation
 
-if PredictionLib then
-    for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
-        PredictionLib[v] = PredictionLib[v] or function() end
-    end
+for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
+    PredictionLib[v] = PredictionLib[v] or function() end
 end
 
 local RankCache = setmetatable({}, {__mode = "k"})
@@ -219,7 +173,7 @@ function Store.readyHold.Release()
     end
 end
 
-if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, GetExecutorName()) then
+if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, ({identifyexecutor()})[1]) then
     local Old: (...any) -> ...any
     Store.readyHold.Held = true
     Store.readyHold.Started = os.clock()
@@ -1518,13 +1472,11 @@ Run(function()
     end
     cakeware:Clean(Entity.Events.LocalAdded:Connect(UpdateVelocity))
 end)
-Run(function()
-    Entity.start()
-end)
+Entity.start()
 
 local require, debug, CheatEngineLib = require, debug, nil
 Run(function()
-    getgenv().canDebug = not table.find({"Solara", "Xeno"}, GetExecutorName()) and true or false
+    getgenv().canDebug = not table.find({"Solara", "Xeno"}, ({identifyexecutor()})[1]) and true or false
     if not canDebug then
         CheatEngineLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/cheatengine.lua`), "cheatengine")(cakeware, CakewareEvents, Entity)
         require = function(Module: Instance)
@@ -1538,118 +1490,25 @@ local CalculatePath
 Run(function()
     local Client, OldGet, OldBreak, OldHit, OldWallcheck, OldSetBlock
     local WrapRemote
-    local function ReadUpvalue(Func, Index)
-        local First, Second = debug.getupvalue(Func, Index)
-        if Second ~= nil then
-            return Second
-        end
-        if type(First) == "string" then
-            return nil
-        end
-        return First
-    end
-
-    local function IsKnitCandidate(Value)
-        return type(Value) == "table"
-            and (Value.Controllers ~= nil or type(Value.OnStart) == "function" or type(Value.Start) == "function")
-    end
-
     local KnitInit, Knit
-    local KnitDeadline = tick() + 10
     repeat
         KnitInit, Knit = pcall(function()
-            local KnitSource = ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src
-            local DirectOk, DirectKnit = pcall(function()
-                return require(KnitSource.Knit.KnitClient)
-            end)
-            if DirectOk and IsKnitCandidate(DirectKnit) then
-                return DirectKnit
-            end
             if not canDebug then
-                return require(KnitSource).KnitClient
+                return require(ReplicatedStorage["rbxts_include"]["node_modules"]["@easy-games"].knit.src).KnitClient
             end
-            return ReadUpvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
+            return debug.getupvalue(require(LocalPlayer.PlayerScripts.TS.knit).setup, 9)
         end)
-        if KnitInit and IsKnitCandidate(Knit) then
+        if KnitInit and Knit then
             break
         end
-        if tick() >= KnitDeadline then
-            error("match controllers did not become ready", 0)
-        end
-        task.wait(0.1)
-    until false
+        task.wait()
+    until KnitInit and Knit
 
-    local KnitStarted = false
-    local KnitStartError
-    local KnitObserver
-    local UsesStartupPromise = false
-    if type(Knit.OnStart) == "function" then
-        local StartupOk, Startup = pcall(function() return Knit.OnStart() end)
-        if StartupOk and Startup and type(Startup.andThen) == "function" then
-            local ObserverOk, Observer = pcall(function()
-                return Startup:andThen(function()
-                    KnitStarted = true
-                end, function(Error)
-                    KnitStartError = tostring(Error)
-                end)
-            end)
-            if ObserverOk then
-                UsesStartupPromise = true
-                KnitObserver = Observer
-            end
-        end
+    if canDebug and not debug.getupvalue(Knit.Start, 1) then
+        repeat
+            task.wait()
+        until debug.getupvalue(Knit.Start, 1)
     end
-
-    local function StopKnitObserver()
-        if KnitObserver and type(KnitObserver.cancel) == "function" then
-            pcall(KnitObserver.cancel, KnitObserver)
-        end
-        KnitObserver = nil
-    end
-
-    if not UsesStartupPromise then
-        if canDebug and Knit.Start then
-            local StartDeadline = tick() + 10
-            repeat
-                local StartOk, Started = pcall(ReadUpvalue, Knit.Start, 1)
-                if StartOk and Started then
-                    break
-                end
-                if tick() >= StartDeadline then
-                    error("match controller startup did not become ready", 0)
-                end
-                task.wait(0.1)
-            until false
-        end
-        KnitStarted = true
-    end
-
-    local function ControllersReady()
-        local Controllers = Knit.Controllers
-        return KnitStarted and type(Controllers) == "table"
-            and Controllers.SwordController
-            and Controllers.ProjectileController
-            and Controllers.BlockBreakController
-            and Controllers.MatchController
-            and Controllers.ItemDropController
-    end
-
-    local ReadyDeadline = tick() + 30
-    repeat
-        if KnitStartError then
-            StopKnitObserver()
-            error("match controller startup failed: " .. KnitStartError, 0)
-        end
-        if ControllersReady() then
-            StopKnitObserver()
-            break
-        end
-        if tick() >= ReadyDeadline then
-            StopKnitObserver()
-            error("match controllers did not become ready", 0)
-        end
-        task.wait(0.1)
-    until false
 
     local Flamework = require(ReplicatedStorage["rbxts_include"]["node_modules"]["@flamework"].core.out).Flamework
     local InventoryUtil = require(ReplicatedStorage.TS.inventory["inventory-util"]).InventoryUtil
@@ -32786,6 +32645,173 @@ Run(function()
 	    Decimal = 10,
 	    Default = 0.5,
 	    Suffix = "seconds"
+	})
+end)
+
+Run(function()
+	local AutoFeed
+	local Items
+	local Range
+	local Delay
+	local Minimum
+	local Notify
+
+	local NextFeed: number = 0
+	local LastNotice: number = 0
+	local Sent: {[Instance]: number} = {}
+
+	local function Normalize(Name: string): string
+	    return (Name:lower():gsub("[%s%-%.]+", "_"))
+	end
+
+	-- "speed pie", "speed_pie" and "speedpie" all land on the same item
+	local function SameItem(Entry: string, ItemType: string, ToolName: string): boolean
+	    local Wanted: string = Normalize(Entry):gsub("_", "")
+	    if Wanted == "" then
+	        return false
+	    end
+
+	    for _, Candidate: string in {ItemType or "", ToolName or ""} do
+	        local Name: string = Normalize(Candidate):gsub("_", "")
+	        if Name ~= "" and Name:find(Wanted, 1, true) then
+	            return true
+	        end
+	    end
+	    return false
+	end
+
+	local function Wanted(ItemType: string, ToolName: string): boolean
+	    for _, Entry: any in Items.ListEnabled do
+	        if SameItem(tostring(Entry), ItemType, ToolName) then
+	            return true
+	        end
+	    end
+	    return false
+	end
+
+	local function GetCrate(Position: Vector3): Instance?
+	    local Team = LocalPlayer:GetAttribute("Team")
+	    if not Team then
+	        return nil
+	    end
+
+	    for _, v: Instance in CollectionService:GetTagged("team-crate") do
+	        local Part: BasePart? = not v:IsA("Model") and v or (v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true))
+	        if Part and v:GetAttribute("Team") == Team and (Part.Position - Position).Magnitude <= Range.Value then
+	            return v
+	        end
+	    end
+	    return nil
+	end
+
+	local function GetFolder(Crate: Instance): Instance?
+	    local Value: Instance? = Crate:FindFirstChild("ChestFolderValue", true)
+	    local Folder = Value and (Value :: ObjectValue).Value
+	    return Folder
+	end
+
+	local function Feed(Crate: Instance): number
+	    local Folder = GetFolder(Crate)
+	    local Inventory = Store.inventory and Store.inventory.inventory
+	    if not Folder or not Inventory then
+	        return 0
+	    end
+
+	    local Fed: number = 0
+	    for _, v: any in Inventory.items do
+	        local Tool = v.tool
+	        if
+	            Tool
+	            and Tool.Parent
+	            and (v.amount or 1) >= Minimum.Value
+	            and Wanted(v.itemType or "", Tool.Name)
+	            and tick() - (Sent[Tool] or 0) >= 0.5
+	        then
+	            Sent[Tool] = tick()
+
+	            local Ok, Result = pcall(function()
+	                return bedwars.Client:GetNamespace("Inventory"):Get("ChestGiveItem"):CallServer(Folder, Tool)
+	            end)
+
+	            if Ok and Result ~= false then
+	                Fed += 1
+	            end
+	            task.wait() -- one stack per frame, the server rate limits the remote
+	        end
+	    end
+	    return Fed
+	end
+
+	AutoFeed = cakeware.Categories.Inventory:CreateModule({
+	    Name = "AutoFeed",
+	    Function = function(Callback: boolean)
+	        if Callback then
+	            NextFeed = 0
+
+	            repeat
+	                task.wait()
+	            until Store.matchState ~= 0 or (not AutoFeed.Enabled)
+	            if not AutoFeed.Enabled then
+	                return
+	            end
+
+	            repeat
+	                if Entity.isAlive and tick() >= NextFeed then
+	                    local Crate = GetCrate(Entity.character.RootPart.Position)
+	                    if Crate then
+	                        NextFeed = tick() + Delay.Value
+	                        local Fed: number = Feed(Crate)
+
+	                        if Fed > 0 and Notify.Enabled and tick() - LastNotice >= 3 then
+	                            LastNotice = tick()
+	                            cakeware:CreateNotification("autofeed", `fed {Fed} stack{Fed == 1 and "" or "s"} to the team crate`, 3)
+	                        end
+	                    end
+	                end
+	                task.wait(0.1)
+	            until not AutoFeed.Enabled
+	        end
+
+	        table.clear(Sent)
+	    end,
+	    Tooltip = "Moves iron, emeralds, speed pies and apples out of your inventory and into your own team's crate whenever you stand at it"
+	})
+
+	Items = AutoFeed:CreateTextList({
+	    Name = "Items",
+	    Default = {"iron", "emerald", "speed_pie", "golden_apple", "health_apple"},
+	    Tooltip = "Item ids to feed, capitalised or spaced however you like, partial names match too"
+	})
+	Range = AutoFeed:CreateSlider({
+	    Name = "Range",
+	    Min = 1,
+	    Max = 18,
+	    Default = 18,
+	    Suffix = function(Value: number)
+	        return Value <= 1 and "stud" or "studs"
+	    end,
+	    Tooltip = "How close to the crate you have to be, the game itself stops at 18"
+	})
+	Delay = AutoFeed:CreateSlider({
+	    Name = "Delay",
+	    Min = 0,
+	    Max = 5,
+	    Decimal = 10,
+	    Default = 0.4,
+	    Suffix = "seconds",
+	    Tooltip = "Gap between passes over your inventory"
+	})
+	Minimum = AutoFeed:CreateSlider({
+	    Name = "Minimum",
+	    Min = 1,
+	    Max = 64,
+	    Default = 1,
+	    Tooltip = "Ignore stacks smaller than this, a stack always moves whole"
+	})
+	Notify = AutoFeed:CreateToggle({
+	    Name = "Notify",
+	    Default = false,
+	    Tooltip = "Tells you when a pass actually moved something"
 	})
 end)
 
