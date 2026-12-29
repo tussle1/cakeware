@@ -3434,7 +3434,7 @@ end
 -- ---------------------------------------------------------------- dropdown / multi-select
 local function optionList(options)
   local out = {}
-  for _, option in ipairs(options) do
+  for _, option in ipairs(type(options) == "table" and options or {}) do
     if type(option) == "table" then out[#out + 1] = { value = option.value or option[1], label = option.label or option[2] or tostring(option.value or option[1]), icon = option.icon }
     else out[#out + 1] = { value = option, label = tostring(option) } end
   end
