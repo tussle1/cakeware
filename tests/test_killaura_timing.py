@@ -205,6 +205,8 @@ local modules = {HitregAdjuster = {Options = {Hitreg = {Value = 36}}}}
 local function make_control(Definition)
     local Control = {
         Name = Definition.Name,
+        Min = Definition.Min,
+        Max = Definition.Max,
         Value = Definition.Default,
         Default = Definition.Default,
         Enabled = Definition.Default == true,
@@ -260,7 +262,7 @@ cakeware = {
 cakewareEvents = {EntityDamageEvent = {Event = {Connect = function() return {Disconnect = function() end} end}}}
 RunService = {Heartbeat = {
     Wait = function() return frame end,
-    Connect = function() return {Disconnect = function() end} end,
+    Connect = function(_, Callback) Callback(frame) return {Disconnect = function() end} end,
 }}
 TweenService = {Create = function() return {Play = function() end, Completed = {Wait = function() end}} end}
 TweenInfo = {new = function() return {} end}
@@ -270,18 +272,66 @@ Run = function(Func) Func() end
 
 HELPER_ASSERTIONS = r"""
 local Timing = cakeware.Libraries.swordtiming
-local Spacing, _, Gap, Cooldown = Timing.Calculate(0.3, 1, true, 0.2, 36)
-assert(math.abs(Spacing - (10 / 35)) < 0.000001, "36-hit spacing")
-assert(Gap <= Spacing + 0.000001, "gap must not cancel requested spacing")
-assert(Cooldown <= Spacing + 0.000001, "game cooldown must not cancel requested spacing")
+assert(Timing.NormalizeHits(1) == 1, "one hit must be honored")
+assert(Timing.NormalizeHits(35) == 35, "35 must be honored")
+assert(Timing.NormalizeHits(36) == 36, "36 must be honored")
+assert(Timing.NormalizeHits(60) == 36, "values above the cap must clamp")
+assert(Timing.NormalizeHits(0) == 1, "values below the minimum must clamp")
+assert(Timing.NormalizeHits(nil) == 35, "missing values must retain the default")
+for Hits = 1, 36 do
+    local Expected = 10 / math.max(Hits - 1, 1)
+    local Spacing, _, Gap, Cooldown = Timing.Calculate(0.3, 1, true, 0.2, Hits)
+    assert(math.abs(Spacing - Expected) < 0.000001, "requested spacing for " .. tostring(Hits))
+    assert(Gap <= Spacing + 0.000001, "gap must not cancel requested spacing")
+    assert(Cooldown <= Spacing + 0.000001, "game cooldown must not cancel requested spacing")
+end
 local SafeSpacing = Timing.Calculate(0.3, 1, false, 0.2, 36)
 assert(math.abs(SafeSpacing - (10 / 35)) < 0.000001, "36 hits with high hitreg off")
-local SlowSpacing = Timing.Calculate(0.3, 1, true, 0.2, 34)
-assert(SlowSpacing >= (10 / 33) - 0.000001, "lower hit counts must lengthen spacing")
-local FloorSpacing = Timing.Calculate(0.3, 1, true, 0.2, 60)
-assert(FloorSpacing >= Timing.HitFloor - 0.000001, "high-rate floor")
+local CappedSpacing = Timing.Calculate(0.3, 1, true, 0.2, 60)
+assert(math.abs(CappedSpacing - Timing.GetSpacing(36)) < 0.000001, "60 must use the 36-hit cadence")
 local DefaultSpacing = Timing.Calculate(0.3, 1, true, 0.2)
 assert(math.abs(DefaultSpacing - Timing.HighSpacing) < 0.000001, "default timing changed")
+"""
+
+
+ADJUSTER_PRELUDE = r"""
+cakeware.Categories.Combat = category
+UserInputService.InputBegan = {Connect = function()
+    return {Destroy = function() end}
+end}
+local swing_callbacks = {}
+bedwars.SyncEvents = {SwordSwing = {
+    setPriority = function(self, Priority)
+        self.Priority = Priority
+        return self
+    end,
+    connect = function(self, Callback)
+        swing_callbacks[self.Priority] = Callback
+        return {Destroy = function() end}
+    end,
+}}
+"""
+
+ADJUSTER_ASSERTIONS = r"""
+local Adjuster = modules.HitregAdjuster
+local Slider = Adjuster.Options.Hitreg
+assert(Slider.Max == 36, "HitregAdjuster maximum must be 36")
+Slider:SetValue(60)
+assert(Slider.Value == 36, "typed values must clamp to 36")
+Slider:SetValue(1)
+assert(Slider.Value == 1, "one hit must remain selectable")
+Slider:SetValue(0)
+assert(Slider.Value == 1, "values below one must clamp")
+Adjuster.Function(true)
+for _, Requested in {1, 2, 35, 36, 60} do
+    Slider:SetValue(Requested)
+    local Timing = cakeware.Libraries.swordtiming
+    local Expected = math.max(Timing.GetSpacing(Requested), 0.3 - Timing.CooldownCorrection)
+    local Event = {attackSpeed = 0.3, swordType = "sword"}
+    swing_callbacks[150](Event)
+    assert(math.abs(Event.attackSpeed - Expected) < 0.000001, "manual hitreg spacing for " .. tostring(Requested))
+end
+print("ADJUSTER PASS")
 """
 
 
@@ -290,6 +340,15 @@ def extract_killaura(path: Path) -> str:
     marker = text.index("local HitregTiming = {")
     start = text.rfind("Run(function()", 0, marker)
     end = text.find("\nRun(function()", marker)
+    assert start >= 0 and end > start, path
+    return text[start:end]
+
+
+def extract_adjuster(path: Path) -> str:
+    text = path.read_text()
+    position = text.index("local HitregAdjuster")
+    start = text.rfind("Run(function()", 0, position)
+    end = text.find("\nRun(function()", position)
     assert start >= 0 and end > start, path
     return text[start:end]
 
@@ -310,11 +369,13 @@ def make_script(
     high_hitreg: bool = True,
     target_loss: bool = False,
     clock_offset: float = 100,
+    hitreg: float = 36,
 ) -> str:
     game = ROOT / copy / "games" / "6872274481.lua"
     library = (ROOT / copy / "libraries" / "swordtiming.lua").read_text()
     prelude = PRELUDE.replace("local frame = 1 / 60", f"local frame = {frame}", 1)
     prelude = prelude.replace("    return now + 100\n", f"    return now + {clock_offset}\n", 1)
+    prelude = prelude.replace("Hitreg = {Value = 36}", f"Hitreg = {{Value = {hitreg}}}", 1)
     if target_loss:
         prelude = prelude.replace("local hit_times = {}", "local hit_times = {}\ntarget_active = true", 1)
         prelude = prelude.replace(
@@ -352,7 +413,7 @@ end
     return script
 
 
-def run_script(script: str) -> list[float]:
+def run_script(script: str, require_hits: bool = True) -> list[float]:
     with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as handle:
         handle.write(script)
         path = Path(handle.name)
@@ -367,8 +428,25 @@ def run_script(script: str) -> list[float]:
         parts = line.split()
         if len(parts) == 3 and parts[0] == "HIT":
             times.append(float(parts[2]))
-    assert times, result.stdout
+    if require_hits:
+        assert times, result.stdout
     return times
+
+
+def run_adjuster_script(copy: str) -> None:
+    game = ROOT / copy / "games" / "6872274481.lua"
+    library = (ROOT / copy / "libraries" / "swordtiming.lua").read_text()
+    script = (
+        PRELUDE
+        + ADJUSTER_PRELUDE
+        + "\ncakeware.Libraries.swordtiming = (function()\n"
+        + library
+        + "\nend)()\n"
+        + extract_adjuster(game)
+        + "\n"
+        + ADJUSTER_ASSERTIONS
+    )
+    run_script(script, require_hits=False)
 
 
 def assert_cadence(times: list[float], label: str) -> None:
@@ -378,6 +456,25 @@ def assert_cadence(times: list[float], label: str) -> None:
     intervals = [times[index + 1] - times[index] for index in range(35)]
     assert max(intervals) < 0.31, f"{label}: attack stalled"
     assert max(abs(value - (10 / 35)) for value in intervals) < 0.01, f"{label}: inconsistent cadence"
+
+
+def assert_requested_cadence(times: list[float], hits: int, label: str) -> None:
+    assert times, f"{label}: no attacks"
+    assert abs(times[0]) < 0.002, f"{label}: first hit was delayed"
+    expected_interval = 10 / max(hits - 1, 1)
+    if hits == 1:
+        assert len(times) >= 2, f"{label}: one-hit cadence did not repeat"
+        assert abs(times[1] - 10) < 0.03, f"{label}: second hit was {times[1]:.6f}s"
+    else:
+        assert len(times) >= hits, f"{label}: only {len(times)} hits for setting {hits}"
+        assert abs(times[hits - 1] - 10) < 0.03, (
+            f"{label}: hit {hits} was {times[hits - 1]:.6f}s instead of 10s"
+        )
+    for index in range(hits - 1):
+        interval = times[index + 1] - times[index]
+        assert abs(interval - expected_interval) < 0.03, (
+            f"{label}: interval {index + 1} was {interval:.6f}s, expected {expected_interval:.6f}s"
+        )
 
 
 def assert_target_recovery(times: list[float], label: str) -> None:
@@ -392,6 +489,8 @@ def assert_target_recovery(times: list[float], label: str) -> None:
 def main() -> None:
     scenarios = 0
     for copy in ("src", "default-cakeware"):
+        run_adjuster_script(copy)
+        scenarios += 1
         for clock_offset in (100, 0):
             for frame in ("1 / 30", "1 / 60", "1 / 240"):
                 times = run_script(make_script(copy, frame, clock_offset=clock_offset))
@@ -403,7 +502,34 @@ def main() -> None:
             times = run_script(make_script(copy, "1 / 60", target_loss=True, clock_offset=clock_offset))
             assert_target_recovery(times, f"{copy} target loss, clock offset {clock_offset}")
             scenarios += 1
-    print(f"PASS: {scenarios} killaura scenarios across both BedWars copies and clock offsets")
+
+        # Every slider value must produce its own endpoint-inclusive cadence.
+        for high_hitreg in (True, False):
+            for hits in range(1, 37):
+                times = run_script(make_script(copy, "1 / 60", high_hitreg=high_hitreg, hitreg=hits))
+                label = f"{copy}, hits={hits}, high hitreg={high_hitreg}"
+                assert_requested_cadence(times, hits, label)
+                scenarios += 1
+
+        # Check the slower and faster frame-rate paths at representative rates.
+        for frame in ("1 / 30", "1 / 240"):
+            for high_hitreg in (True, False):
+                for hits in (1, 2, 10, 20, 30, 34, 35, 36):
+                    times = run_script(make_script(copy, frame, high_hitreg=high_hitreg, hitreg=hits))
+                    label = f"{copy}, hits={hits}, frame={frame}, high hitreg={high_hitreg}"
+                    assert_requested_cadence(times, hits, label)
+                    scenarios += 1
+
+        # Out-of-range values must have exactly the same schedule as the cap.
+        for high_hitreg in (True, False):
+            capped = run_script(make_script(copy, "1 / 60", high_hitreg=high_hitreg, hitreg=60))
+            reference = run_script(make_script(copy, "1 / 60", high_hitreg=high_hitreg, hitreg=36))
+            assert len(capped) == len(reference), f"{copy}: 60 did not clamp to 36"
+            assert all(abs(a - b) < 0.000001 for a, b in zip(capped, reference)), (
+                f"{copy}: 60 changed the 36-hit schedule"
+            )
+            scenarios += 1
+    print(f"PASS: {scenarios} killaura scenarios across both BedWars copies")
 
 
 if __name__ == "__main__":

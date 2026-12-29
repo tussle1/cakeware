@@ -83,6 +83,7 @@ run(function()
 		local Preset = PRESETS[PresetName]
 		if not Preset then return end
 		if not cakeware.Loaded then return end
+		local AppliedHitreg = Preset.hitreg
 
 		-- reach
 		local Reach = GetModule("Reach")
@@ -120,7 +121,10 @@ run(function()
 		if Hitreg then
 			if not Hitreg.Enabled then pcall(function() Hitreg:Toggle() end) end
 			local Slider = GetOption(Hitreg, "Hitreg")
-			if Slider then pcall(function() Slider:SetValue(Preset.hitreg) end) end
+			if Slider then
+				pcall(function() Slider:SetValue(Preset.hitreg) end)
+				AppliedHitreg = Slider.Value
+			end
 		end
 
 		-- click rhythm
@@ -150,7 +154,7 @@ run(function()
 		end
 
 		if ShowReadout.Enabled then
-			cakeware:CreateNotification("Syle", Preset.label .. " applied - reach " .. Preset.reach .. ", hitreg " .. Preset.hitreg .. ", KB " .. Preset.velocity.horizontal .. "%", 6, "info")
+			cakeware:CreateNotification("Syle", Preset.label .. " applied - reach " .. Preset.reach .. ", hitreg " .. AppliedHitreg .. ", KB " .. Preset.velocity.horizontal .. "%", 6, "info")
 		end
 	end
 
