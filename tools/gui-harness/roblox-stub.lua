@@ -518,6 +518,10 @@ Instance.new = function(className, parent)
             return Any
         end,
         __newindex = function(t, k, v)
+            -- roblox rejects a nil Font for FontFace; the stub used to swallow it
+            if (k == "FontFace" or k == "Font") and v == nil then
+                error(`Unable to assign property {k}. Font expected, got nil`, 2)
+            end
             if k == "Name" then
                 rawset(t, "Name", v)
                 return

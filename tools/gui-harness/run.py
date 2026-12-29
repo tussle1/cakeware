@@ -23,6 +23,7 @@ HARNESS = ROOT / "tools" / "gui-harness"
 GUI = ROOT / "src" / "guis" / "based.lua"
 REQUIRED = "return cakeware, RunPremium"
 HUB = ROOT / "src" / "based" / "hub.lua"
+RUNTIME = ROOT / "src" / "libraries" / "runtime.lua"
 
 
 def luau_binary() -> str:
@@ -37,17 +38,32 @@ def luau_binary() -> str:
 
 
 def main() -> int:
+    failed = 0
+    # twice: with getcustomasset, and without it (the real client has no font files
+    # registered until the menu copies them, and executors on phones have none at all)
+    for no_assets in (False, True):
+        print(f"--- {'no custom assets' if no_assets else 'with custom assets'}")
+        failed += run_once(no_assets)
+    return failed
+
+
+def run_once(no_assets: bool) -> int:
     source = GUI.read_text()
     if REQUIRED not in source:
         sys.exit(f"{GUI} no longer ends with `{REQUIRED}`; update run.py")
 
     # the stub + the gui + the checks share one chunk so they share one global env
     hub = HUB.read_text()
-    if "]==]" in hub or "]==]" in source:
+    runtime = RUNTIME.read_text()
+    if "]==]" in hub or "]==]" in runtime or "]==]" in source:
         sys.exit("long-string delimiter clash; bump the [==[ level in run.py")
+    prefix = "\nlocal GENV = {}\ngetgenv = function() return GENV end\n"
+    if no_assets:
+        prefix += "getcustomasset = nil\n"
     tail = (
-        "\nlocal GENV = {}\ngetgenv = function() return GENV end\n"
-        'FS["cakeware/based/hub.lua"] = [==[\n' + hub + "\n]==]\n"
+        prefix
+        + 'FS["cakeware/based/hub.lua"] = [==[\n' + hub + "\n]==]\n"
+        + 'FS["cakeware/libraries/runtime.lua"] = [==[\n' + runtime + "\n]==]\n"
         "\n-- >>> gui source >>>\n"
         + source.replace(REQUIRED, "CAKEWARE_RESULT, CAKEWARE_PREMIUM = cakeware, RunPremium")
         + "\n-- <<< gui source <<<\n"

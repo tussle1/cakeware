@@ -1397,7 +1397,7 @@ function UI.text(parent, text, style, color, props)
   local label = Instance.new("TextLabel")
   label.BackgroundTransparency = 1
   label.BorderSizePixel = 0
-  label.FontFace = B.F[spec[1]]
+  label.FontFace = B.F[spec[1]] or Font.fromEnum(Enum.Font.Gotham)
   if UI.fontKey then UI.fontKey[label] = spec[1] end
   label.TextSize = spec[2]
   label.Text = text or ""
