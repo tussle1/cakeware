@@ -105,22 +105,35 @@ if IsMadium and game.GameId == 2619619496 and not Players.LocalPlayer:GetAttribu
 end
 
 local function DownloadFile(FilePath: string, Reader)
-    if isfile(FilePath) and readfile(FilePath):sub(1, 1) == "<" then
-    	pcall(delfile, FilePath) -- poisoned cache, refetch
-    end
-    if not isfile(FilePath) then
-        local Success, Response = pcall(function()
-            return (select(2, pcall(function() return readfile(FilePath) end)) or select(2, pcall(function() return readfile(`src/{select(1, FilePath:gsub(`^{Directory}/`, ""))}`) end)))
-        end)
-        if not Success then
-            error(Response)
+    local Relative = select(1, FilePath:gsub(`^{Directory}/`, ""))
+    local SourcePath = `src/{Relative}`
+    local SourceOk, Source = pcall(readfile, SourcePath)
+    local HasSource = SourceOk and type(Source) == "string" and Source ~= "" and Source:sub(1, 1) ~= "<"
+    local CacheOk, Cached = pcall(readfile, FilePath)
+    local HasCache = CacheOk and type(Cached) == "string" and Cached ~= "" and Cached:sub(1, 1) ~= "<"
+    local CachePrefix = "-- cakeware cache\n"
+
+    if HasSource then
+        local CachedSource = HasCache and (Cached:sub(1, #CachePrefix) == CachePrefix and Cached:sub(#CachePrefix + 1) or Cached) or nil
+        if CachedSource ~= Source then
+            local WriteOk, WriteError = pcall(writefile, FilePath, `{CachePrefix}{Source}`)
+            if not WriteOk then
+                warn(`[cakeware] could not refresh {FilePath}: {WriteError}`)
+            end
         end
-        if FilePath:find(".lua") then
-            Response = `-- cakeware cache\n{Response}`
+        if Reader then
+            return Reader(FilePath)
         end
-        writefile(FilePath, Response)
+        return Source
     end
-    return (Reader or readfile)(FilePath)
+
+    if HasCache then
+        return (Reader or readfile)(FilePath)
+    end
+    if not SourceOk then
+        error(Source, 0)
+    end
+    error(`missing or invalid: {FilePath}`, 0)
 end
 
 local function FinishLoading()
@@ -227,11 +240,11 @@ local function LoadFeature(Relative: string, Name: string, Argument: any, Option
         warn(`[cakeware] {Name} could not be checked: {Exists}`)
         return
     end
-    if Optional and not Exists then
-        return
-    end
     local SourceOk, Source = pcall(DownloadFile, Path)
     if not SourceOk then
+        if Optional and not Exists then
+            return
+        end
         warn(`[cakeware] {Name} could not be read: {Source}`)
         return
     end
