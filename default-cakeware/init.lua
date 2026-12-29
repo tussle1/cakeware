@@ -37,7 +37,9 @@ local cakeware, RunPremium
 local ls = function(...)
 	local Chunk, Error = loadstring(...)
 	if Error and cakeware then
-		cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
+		pcall(function()
+			cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
+		end)
 	end
 	return Chunk
 end
@@ -45,21 +47,87 @@ end
 if not isfile(`{Directory}/profiles/gui.txt`) then
 	writefile(`{Directory}/profiles/gui.txt`, "new")
 end
-cakeware, RunPremium = ls(readfile(`{Directory}/guis/based.lua`), "gui")(License)
+local GuiOk, GuiError = pcall(function()
+	local GuiChunk = ls(readfile(`{Directory}/guis/based.lua`), "gui")
+	if not GuiChunk then
+		error("[cakeware] the menu didnt compile", 0)
+	end
+	cakeware, RunPremium = GuiChunk(License)
+end)
+if not GuiOk or type(cakeware) ~= "table" then
+	shared.cakewareloading = nil
+	warn(`[cakeware] the menu failed to start: {GuiError}`)
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = "cakeware",
+			Text = tostring(GuiError),
+			Duration = 20,
+		})
+	end)
+	return
+end
 shared.cakeware = cakeware
 _G.cakeware = cakeware
 getgenv().used_init = true
 
 local function FinishLoading()
-	cakeware.Init = nil
-	cakeware:Load()
+	local Ok, Error = pcall(function()
+		cakeware.Init = nil
+		cakeware:Load()
+		cakeware:CreateNotification("cakeware", "loaded", 5)
+	end)
 	shared.cakewareloading = nil
-	cakeware:CreateNotification("cakeware", "loaded", 5)
+	if not Ok then
+		warn(`[cakeware] finish loading stopped: {Error}`)
+	end
 end
 
-ls(readfile(`{Directory}/games/universal.lua`), "universal")(License)
-if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
-	ls(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
+local function LoadFeature(Relative: string, Name: string, Argument: any, Optional: boolean?)
+	local Path = `{Directory}/{Relative}`
+	local ExistsOk, Exists = pcall(isfile, Path)
+	if not ExistsOk then
+		warn(`[cakeware] {Name} could not be checked: {Exists}`)
+		return
+	end
+	if Optional and not Exists then
+		return
+	end
+	local SourceOk, Source = pcall(readfile, Path)
+	if not SourceOk then
+		warn(`[cakeware] {Name} could not be read: {Source}`)
+		return
+	end
+	local CompileOk, Chunk, CompileError = pcall(ls, Source, Name)
+	if not CompileOk then
+		warn(`[cakeware] {Name} could not compile: {Chunk}`)
+		return
+	end
+	if not Chunk then
+		warn(`[cakeware] {Name} did not compile: {CompileError}`)
+		return
+	end
+	local Ok, Error = pcall(Chunk, Argument)
+	if not Ok then
+		warn(`[cakeware] {Name} stopped: {Error}`)
+	end
 end
-ls(readfile(`{Directory}/libraries/main.lua`), "main")(License)
+
+LoadFeature("games/universal.lua", "universal", License)
+LoadFeature(`games/{game.PlaceId}.lua`, tostring(game.PlaceId), License, true)
+LoadFeature("libraries/main.lua", "main", License)
+
+do
+	local Total, Tabs = 0, 0
+	for _, Category in pairs(cakeware.Categories or {}) do
+		local Count = #(Category.Modules or {})
+		Total += Count
+		if Count > 0 then
+			Tabs += 1
+		end
+	end
+	print(`[cakeware] {Total} modules across {Tabs} tabs`)
+	if Total == 0 then
+		warn("[cakeware] nothing registered: a feature file failed; see the errors above")
+	end
+end
 FinishLoading()

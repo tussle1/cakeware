@@ -1,5 +1,12 @@
 local Run = function(Func: () -> ())
-    Func()
+    xpcall(Func, function(Message)
+        warn(`[cakeware] game module stopped: {Message}`)
+        if shared.cakeware then
+            pcall(function()
+                shared.cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
+            end)
+        end
+    end)
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference

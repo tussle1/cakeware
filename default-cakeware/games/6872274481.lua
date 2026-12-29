@@ -2,7 +2,9 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Message = loadstring(...)
     if Message and cakeware then
-        cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
+        pcall(function()
+            cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
+        end)
     end
     return Chunk
 end
@@ -30,15 +32,43 @@ local function DownloadFile(FilePath: string, Func)
     end
     return (Func or readfile)(FilePath)
 end
-cakeware.Libraries.replayvisuals = loadstring(DownloadFile(`{cakeware.Directory}/libraries/replayvisuals.lua`), "ReplayVisuals")()
-cakeware.Libraries.swordtiming = loadstring(DownloadFile(`{cakeware.Directory}/libraries/swordtiming.lua`), "SwordTiming")()
+
+local function GetExecutorName()
+    if not identifyexecutor then
+        return ""
+    end
+    local Ok, Name = pcall(identifyexecutor)
+    return Ok and Name or ""
+end
+
+local function LoadLibrary(Name: string, Path: string)
+    local Ok, Result = pcall(function()
+        local Chunk = loadstring(DownloadFile(Path), Name)
+        if not Chunk then
+            error(`[cakeware] {Name} did not compile`, 0)
+        end
+        return Chunk()
+    end)
+    if not Ok then
+        warn(`[cakeware] library {Name} stopped: {Result}`)
+        return nil
+    end
+    return Result
+end
+
+cakeware.Libraries.replayvisuals = LoadLibrary("ReplayVisuals", `{cakeware.Directory}/libraries/replayvisuals.lua`)
+cakeware.Libraries.swordtiming = LoadLibrary("SwordTiming", `{cakeware.Directory}/libraries/swordtiming.lua`)
 local Run = function(Func: () -> ())
     xpcall(Func, function(Message)
-        task.spawn(error, Message)
-        cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
+        warn(`[cakeware] BedWars module stopped: {Message}`)
+        pcall(function()
+            cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
+        end)
     end)
 
-    cakeware.YieldBuild()
+    if cakeware and type(cakeware.YieldBuild) == "function" then
+        pcall(cakeware.YieldBuild)
+    end
 end
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
@@ -95,10 +125,11 @@ local Camera: Camera = workspace.CurrentCamera
 local LocalPlayer: Player = Players.LocalPlayer
 local AssetFunction = getcustomasset
 
-cakeware.Libraries.navigation = loadstring(DownloadFile(`{cakeware.Directory}/libraries/navigation.lua`), "navigation")()
-cakeware.Libraries.bedwarsbrain = cakeware.Libraries.navigation.Brain
-cakeware.Libraries.bedwarscontroller = cakeware.Libraries.navigation.Controller
-cakeware.Libraries.bedwarsadapter = cakeware.Libraries.navigation.Adapter
+cakeware.Libraries.navigation = LoadLibrary("navigation", `{cakeware.Directory}/libraries/navigation.lua`)
+local BedWarsNavigation = cakeware.Libraries.navigation
+cakeware.Libraries.bedwarsbrain = BedWarsNavigation and BedWarsNavigation.Brain or nil
+cakeware.Libraries.bedwarscontroller = BedWarsNavigation and BedWarsNavigation.Controller or nil
+cakeware.Libraries.bedwarsadapter = BedWarsNavigation and BedWarsNavigation.Adapter or nil
 
 local Entity = cakeware.Libraries.entity
 local TargetInfo = cakeware.Libraries.targetinfo
@@ -112,8 +143,10 @@ local GetFontBounds = cakeware.Libraries.getfontbounds
 local GetCakewareAsset = cakeware.Libraries.getcakewareasset
 local Navigation = cakeware.Libraries.navigation
 
-for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
-    PredictionLib[v] = PredictionLib[v] or function() end
+if PredictionLib then
+    for _, v: string in {"markKnockback", "reportHit", "trackShot", "expectKnockback"} do
+        PredictionLib[v] = PredictionLib[v] or function() end
+    end
 end
 
 local RankCache = setmetatable({}, {__mode = "k"})
@@ -173,7 +206,7 @@ function Store.readyHold.Release()
     end
 end
 
-if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, ({identifyexecutor()})[1]) then
+if not getgenv().matchDodgeHold and (getgenv().matchDodgeActive or getgenv().regionLockActive) and not LocalPlayer:GetAttribute("PlayerConnected") and hookmetamethod and not table.find({"Madium", "Solara", "Xeno"}, GetExecutorName()) then
     local Old: (...any) -> ...any
     Store.readyHold.Held = true
     Store.readyHold.Started = os.clock()
@@ -1472,11 +1505,13 @@ Run(function()
     end
     cakeware:Clean(Entity.Events.LocalAdded:Connect(UpdateVelocity))
 end)
-Entity.start()
+Run(function()
+    Entity.start()
+end)
 
 local require, debug, CheatEngineLib = require, debug, nil
 Run(function()
-    getgenv().canDebug = not table.find({"Solara", "Xeno"}, ({identifyexecutor()})[1]) and true or false
+    getgenv().canDebug = not table.find({"Solara", "Xeno"}, GetExecutorName()) and true or false
     if not canDebug then
         CheatEngineLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/cheatengine.lua`), "cheatengine")(cakeware, CakewareEvents, Entity)
         require = function(Module: Instance)
@@ -34217,6 +34252,25 @@ Run(function()
 	local Deposit
 	local DepositRange
 	local DepositDelay
+
+	local function EquipBeeNet(Net)
+	    if not Net or not Net.tool then
+	        return false
+	    end
+	    if Store.hand.tool == Net.tool then
+	        return true
+	    end
+	    local HandValue = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HandInvItem")
+	    if not HandValue then
+	        return false
+	    end
+	    local Success, Equipped = bedwars.Handler:Get("SetInvItem"):Fire("CallServerAsync", {hand = Net.tool}):await()
+	    if not Success or Equipped == false then
+	        return false
+	    end
+	    HandValue.Value = Net.tool
+	    return true
+	end
 	
 	AutoBee = cakeware.Categories.Kits:CreateModule({
 	    Name = "AutoBeekeeper",
@@ -34228,20 +34282,26 @@ Run(function()
 	                if Entity.isAlive then
 	                    local LocalPosition: Vector3 = Entity.character.RootPart.Position
 	
-	                    if Collect.Enabled and (not LimitCollect.Enabled or Store.hand.tool and Store.hand.tool.Name == "bee_net") then
+	                    local Net = GetItem("bee_net")
+	                    local HeldTool = Store.hand.tool
+	                    local HasNet = HeldTool and (HeldTool.Name == "bee_net" or (Net and HeldTool == Net.tool))
+	                    if Collect.Enabled and (not LimitCollect.Enabled or HasNet or (Switch.Enabled and Net)) then
 	                        for _, v: Model in CollectionService:GetTagged("bee") do
-	                            local Root = v.PrimaryPart or v:FindFirstChild("Root")
+	                            local Root = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true)
 	                            if Root and (LocalPosition - Root.Position).Magnitude <= CollectRange.Value then
-	                                local Net = Switch.Enabled and GetItem("bee_net")
-	                                if Net then
-	                                    SwitchItem(Net.tool)
+	                                local CanCollect = not Switch.Enabled or (Net and EquipBeeNet(Net))
+	                                if not CanCollect then
+	                                    break
 	                                end
-	                                bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {
-	                                    beeId = v:GetAttribute("BeeId")
-	                                })
+	                                local BeeId = v:GetAttribute("BeeId") or Root:GetAttribute("BeeId")
+	                                if BeeId ~= nil then
+	                                    bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {
+	                                        beeId = BeeId
+	                                    })
 	
-	                                if CollectDelay.Value > 0 then
-	                                    task.wait(CollectDelay.Value)
+	                                    if CollectDelay.Value > 0 then
+	                                        task.wait(CollectDelay.Value)
+	                                    end
 	                                end
 	                            end
 	                        end
@@ -34286,7 +34346,7 @@ Run(function()
 	CollectRange = AutoBee:CreateSlider({
 	    Name = "Collect Range",
 	    Min = 1,
-	    Max = 22,
+	    Max = 500,
 	    Default = 20,
 	    Darker = true,
 	    Suffix = function(Val: number)

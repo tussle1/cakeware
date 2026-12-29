@@ -2,7 +2,9 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Error = loadstring(...)
     if Error and cakeware then
-        cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
+        pcall(function()
+            cakeware:CreateNotification("cakeware", `couldnt load {Error}`, 30, "alert")
+        end)
     end
     return Chunk
 end
@@ -33,10 +35,40 @@ local function DownloadFile(Path: string, Func)
     end
     return (Func or readfile)(Path)
 end
-local Run = function(Func)
-    Func()
+local function GetExecutorName()
+    if not identifyexecutor then
+        return ""
+    end
+    local Ok, Name = pcall(identifyexecutor)
+    return Ok and Name or ""
+end
 
-    cakeware.YieldBuild()
+local function LoadLibrary(Name: string, Path: string)
+    local Ok, Result = pcall(function()
+        local Chunk = loadstring(DownloadFile(Path), Name)
+        if not Chunk then
+            error(`[cakeware] {Name} did not compile`, 0)
+        end
+        return Chunk()
+    end)
+    if not Ok then
+        warn(`[cakeware] library {Name} stopped: {Result}`)
+        return nil
+    end
+    return Result
+end
+
+local Run = function(Func)
+    xpcall(Func, function(Message)
+        warn(`[cakeware] universal module stopped: {Message}`)
+        pcall(function()
+            cakeware:CreateNotification("cakeware", `a module didnt load {Message}`, 15, "alert")
+        end)
+    end)
+
+    if cakeware and type(cakeware.YieldBuild) == "function" then
+        pcall(cakeware.YieldBuild)
+    end
 end
 local queue_on_teleport = queue_on_teleport or function() end
 local cloneref = cloneref or function(Reference: Instance)
@@ -60,7 +92,7 @@ local ContextActionService: ContextActionService = cloneref(game:GetService("Con
 local CoreGui: CoreGui = cloneref(game:GetService("CoreGui"))
 local Stats: Stats = cloneref(game:GetService("Stats"))
 
-local isnetworkowner = identifyexecutor and table.find({"AWP", "Nihon"}, ({identifyexecutor()})[1]) and isnetworkowner or function()
+local isnetworkowner = table.find({"AWP", "Nihon"}, GetExecutorName()) and isnetworkowner or function()
     return true
 end
 local Camera: Camera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA("Camera")
@@ -264,10 +296,10 @@ local function MotorMove(Target: BasePart, Offset: CFrame)
     task.delay(0, Part.Destroy, Part)
 end
 
-local Hash = loadstring(DownloadFile(`{cakeware.Directory}/libraries/hash.lua`), "hash")()
-local PredictionLib = loadstring(DownloadFile(`{cakeware.Directory}/libraries/prediction.lua`), "prediction")()
-Entity = loadstring(DownloadFile(`{cakeware.Directory}/libraries/entity.lua`), "entitylibrary")()
-local Render = loadstring(DownloadFile(`{cakeware.Directory}/libraries/render.lua`), "render")()
+local Hash = LoadLibrary("hash", `{cakeware.Directory}/libraries/hash.lua`)
+local PredictionLib = LoadLibrary("prediction", `{cakeware.Directory}/libraries/prediction.lua`)
+Entity = LoadLibrary("entitylibrary", `{cakeware.Directory}/libraries/entity.lua`)
+local Render = LoadLibrary("render", `{cakeware.Directory}/libraries/render.lua`)
 local Whitelist = {
     alreadychecked = {},
     customtags = {},
@@ -986,7 +1018,9 @@ Run(function()
         table.clear(Whitelist)
     end)
 end)
-Entity.start()
+Run(function()
+    Entity.start()
+end)
 
 Run(function()
 	local AimAssist
