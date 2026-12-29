@@ -32892,6 +32892,7 @@ Run(function()
 	local ObservedFolder: Instance?
 	local ObservedCharacter: Instance?
 	local LastObserveRequest: number = 0
+	local ObservationFallbackAt: number = 0
 
 	local function GetObservedFolder(): Instance?
 	    local Character = LocalPlayer.Character
@@ -32917,7 +32918,7 @@ Run(function()
 	        RequestObservation(nil)
 	    end
 	    ObservedCrate, ObservedFolder, ObservedCharacter = nil, nil, nil
-	    LastObserveRequest = 0
+	    LastObserveRequest, ObservationFallbackAt = 0, 0
 	end
 
 	local function Normalize(Name: string): string
@@ -32957,12 +32958,13 @@ Run(function()
 
 	    for _, v: Instance in CollectionService:GetTagged("team-crate") do
 	        local Part: BasePart? = not v:IsA("Model") and v or (v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true))
-	        local Value: Instance? = v:FindFirstChild("ChestFolderValue", true)
+	        local Value: Instance? = v:FindFirstChild("ChestFolderValue")
 	        local Folder = Value and (Value :: ObjectValue).Value
 	        local FolderTeam = Folder and Folder:GetAttribute("Team")
 	        -- Match the game's team-crate map: it uses ChestFolderValue.Value
 	        -- and compares that folder's Team attribute.
-	        if Part and FolderTeam == Team and (Part.Position - Position).Magnitude <= Range.Value then
+	        -- ChestConstants.MAX_DISTANCE_FROM_CHEST is 20 in the native client.
+	        if Part and FolderTeam == Team and (Part.Position - Position).Magnitude <= math.min(Range.Value, 20) then
 	            return v
 	        end
 	    end
@@ -32970,12 +32972,12 @@ Run(function()
 	end
 
 	local function GetFolder(Crate: Instance): Instance?
-	    local Value: Instance? = Crate:FindFirstChild("ChestFolderValue", true)
+	    local Value: Instance? = Crate:FindFirstChild("ChestFolderValue")
 	    local Folder = Value and (Value :: ObjectValue).Value
 	    return Folder
 	end
 
-	local function Feed(Folder: Instance): number
+	local function Feed(Folder: Instance, AllowUnobserved: boolean?): number
 	    local Inventory = Store.inventory and Store.inventory.inventory
 	    if not Inventory then
 	        return 0
@@ -33004,12 +33006,23 @@ Run(function()
 	            end
 	            -- Pace stacks instead of relying on a frame to avoid burst requests.
 	            task.wait(0.25)
-	            if not AutoFeed.Enabled or GetObservedFolder() ~= Folder then
+	            local CurrentFolder = GetObservedFolder()
+	            if not AutoFeed.Enabled or (CurrentFolder ~= Folder and (not AllowUnobserved or CurrentFolder ~= nil)) then
 	                break
 	            end
 	        end
 	    end
 	    return Fed
+	end
+
+	local function Transfer(Folder: Instance, AllowUnobserved: boolean?)
+	    NextFeed = tick() + Delay.Value
+	    local Fed: number = Feed(Folder, AllowUnobserved)
+
+	    if Fed > 0 and Notify.Enabled and tick() - LastNotice >= 3 then
+	        LastNotice = tick()
+	        cakeware:CreateNotification("autofeed", `fed {Fed} stack{Fed == 1 and "" or "s"} to the team crate`, 3)
+	    end
 	end
 
 	AutoFeed = cakeware.Categories.Inventory:CreateModule({
@@ -33038,26 +33051,29 @@ Run(function()
 	                        if ObservedCrate ~= Crate or ObservedFolder ~= Folder then
 	                            ClearObservation()
 	                            ObservedCrate, ObservedFolder = Crate, Folder
-	                            LastObserveRequest = 0
+	                            LastObserveRequest, ObservationFallbackAt = 0, tick() + 1
 	                        end
 
 	                        local Character = LocalPlayer.Character
 	                        if ObservedCharacter ~= Character then
 	                            ObservedCharacter = Character
-	                            LastObserveRequest = 0
+	                            LastObserveRequest, ObservationFallbackAt = 0, tick() + 1
 	                        end
 
-	                        if GetObservedFolder() == Folder then
-	                            NextFeed = tick() + Delay.Value
-	                            local Fed: number = Feed(Folder)
-
-	                            if Fed > 0 and Notify.Enabled and tick() - LastNotice >= 3 then
-	                                LastNotice = tick()
-	                                cakeware:CreateNotification("autofeed", `fed {Fed} stack{Fed == 1 and "" or "s"} to the team crate`, 3)
-	                            end
+	                        local CurrentFolder = GetObservedFolder()
+	                        if CurrentFolder == Folder then
+	                            Transfer(Folder, false)
+	                            ObservationFallbackAt = tick() + 1
+	                        elseif not CurrentFolder and tick() >= ObservationFallbackAt then
+	                            -- The inventory entity normally creates this value on
+	                            -- character setup. If replication never supplies it,
+	                            -- retry the native ChestGiveItem call once per second
+	                            -- instead of leaving AutoFeed permanently idle.
+	                            ObservationFallbackAt = tick() + 1
+	                            Transfer(Folder, true)
 	                        elseif tick() - LastObserveRequest >= 0.5 then
-	                            -- SetObservedChest is an event; wait for the replicated
-	                            -- Character value before asking the server to move items.
+	                            -- SetObservedChest is an event; normally wait for the
+	                            -- replicated Character value before moving items.
 	                            LastObserveRequest = tick()
 	                            RequestObservation(Folder)
 	                        end
@@ -33081,12 +33097,12 @@ Run(function()
 	Range = AutoFeed:CreateSlider({
 	    Name = "Range",
 	    Min = 1,
-	    Max = 18,
-	    Default = 18,
+	    Max = 20,
+	    Default = 20,
 	    Suffix = function(Value: number)
 	        return Value <= 1 and "stud" or "studs"
 	    end,
-	    Tooltip = "How close to the crate you have to be, the game itself stops at 18"
+	    Tooltip = "How close to the crate you have to be; the native chest UI uses 20 studs"
 	})
 	Delay = AutoFeed:CreateSlider({
 	    Name = "Delay",
@@ -34720,30 +34736,44 @@ Run(function()
 	    return true
 	end
 
-	local function CollectBee(Bee: Instance, Root: BasePart): boolean
-	    local ModelBeeId = Bee:GetAttribute("BeeId")
-	    local BeeId = ModelBeeId or Root:GetAttribute("BeeId")
-	    if BeeId == nil then
+	local function GetBeeRoot(Bee: Instance): BasePart?
+	    -- The native bee controller moves and prompts from the direct Root part.
+	    return Bee:FindFirstChild("Root") or Bee.PrimaryPart or Bee:FindFirstChildWhichIsA("BasePart", true)
+	end
+
+	local function TryPickupRemote(Remote: any, BeeId: any): boolean
+	    if not Remote or type(Remote.SendToServer) ~= "function" then
 	        return false
 	    end
+	    return pcall(Remote.SendToServer, Remote, {beeId = BeeId})
+	end
 
-	    local Controller = bedwars.Knit and bedwars.Knit.Controllers and bedwars.Knit.Controllers.BeeNetController
-	    if ModelBeeId ~= nil and Controller and Controller.trigger then
-	        -- Use the same animation and PickUpBee request as the normal prompt.
-	        local Success = pcall(Controller.trigger, Controller, LocalPlayer, Bee)
-	        if Success then
-	            return true
-	        end
+	local function SendBeePickup(BeeId: any): boolean
+	    -- BeeNetController.trigger sends this same global event. Send it directly
+	    -- so a prompt range or a silent controller trigger cannot suppress pickup.
+	    local Ok, Remote = pcall(function()
+	        return bedwars.Client:Get("PickUpBee")
+	    end)
+	    if Ok and TryPickupRemote(Remote, BeeId) then
+	        return true
 	    end
 
-	    -- Older clients may only have the id on the root part.
-	    bedwars.Handler:Get("PickUpBee"):Fire("SendToServer", {beeId = BeeId})
-	    return true
+	    -- Compatibility fallback for clients without the native client getter.
+	    -- Use the underlying remote rather than the rate-limited Handler:Fire no-op.
+	    local HandlerOk, Handler = pcall(function()
+	        return bedwars.Handler:Get("PickUpBee")
+	    end)
+	    return HandlerOk and TryPickupRemote(Handler and Handler.Remote, BeeId)
+	end
+
+	local function CollectBee(Bee: Instance, Root: BasePart): boolean
+	    local BeeId = Bee:GetAttribute("BeeId") or Root:GetAttribute("BeeId")
+	    return BeeId ~= nil and SendBeePickup(BeeId)
 	end
 
 	local function IsBeeTagged(BeeId: any): boolean
 	    for _, Bee: Model in CollectionService:GetTagged("bee") do
-	        local Root = Bee.PrimaryPart or Bee:FindFirstChildWhichIsA("BasePart", true)
+	        local Root = GetBeeRoot(Bee)
 	        if Bee:GetAttribute("BeeId") == BeeId or (Root and Root:GetAttribute("BeeId") == BeeId) then
 	            return true
 	        end
@@ -34796,7 +34826,7 @@ Run(function()
 	                    local HasNet = (HeldTool and (HeldTool.Name == "bee_net" or (Net and HeldTool == Net.tool))) or (HandTool and (HandTool.Name == "bee_net" or (Net and HandTool == Net.tool)))
 	                    if Collect.Enabled and (not LimitCollect.Enabled or HasNet or (Switch.Enabled and Net)) then
 	                        for _, v: Model in CollectionService:GetTagged("bee") do
-	                            local Root = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart", true)
+	                            local Root = GetBeeRoot(v)
 	                            local BeeId = v:GetAttribute("BeeId") or (Root and Root:GetAttribute("BeeId"))
 	                            if Root and BeeId ~= nil and not PendingBees[BeeId] and (LocalPosition - Root.Position).Magnitude <= CollectRange.Value then
 	                                local CanCollect = not Switch.Enabled or (Net and EquipBeeNet(Net))
@@ -34861,7 +34891,8 @@ Run(function()
 	    Darker = true,
 	    Suffix = function(Val: number)
 	        return Val <= 1 and "stud" or "studs"
-	    end
+	    end,
+	    Tooltip = "Scan range for PickUpBee; the native proximity prompt uses 10 studs"
 	})
 	CollectDelay = AutoBee:CreateSlider({
 	    Name = "Collect delay",
