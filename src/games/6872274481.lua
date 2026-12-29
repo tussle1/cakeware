@@ -35450,14 +35450,21 @@ Run(function()
 	    return Bee:FindFirstChild("Root") or Bee.PrimaryPart or Bee:FindFirstChildWhichIsA("BasePart", true)
 	end
 
+	local function TryPickupRemote(Remote: any, BeeId: any): boolean
+	    if not Remote or type(Remote.SendToServer) ~= "function" then
+	        return false
+	    end
+	    return pcall(Remote.SendToServer, Remote, {beeId = BeeId})
+	end
+
 	local function SendBeePickup(BeeId: any): boolean
 	    -- BeeNetController.trigger sends this same global event. Send it directly
 	    -- so a prompt range or a silent controller trigger cannot suppress pickup.
 	    local Ok, Remote = pcall(function()
 	        return bedwars.Client:Get("PickUpBee")
 	    end)
-	    if Ok and Remote and Remote.SendToServer then
-	        return pcall(Remote.SendToServer, Remote, {beeId = BeeId})
+	    if Ok and TryPickupRemote(Remote, BeeId) then
+	        return true
 	    end
 
 	    -- Compatibility fallback for clients without the native client getter.
@@ -35465,11 +35472,7 @@ Run(function()
 	    local HandlerOk, Handler = pcall(function()
 	        return bedwars.Handler:Get("PickUpBee")
 	    end)
-	    local NativeRemote = HandlerOk and Handler and Handler.Remote
-	    if NativeRemote and NativeRemote.SendToServer then
-	        return pcall(NativeRemote.SendToServer, NativeRemote, {beeId = BeeId})
-	    end
-	    return false
+	    return HandlerOk and TryPickupRemote(Handler and Handler.Remote, BeeId)
 	end
 
 	local function CollectBee(Bee: Instance, Root: BasePart): boolean

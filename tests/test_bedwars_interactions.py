@@ -211,6 +211,7 @@ local calls = {observations = {}, gives = {}, pickups = {}, fallback_pickups = {
 local behavior = {
     give_result = true,
     client_pickup_error = false,
+    pickup_send_error = false,
     on_observe = nil,
     on_give = nil,
     bee_removed_callback = nil,
@@ -225,6 +226,9 @@ end
 
 local pickup_remote = {}
 function pickup_remote:SendToServer(Data)
+    if behavior.pickup_send_error then
+        error("mock pickup send failed")
+    end
     table.insert(calls.pickups, Data)
     record("pickup", Data.beeId)
     return true
@@ -495,6 +499,22 @@ assert_equal(#calls.fallback_pickups, 1, "handler remote fallback should send pi
 assert_equal(calls.fallback_pickups[1].beeId, "fallback-bee", "fallback payload mismatch")
 '''
 
+bee_send_fallback = r'''
+controls["AutoBeekeeper.Collect Range"].Value = 500
+controls["AutoBeekeeper.Collect delay"].Value = 0
+controls["AutoBeekeeper.Auto Switch"].Enabled = false
+controls["AutoBeekeeper.Limit to item"].Enabled = false
+controls["AutoBeekeeper.Deposit bees"].Enabled = false
+local Bee = make_bee(nil, "send-fallback-bee", 100)
+tagged["bee"] = {Bee}
+item_registry["bee_net"] = {tool = Instance.new("Tool", "bee_net")}
+behavior.pickup_send_error = true
+start_module("AutoBeekeeper", 2)
+assert_equal(#calls.pickups, 0, "a throwing direct send should not be counted")
+assert_equal(#calls.fallback_pickups, 1, "a send failure should try the handler remote")
+assert_equal(calls.fallback_pickups[1].beeId, "send-fallback-bee", "send fallback payload mismatch")
+'''
+
 
 def extract_block(source, marker):
     position = source.index(marker)
@@ -512,6 +532,7 @@ SCENARIOS = {
     "range-cap": ("local AutoFeed", range_cap),
     "bee": ("local AutoBee", bee_scan),
     "bee-fallback": ("local AutoBee", bee_fallback),
+    "bee-send-fallback": ("local AutoBee", bee_send_fallback),
 }
 
 
