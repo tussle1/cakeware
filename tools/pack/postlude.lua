@@ -55,23 +55,42 @@ _G.cakeware = cakeware
 getgenv().used_init = true
 
 local function FinishLoading()
-	cakeware.Init = nil
-	cakeware:Load()
+	local Ok, Error = pcall(function()
+		cakeware.Init = nil
+		cakeware:Load()
+		if not isfile(Directory .. "/profiles/notifications.txt") or readfile(Directory .. "/profiles/notifications.txt") ~= "false" then
+			cakeware:CreateNotification("cakeware", "bundle loaded", 5)
+		end
+	end)
 	shared.cakewareloading = nil
-	if not isfile(Directory .. "/profiles/notifications.txt") or readfile(Directory .. "/profiles/notifications.txt") ~= "false" then
-		cakeware:CreateNotification("cakeware", "bundle loaded", 5)
+	if not Ok then
+		warn("[cakeware] finish loading stopped: " .. tostring(Error))
 	end
 end
 
 -- one failing feature file used to be swallowed whole; say which one and why
-local function LoadFeature(Relative, Name, Argument)
+local function LoadFeature(Relative, Name, Argument, Optional)
 	local Path = Directory .. "/" .. Relative
-	if not isfile(Path) then
+	local ExistsOk, Exists = pcall(isfile, Path)
+	if not ExistsOk then
+		warn("[cakeware] " .. Name .. " could not be checked: " .. tostring(Exists))
 		return
 	end
-	local Chunk = ls(readfile(Path), Name)
+	if Optional and not Exists then
+		return
+	end
+	local SourceOk, Source = pcall(readfile, Path)
+	if not SourceOk then
+		warn("[cakeware] " .. Name .. " could not be read: " .. tostring(Source))
+		return
+	end
+	local CompileOk, Chunk, CompileError = pcall(ls, Source, Name)
+	if not CompileOk then
+		warn("[cakeware] " .. Name .. " could not compile: " .. tostring(Chunk))
+		return
+	end
 	if not Chunk then
-		warn("[cakeware] " .. Name .. " did not compile")
+		warn("[cakeware] " .. Name .. " did not compile: " .. tostring(CompileError))
 		return
 	end
 	local Ok, Error = pcall(Chunk, Argument)
@@ -81,7 +100,7 @@ local function LoadFeature(Relative, Name, Argument)
 end
 
 LoadFeature("games/universal.lua", "universal", License)
-LoadFeature("games/" .. game.PlaceId .. ".lua", tostring(game.PlaceId), License)
+LoadFeature("games/" .. game.PlaceId .. ".lua", tostring(game.PlaceId), License, true)
 LoadFeature("libraries/main.lua", "main", License)
 LoadFeature("games/extras.lua", "extras")
 LoadFeature("games/staffdetector.lua", "staff")
@@ -94,7 +113,7 @@ LoadFeature("games/playui.lua", "playui")
 do
 	local Total, Tabs = 0, 0
 	for _, Category in pairs(cakeware.Categories or {}) do
-		local Count = #Category.Modules
+		local Count = #(Category.Modules or {})
 		Total += Count
 		if Count > 0 then
 			Tabs += 1

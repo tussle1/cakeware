@@ -2,7 +2,9 @@ local cakeware = shared.cakeware
 local loadstring = function(...)
     local Chunk, Message = loadstring(...)
     if Message and cakeware then
-        cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
+        pcall(function()
+            cakeware:CreateNotification("cakeware", `couldnt load {Message}`, 30, "alert")
+        end)
     end
     return Chunk
 end

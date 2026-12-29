@@ -15,6 +15,13 @@ local Render = {
 local cloneref = cloneref or function(Reference: Instance)
     return Reference
 end
+local function GetExecutorName()
+    if not identifyexecutor then
+        return ""
+    end
+    local Ok, Name = pcall(identifyexecutor)
+    return Ok and Name or ""
+end
 local getgenv = getgenv or function()
     return shared
 end
@@ -557,7 +564,7 @@ Render.uninstall = function()
     table.clear(ImageCache)
 end
 
-Render.Mobile = ((UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) or table.find({'Real', 'Delta'}, ({identifyexecutor()})[1])) and true or false
+Render.Mobile = ((UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) or table.find({'Real', 'Delta'}, GetExecutorName())) and true or false
 if Render.Mobile or not pcall(function()
     Drawing.new("Square"):Remove()
 end) then
