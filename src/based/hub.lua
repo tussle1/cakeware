@@ -92,7 +92,7 @@ function B.fault(scope, err)
   faults[#faults + 1] = entry
   if #faults > 60 then table.remove(faults, 1) end
   -- (B.quiet: a game that sends the console to its server (Adopt Me) gets the faults in B.faults only)
-  if not B.quiet then warn("[BASED] " .. entry.scope .. ": " .. entry.message) end
+  if not B.quiet then warn("[cakeware] " .. entry.scope .. ": " .. entry.message) end
   if B.onFault and #B.onFault.list > 0 then
     for _, link in ipairs(table.clone(B.onFault.list)) do pcall(link.fn, entry) end
   end
@@ -2193,7 +2193,7 @@ end
 -- drawn from now on has it, and what is on screen already is moved across once, matched by the
 -- face it wore. The other looks keep their own letters (Unnamed has its own font setting).
 UI.FAMILIES = {
-  { "inter", "Inter (BASED)" },
+  { "inter", "Inter (cakeware)" },
   { "monocraft", "Monocraft (Minecraft)", function() return B.F0 and B.F0.craft end },
   { "builder", "Builder Sans", "BuilderSans" },
   { "gotham", "Gotham", "GothamSSm" },
@@ -4454,7 +4454,7 @@ function Window.build()
   local rail = B.device == "phone"
   local mark = UI.frame(brand, { Visible = not rail, Size = UDim2.fromOffset(0, 26), Position = UDim2.fromOffset(18, 18), AutomaticSize = Enum.AutomaticSize.X })
   UI.list(mark, "x", 3, { v = "Bottom" })
-  UI.text(mark, "BASED", "brand", "ink", { LayoutOrder = 1, TextSize = 17 })
+  UI.text(mark, "cakeware", "brand", "ink", { LayoutOrder = 1, TextSize = 17 })
   UI.text(mark, "hub", "display", "accent", { LayoutOrder = 2, TextSize = 21 })
   if rail then
     UI.text(brand, "B", "brand", "ink", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), TextSize = 18 })
@@ -4491,8 +4491,8 @@ function Window.build()
       }
       if B.Novoline then items[#items + 1] = { label = "Novoline menu", icon = "layout-grid", run = function() Config.set("app.gui", "novoline") end } end
       items[#items + 1] = "divider"
-      items[#items + 1] = { label = "Hide hub", icon = "eye-off", hint = Config.keyLabel(Config.get("app.key.menu")), run = function() Window.show(false) end }
-      items[#items + 1] = { label = "Unload BASED", icon = "power", danger = true, run = function() B.unload() end }
+      items[#items + 1] = { label = "Hide menu", icon = "eye-off", hint = Config.keyLabel(Config.get("app.key.menu")), run = function() Window.show(false) end }
+      items[#items + 1] = { label = "Unload cakeware", icon = "power", danger = true, run = function() B.unload() end }
       UI.menu(more, items, { side = "above", align = "left", width = 214 })
     end,
   })
@@ -4790,7 +4790,7 @@ function Window.setTitle(page, instant)
   local old = Window.titleLabel
   local label = UI.text(clip, page.title, "display", "ink", { Position = UDim2.fromOffset(0, instant and 2 or 46), Name = "Title" })
   Window.titleLabel = label
-  Window.eyebrow.Text = string.upper(page.eyebrow or (page.group ~= "" and page.group or "BASED"))
+  Window.eyebrow.Text = string.upper(page.eyebrow or (page.group ~= "" and page.group or "cakeware"))
   if instant then
     if old then old:Destroy() end
     return

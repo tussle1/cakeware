@@ -280,6 +280,116 @@ do
 end
 
 local Window, Config, UI, Motion = B.Window, B.Config, B.UI, B.Motion
+
+-- ---------------------------------------------------------------------------
+-- the way in and out: the cakeware logo in the corner. click toggles the menu,
+-- drag it anywhere, and it remembers where you left it across sessions
+-- ---------------------------------------------------------------------------
+local IconOk, IconError = pcall(function()
+    local Icon = Instance.new("ImageButton")
+    Icon.Name = "cakewareToggle"
+    Icon.Size = UDim2.fromOffset(46, 46)
+    Icon.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+    Icon.BackgroundTransparency = 0.12
+    Icon.BorderSizePixel = 0
+    Icon.AutoButtonColor = false
+    Icon.ScaleType = Enum.ScaleType.Fit
+    Icon.ImageColor3 = Color3.fromRGB(245, 245, 248)
+    Icon.ZIndex = 5
+
+    local Logo
+    pcall(function()
+        if cakeware.Libraries and cakeware.Libraries.getcakewareasset then
+            Logo = cakeware.Libraries.getcakewareasset(`{Directory}/assets/new/cakeware.png`)
+        end
+    end)
+    Icon.Image = Logo or ""
+    if Icon.Image == "" then
+        -- no asset api (or no png): a letter beats an empty circle
+        local Letter = Instance.new("TextLabel")
+        Letter.Name = "Fallback"
+        Letter.BackgroundTransparency = 1
+        Letter.Size = UDim2.fromScale(1, 1)
+        Letter.Font = Enum.Font.GothamBold
+        Letter.Text = "c"
+        Letter.TextColor3 = Color3.fromRGB(245, 245, 248)
+        Letter.TextScaled = true
+        Letter.Parent = Icon
+    end
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(1, 0)
+    Corner.Parent = Icon
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Color = Color3.fromRGB(52, 52, 60)
+    Stroke.Thickness = 1
+    Stroke.Parent = Icon
+
+    Icon.Parent = cakeware.gui
+
+    -- where it was last dropped, as "x,y"
+    Config.define("app.iconPos", "14,300")
+    local Saved = tostring(Config.get("app.iconPos") or "14,300")
+    local X, Y = Saved:match("^%s*(-?%d+)%s*,%s*(-?%d+)%s*$")
+    Icon.Position = UDim2.fromOffset(tonumber(X) or 14, tonumber(Y) or 300)
+
+    local UserInputService = game:GetService("UserInputService")
+    local Dragging, DragStart, StartPosition = false, nil, nil
+
+    Icon.InputBegan:Connect(function(Input: InputObject)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+            Dragging = true
+            DragStart = Input.Position
+            StartPosition = Icon.Position
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(Input: InputObject)
+        if not Dragging then
+            return
+        end
+        if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+            local Delta = Input.Position - DragStart
+            Icon.Position = UDim2.fromOffset(
+                StartPosition.X.Offset + Delta.X,
+                StartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(Input: InputObject)
+        if not Dragging then
+            return
+        end
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+            Dragging = false
+            Config.set("app.iconPos", `{math.round(Icon.Position.X.Offset)},{math.round(Icon.Position.Y.Offset)}`)
+        end
+    end)
+
+    -- a click (not a drag) opens and closes the menu, like the old icon did
+    Icon.Activated:Connect(function()
+        if StartPosition and (Icon.Position.X.Offset - StartPosition.X.Offset) ^ 2 + (Icon.Position.Y.Offset - StartPosition.Y.Offset) ^ 2 > 36 then
+            DragStart = nil
+            return
+        end
+        Window.toggle()
+        cakeware.ClickGuiOpen = Window.open == true
+    end)
+
+    -- fade back while the menu is up so it never fights the window for attention
+    Window.onShow:connect(function(Open: boolean)
+        Icon.BackgroundTransparency = Open and 0.62 or 0.12
+        Icon.ImageTransparency = Open and 0.35 or 0
+    end)
+
+    cakeware.ToggleIcon = Icon
+end)
+if not IconOk then
+    Report(`the cakeware icon did not come up: {IconError}`)
+end
+
 local PAGE_ICON = {
     Main = "home",
     Combat = "swords",
