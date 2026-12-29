@@ -545,6 +545,47 @@ local function OnRow(PageName: string, Title: string, Desc: string?, Builder: (a
     end)
 end
 
+-- a feature file is one long unprotected script: the first error in a Run(function() ... end)
+-- block takes every feature after it with it, so nothing we hand back may throw
+local function Safe(What: string, Fallback: any, Callback: (...any) -> any, ...: any): any
+    local Ok, Result = pcall(Callback, ...)
+    if Ok then
+        return Result
+    end
+    warn(`[cakeware] {What} failed: {Result}`)
+    return Fallback
+end
+
+local function DummyObject()
+    return Safe("the stand-in frame", nil, function()
+        local Frame = Instance.new("Frame")
+        Frame.BackgroundTransparency = 1
+        Frame.Size = UDim2.fromOffset(0, 0)
+        return Frame
+    end)
+end
+
+local function DummyControl(Properties: any)
+    local Control = {
+        Enabled = false,
+        Hue = 0.5,
+        ListEnabled = {},
+        Name = Properties and Properties.Name or "option",
+        Object = DummyObject(),
+        Properties = Properties,
+        Sat = 0.3,
+        Value = Properties and Properties.Default,
+        Triggered = { Event = { Connect = function() return { Disconnect = function() end } end } },
+    }
+    Control.Triggered = NewSignal()
+    function Control:SetValue() end
+    function Control:Toggle() end
+    function Control:Clean(Connection: any)
+        return Connection
+    end
+    return Control
+end
+
 local CategoryMethods = {}
 CategoryMethods.__index = CategoryMethods
 
@@ -876,12 +917,65 @@ function CategoryMethods:CreateModule(Properties: any)
         return Module:AddOption(Control)
     end
 
+    for _, Method in {
+        "CreateToggle", "CreateSlider", "CreateDropdown", "CreateTwoSlider", "CreateTextBox",
+        "CreateTextList", "CreateColorSlider", "CreateButton", "CreateDivider", "CreateTargets",
+        "CreateFont", "CreateBind", "CreateStat",
+    } do
+        local Raw = Module[Method]
+        Module[Method] = function(Self: any, OptionProperties: any)
+            local Ok, Result = pcall(Raw, Self, OptionProperties)
+            if Ok then
+                return Result
+            end
+            warn(`[cakeware] {Self.Name} {Method} failed: {Result}`)
+            return DummyControl(OptionProperties)
+        end
+    end
+
     table.insert(self.Modules, Module)
     cakeware.Modules[Module.Name] = Module
     if self.Update then
         self.Update.Event:Fire()
     end
     return Module
+end
+
+local RawCreateModule = CategoryMethods.CreateModule
+function CategoryMethods:CreateModule(Properties: any)
+    local Ok, Module = pcall(RawCreateModule, self, Properties)
+    if Ok then
+        return Module
+    end
+    warn(`[cakeware] {Properties and Properties.Name or "module"} could not be made: {Module}`)
+    local Idle = {
+        Category = self,
+        Children = DummyObject(),
+        Enabled = false,
+        Name = Properties and Properties.Name or "module",
+        Objects = nil,
+        Options = {},
+        Properties = Properties or {},
+        Update = { Event = NewSignal() },
+    }
+    for _, Method in {
+        "CreateToggle", "CreateSlider", "CreateDropdown", "CreateTwoSlider", "CreateTextBox",
+        "CreateTextList", "CreateColorSlider", "CreateButton", "CreateDivider", "CreateTargets",
+        "CreateFont", "CreateBind", "CreateStat",
+    } do
+        Idle[Method] = function(_, OptionProperties: any)
+            return DummyControl(OptionProperties)
+        end
+    end
+    function Idle:Toggle() end
+    function Idle:SetEnabled() end
+    function Idle:Clean(Connection: any)
+        return Connection
+    end
+    function Idle:AddOption(Control: any)
+        return Control
+    end
+    return Idle
 end
 
 local function NewCategory(Name: string, Properties: any)

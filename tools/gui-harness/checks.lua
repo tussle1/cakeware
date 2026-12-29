@@ -64,4 +64,30 @@ if Icon then
 	check("icon click reopens it", B.Window.open == before)
 end
 
+-- every option kind must hand something back, even when the core is unhappy
+do
+	local wide = CAKEWARE_RESULT.Categories.Utility:CreateModule({ Name = "EveryOption" })
+	local kinds = {
+		{"CreateToggle", { Name = "t", Default = true }},
+		{"CreateSlider", { Name = "s", Min = 1, Max = 10, Default = 5 }},
+		{"CreateDropdown", { Name = "d", List = { "a" } }},
+		{"CreateTwoSlider", { Name = "ts", Min = 1, Max = 10, DefaultMin = 2, DefaultMax = 8 }},
+		{"CreateTextBox", { Name = "tb" }},
+		{"CreateTextList", { Name = "tl", List = { "a" } }},
+		{"CreateColorSlider", { Name = "cs" }},
+		{"CreateButton", { Name = "b" }},
+		{"CreateDivider", { Text = "div" }},
+		{"CreateTargets", { Name = "tg" }},
+		{"CreateFont", { Name = "f" }},
+		{"CreateBind", { Name = "bd" }},
+		{"CreateStat", { Name = "st", Default = true }},
+	}
+	local made, nilCount = 0, 0
+	for _, kind in kinds do
+		local ok, control = pcall(wide[kind[1]], wide, kind[2])
+		if ok and control ~= nil then made += 1 else nilCount += 1 end
+	end
+	check("all 13 option kinds return a control", made == #kinds, made .. " made, " .. nilCount .. " nil")
+end
+
 print(fails == 0 and "HARNESS PASS" or ("HARNESS FAIL " .. fails))
