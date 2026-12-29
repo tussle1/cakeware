@@ -131,6 +131,10 @@ local lplr = svc.playersService.LocalPlayer
 
 local cakeware = shared.cakeware
 local entitylib = cakeware.Libraries.entity
+-- These tables are shared by the generated dependency blocks.  Keep their
+-- declarations at file scope: declarations placed inside the long comments
+-- above used to leave both names nil when the blocks executed.
+local sph, ph = {}, {}
 
 -- forward fallback: readHealth may be defined later in this file; early entity
 -- rebuilds need it the moment LocalAdded fires
@@ -666,6 +670,7 @@ local function getNearGround(range)
 end
 end
 
+local anim, animobject = {}, nil
 do
 local function getShieldAttribute(char)
 	local total = 0
@@ -709,7 +714,6 @@ local function getSpeed()
 end
 
 --[[ The same reading with nothing layered on top -- straight past whatever DamageBoost wrapped
-local anim = {}
 around it. Speed's Legit mode uses this so the top-up is measured against the speed the server
 believes you have rather than one the boost inflated. ]]
 do
@@ -1105,7 +1109,6 @@ run(function()
 			It used to correct them by REBUILDING, and all three ways it did that were wrong.
 
 			refreshEntity removes from entitylib.List with a swap-remove, and this loop was
-local sph = {}
 			iterating that same list: the entity swapped down into the slot just sph.visited was
 			skipped, so an arbitrary subset of players kept a stale Targetable -- a different
 			subset every match, which is why anim.Priority Only worked in some games and hid
@@ -1120,7 +1123,6 @@ local sph = {}
 			And every rebuild replaces every entity table, orphaning whatever the modules had
 			keyed to the old ones -- nametags included.
 
-local ph = {}
 			None of that is needed. The team is the only thing that ph.changed, so re-run the
 			check in place and fire EntityUpdated, which is exactly what updateEntity does
 			everywhere else in the library. It also keeps Friend/Target and the raycast filter
@@ -2372,7 +2374,6 @@ cakeware:Clean(function()
         cakewareConnections[index] = nil
     end
 end)
-end
 
 function RunLoops:BindToRenderStep(name, func)
     if RunLoops.RenderStepTable[name] == nil then
@@ -2411,6 +2412,7 @@ function RunLoops:UnbindFromHeartbeat(name)
         RunLoops.HeartTable[name]:Disconnect()
         RunLoops.HeartTable[name] = nil
     end
+end
 end
 
 --[[ Substring match of an instance name against a TextList's switched-on entries.
@@ -2495,6 +2497,8 @@ end
 
 do
 if shared.CakewareSmoothBoot then task.wait() end
+local tr = {}
+local TargetStrafeVector, SpiderShift, WaypointFolder
 callWithThreadFix(function()
 	local Knit = require(
 		svc.replicatedStorage.rbxts_include.node_modules['@easy-games'].knit.src.Knit.KnitClient
@@ -2926,13 +2930,13 @@ callWithThreadFix(function()
 			if best and cost > bestcost + 0.0001 then break end
 			--[[ A cell can sit in the heap more than once, from before its distance was
 			improved; the first pop is the good one and the rest are stale. ]]
-			if sph.visited[current] then continue end
-			sph.visited[current] = true
+			if visited[current] then continue end
+			visited[current] = true
 
 			local touchesair = false
 			for _, side in sides do
 				side = current + side
-				if sph.visited[side] then continue end
+				if visited[side] then continue end
 
 				local block = getPlacedBlock(side)
 				if not block or block == target or isProtectedBlock(block, side) then
@@ -3593,7 +3597,6 @@ callWithThreadFix(function()
 	}
 	--[[ Remembered per name. The launch handler below asks this of every child of workspace
 	for every tracked launch in the server, and lowering each name again every time was a
-local tr = {}
 	fresh string per child per shot. tr.Names repeat, so the table stays small; the cap is only
 	a backstop. ]]
 	local trackedNames, trackedNameCount = {}, 0
@@ -4754,69 +4757,83 @@ end
 	local Modifier
 -- >>> dep:errorTrace (universal:36-44)
 -- >>> dep:originalRanges (universal:7630-7630)
-	prompt.originalRanges = {}
+-- PromptChanger owns its state. Keep it separate from the part/Xray `modified`
+-- table below: both generated dependency blocks used the same local name, but
+-- they have different lifetimes and keys.
+local prompt = {originalRanges = {}, modified = {}, mode = {Value = 'Property'}}
+local thread
+
+local function promptRangeValue()
+	return Range and Range.Value or 50
+end
+
+local function promptModifierValue()
+	return Modifier and Modifier.Value or 100
+end
+
 -- >>> dep:setPromptRange (universal:7635-7640)
-local prompt = {}
-	function prompt.setPromptRange(prompt)
-		if prompt.originalRanges[prompt] == nil then
-			prompt.originalRanges[prompt] = prompt.MaxActivationDistance
-		end
-		prompt.MaxActivationDistance = Range.Value
+function prompt.setPromptRange(target)
+	if not target or not target:IsA('ProximityPrompt') then return end
+	if prompt.originalRanges[target] == nil then
+		prompt.originalRanges[target] = target.MaxActivationDistance
 	end
+	target.MaxActivationDistance = promptRangeValue()
+end
+
 -- >>> dep:callWithThreadFix (universal:66-86)
 -- >>> dep:updatePrompt (universal:7644-7649)
-	function prompt.updatePrompt(prompt)
-		if not prompt or not prompt:IsA('ProximityPrompt') then return end
-		callWithThreadFix(function()
-			prompt.setPromptRange(prompt)
-		end)
-	end
+function prompt.updatePrompt(target)
+	if not target or not target:IsA('ProximityPrompt') then return end
+	callWithThreadFix(function()
+		prompt.setPromptRange(target)
+	end)
+end
+
 -- >>> dep:updateAllPrompts (universal:7652-7660)
-	function prompt.updateAllPrompts()
+function prompt.updateAllPrompts()
+	callWithThreadFix(function()
+		for _, target in workspace:GetDescendants() do
+			if target:IsA('ProximityPrompt') then
+				pcall(prompt.setPromptRange, target)
+			end
+		end
+	end)
+end
+
+-- >>> dep:restorePrompts (universal:7670-7693)
+function prompt.restorePrompts()
+	if thread then
+		task.cancel(thread)
+		thread = nil
+	end
+
+	for target, distance in prompt.originalRanges do
 		callWithThreadFix(function()
-			for _, prompt in workspace:GetDescendants() do
-				if prompt:IsA('ProximityPrompt') then
-					pcall(prompt.setPromptRange, prompt)
-				end
+			if target.Parent then
+				target.MaxActivationDistance = distance
 			end
 		end)
 	end
--- >>> dep:thread (universal:7632-7632)
-	local thread
--- >>> dep:restorePrompts (universal:7670-7693)
-	function prompt.restorePrompts()
-		if thread then
-			task.cancel(thread)
-			thread = nil
-		end
+	table.clear(prompt.originalRanges)
 
-		for prompt, distance in prompt.originalRanges do
-			callWithThreadFix(function()
-				if prompt.Parent then
-					prompt.MaxActivationDistance = distance
-				end
-			end)
-		end
-		table.clear(prompt.originalRanges)
-
-		for prompt, duration in modified do
-			callWithThreadFix(function()
-				if prompt.Parent then
-					prompt.HoldDuration = duration
-				end
-			end)
-		end
-		table.clear(modified)
+	for target, duration in prompt.modified do
+		callWithThreadFix(function()
+			if target.Parent then
+				target.HoldDuration = duration
+			end
+		end)
 	end
+	table.clear(prompt.modified)
+end
 -- >>> dep:svc.proxService (universal:118-118)
 svc.proxService = cloneref(game:GetService('ProximityPromptService'))
 -- >>> dep:applyHoldDuration (universal:7662-7668)
-	function prompt.applyHoldDuration(prompt)
-		if not prompt or not prompt:IsA('ProximityPrompt') then return end
-		if modified[prompt] == nil then
-			modified[prompt] = prompt.HoldDuration
+	function prompt.applyHoldDuration(target)
+		if not target or not target:IsA('ProximityPrompt') then return end
+		if prompt.modified[target] == nil then
+			prompt.modified[target] = target.HoldDuration
 		end
-		prompt.HoldDuration = modified[prompt] * (Modifier.Value / 100)
+		target.HoldDuration = prompt.modified[target] * (promptModifierValue() / 100)
 	end
 -- >>> dep:PromptChanger (universal:7626-7626)
 	-- prompt.PromptChanger (dep)
@@ -4866,7 +4883,6 @@ local Lines
 		end
 	end
 -- >>> dep:anim (universal:7490-7490)
-	local anim, animobject
 -- >>> dep:anim.IDBox (universal:7487-7487)
 	-- anim.IDBox
 -- >>> dep:anim.AnimationPlayer (universal:7486-7486)
@@ -4973,6 +4989,7 @@ end
 	local Sort
 -- >>> dep:ServerHop (universal:8034-8034)
 	local ServerHop
+local zoom = {}
 -- >>> dep:ZoomUnlocker (universal:10237-10237)
 	-- zoom.ZoomUnlocker (dep)
 -- >>> dep:MaxZoom (universal:10238-10238)
@@ -4984,7 +5001,6 @@ end
 -- >>> dep:zoomConn (universal:10239-10239)
 	-- zoom.zoomConn (dep)
 -- >>> dep:queueZoom (universal:10282-10286)
-local zoom = {}
 	function zoom.queueZoom()
 		if zoom.pending then return end
 		zoom.pending = true
@@ -5008,6 +5024,7 @@ local zoom = {}
 			lplr.CameraMaxZoomDistance = zoom.MaxZoom.Value
 		end
 	end
+local light = {}
 -- >>> dep:flag (universal:5477-5477)
 	-- light.flag (dep)
 -- >>> dep:oldsettings (universal:5476-5476)
@@ -5016,7 +5033,6 @@ local zoom = {}
 -- >>> dep:Fullbright (universal:5474-5474)
 	local Fullbright
 -- >>> dep:ChangeLighting (universal:5482-5493)
-local light = {}
 	function light.ChangeLighting(prop)
 		if light.flag then
 			return
@@ -5030,7 +5046,7 @@ local light = {}
 		light.flag = false
 	end
 -- >>> dep:wheelpositions (universal:5543-5547)
-local chair = {}
+local chair = {chair = {}}
 	chair.wheelpositions = {
 		Vector3.new(-0.8, -0.6, -0.18),
 		Vector3.new(0.1, -0.6, -0.88),
@@ -5113,6 +5129,7 @@ local chair = {}
 	-- tr.Search (dep)
 -- >>> dep:Names (universal:6538-6538)
 	tr.Names = {}
+local esp = {}
 -- >>> dep:Add (universal:6542-6557)
 	function tr.Add(v)
 		if Reference[v] then return end
@@ -5126,7 +5143,6 @@ local chair = {}
 			box.ZIndex = 0
 			box.Transparency = FillTransparency.Value
 			box.Color3 = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-local esp = {}
 			box.Parent = esp.Folder
 			Reference[v] = box
 			end
@@ -5722,6 +5738,7 @@ end
 	-- esp.ESP (dep)
 -- >>> dep:List (universal:8457-8457)
 	local List
+	local modified = {}
 -- >>> dep:modifyPart (universal:8460-8467)
 	local function modifyPart(v)
 		if v:IsA('BasePart') and not table.find(List.ListEnabled, v.Name) then
@@ -5758,6 +5775,7 @@ svc.contextService = cloneref(game:GetService('ContextActionService'))
 	-- mv.SearchRange (dep)
 -- >>> dep:terrain (universal:3893-3893)
 	local terrain = cloneref(workspace:FindFirstChildWhichIsA('Terrain'))
+local mv = {}
 -- >>> dep:lastpos (universal:3894-3894)
 	mv.lastpos = Region3.new(Vector3.zero, Vector3.zero)
 -- >>> dep:Swim (universal:3892-3892)
@@ -5777,7 +5795,6 @@ svc.contextService = cloneref(game:GetService('ContextActionService'))
 	mv.trussAt = nil
 -- >>> dep:placeTruss (universal:3691-3696)
 	local function placeTruss(pos)
-local mv = {}
 		if mv.trussAt ~= mv.Truss or trussPos ~= pos then
 			mv.Truss.Position = pos
 			mv.trussAt, trussPos = mv.Truss, pos
@@ -5853,7 +5870,7 @@ local Spider = {Enabled = false}
 -- >>> dep:inBox (universal:3322-3322)
 	ph.inBox = {}
 -- >>> dep:fflag (universal:3319-3319)
-	local modified, fflag = {}
+	local fflag
 -- >>> dep:dropCharacterParts (universal:3329-3336)
 	function ph.dropCharacterParts()
 		for _, connection in charWatch do
@@ -5949,11 +5966,9 @@ local Phase = {Enabled = false}
 		end
 	}
 -- >>> dep:WaypointFolder (universal:143-143)
-local TargetStrafeVector, SpiderShift, WaypointFolder
 -- >>> dep:rayCheck (universal:3195-3195)
 	ph.rayCheck = RaycastParams.new()
 -- >>> dep:position (universal:3202-3202)
-			local position, vis = gameCamera:WorldToViewportPoint(v.StudsOffsetWorldSpace)
 -- >>> dep:motorMove (universal:519-529)
 local function motorMove(target, cf)
 	local part = Instance.new('Part')
@@ -7546,36 +7561,36 @@ chat.ChatSpammer = cakeware.Categories.Utility:CreateModule({
 		Function = function(callback)
 			if callback then
 				prompt.updateAllPrompts()
-				prompt.PromptChanger:Clean(svc.proxService.PromptShown:Connect(function(prompt)
-					prompt.updatePrompt(prompt)
-					if Mode.Value == 'Property' then
-						prompt.applyHoldDuration(prompt)
+				prompt.PromptChanger:Clean(svc.proxService.PromptShown:Connect(function(target)
+					prompt.updatePrompt(target)
+					if prompt.mode.Value == 'Property' then
+						prompt.applyHoldDuration(target)
 					end
 				end))
 				prompt.PromptChanger:Clean(workspace.DescendantAdded:Connect(function(instance)
 					prompt.updatePrompt(instance)
 				end))
 
-				if Mode.Value == 'Signal' then
-					prompt.PromptChanger:Clean(svc.proxService.PromptButtonHoldBegan:Connect(function(prompt, plr)
+				if prompt.mode.Value == 'Signal' then
+					prompt.PromptChanger:Clean(svc.proxService.PromptButtonHoldBegan:Connect(function(target, plr)
 						if plr == lplr then
-							thread = task.delay(prompt.HoldDuration * (Modifier.Value / 100), function()
-								fireproximityprompt(prompt)
+							thread = task.delay(target.HoldDuration * (promptModifierValue() / 100), function()
+								fireproximityprompt(target)
 								thread = nil
 							end)
 						end
 					end))
-					prompt.PromptChanger:Clean(svc.proxService.PromptButtonHoldEnded:Connect(function(prompt, plr)
+					prompt.PromptChanger:Clean(svc.proxService.PromptButtonHoldEnded:Connect(function(target, plr)
 						if plr == lplr and thread then
 							task.cancel(thread)
 							thread = nil
 						end
 					end))
 				else
-					prompt.PromptChanger:Clean(svc.proxService.PromptHidden:Connect(function(prompt)
-						if modified[prompt] then
-							prompt.HoldDuration = modified[prompt]
-							modified[prompt] = nil
+					prompt.PromptChanger:Clean(svc.proxService.PromptHidden:Connect(function(target)
+						if prompt.modified[target] then
+							target.HoldDuration = prompt.modified[target]
+							prompt.modified[target] = nil
 						end
 					end))
 				end

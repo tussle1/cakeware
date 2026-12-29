@@ -852,6 +852,17 @@ local game = {
     Players = Players,
     Workspace = Workspace,
 }
+-- Roblox's DataModel has a raw metatable with __namecall.  Extras installs and
+-- restores that metamethod during injection; a plain table without one makes
+-- the stub fail before any feature module is registered.
+setmetatable(game, {
+    __namecall = function(self, method, ...)
+        local fn = rawget(self, method)
+        if type(fn) == "function" then
+            return fn(self, ...)
+        end
+    end,
+})
 game.Loaded = Signal.new("Loaded")
 game.Loaded.Wait = function() return nil end
 
@@ -944,15 +955,38 @@ typeof = function(value)
     return t
 end
 
--- task scheduler: run jobs synchronously but abandon anything that yields a lot
+-- task scheduler: jobs run when DrainQueue is called, but task.spawn/defer/delay
+-- still return a real thread.  Features use coroutine.status/cancel on the
+-- returned value, so queueing a bare callback (and returning nil) is not a valid
+-- Roblox emulation.  Keep the old deterministic, queued execution model while
+-- resuming the coroutine that was actually returned to the caller.
 local QUEUE = {}
+local JOB_BY_THREAD = {}
 local YIELD = setmetatable({}, {__tostring = function() return "yielded" end})
 local WaitCount = 0
 local InJob = false
+local function enqueue(fn, ...)
+    if type(fn) ~= "function" then
+        error("task.spawn expected a function", 2)
+    end
+    local thread = coroutine.create(fn)
+    local job = {thread = thread, args = table.pack(...), cancelled = false, yields = 0}
+    JOB_BY_THREAD[thread] = job
+    table.insert(QUEUE, job)
+    return thread
+end
+local function cancel(thread)
+    if type(thread) ~= "thread" then return end
+    local job = JOB_BY_THREAD[thread]
+    if job then
+        job.cancelled = true
+        JOB_BY_THREAD[thread] = nil
+    end
+end
 task = {
-    spawn = function(fn, ...) table.insert(QUEUE, {fn = fn, args = {...}}) end,
-    defer = function(fn, ...) table.insert(QUEUE, {fn = fn, args = {...}}) end,
-    delay = function(_, fn, ...) table.insert(QUEUE, {fn = fn, args = {...}}) end,
+    spawn = enqueue,
+    defer = enqueue,
+    delay = function(_, fn, ...) return enqueue(fn, ...) end,
     wait = function(t)
         if InJob then
             WaitCount += 1
@@ -960,26 +994,45 @@ task = {
         end
         return t or 0
     end,
-    cancel = function() end,
+    cancel = cancel,
 }
 wait = task.wait
-delay = function(_, fn) table.insert(QUEUE, {fn = fn, args = {}}) end
-spawn = function(fn) table.insert(QUEUE, {fn = fn, args = {}}) end
+delay = function(_, fn, ...) return enqueue(fn, ...) end
+spawn = enqueue
 DrainQueue = function(limit)
     local count, errors, yields = 0, {}, 0
     while QUEUE[1] and count < (limit or 50) do
         local job = table.remove(QUEUE, 1)
         count += 1
-        WaitCount = 0
-        InJob = true
-        local ok, err = pcall(job.fn, table.unpack(job.args))
-        InJob = false
-        if not ok then
-            if err == YIELD then
-                yields += 1
+        local thread = job.thread
+        if not job.cancelled and coroutine.status(thread) == "suspended" then
+            WaitCount = 0
+            InJob = true
+            local ok, err = coroutine.resume(thread, table.unpack(job.args, 1, job.args.n))
+            InJob = false
+            if not ok then
+                JOB_BY_THREAD[thread] = nil
+                if err == YIELD then
+                    yields += 1
+                else
+                    table.insert(errors, tostring(err))
+                end
+            elseif coroutine.status(thread) == "suspended" then
+                -- Explicit coroutine.yield calls remain pending, just as they do
+                -- in Roblox.  Bound the emulated scheduler so a test cannot spin
+                -- forever on a job which yields on every resume.
+                job.yields += 1
+                if job.yields <= 400 then
+                    table.insert(QUEUE, job)
+                else
+                    yields += 1
+                    JOB_BY_THREAD[thread] = nil
+                end
             else
-                table.insert(errors, tostring(err))
+                JOB_BY_THREAD[thread] = nil
             end
+        elseif job.cancelled then
+            JOB_BY_THREAD[thread] = nil
         end
     end
     return count, errors, yields

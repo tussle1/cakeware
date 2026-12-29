@@ -292,7 +292,10 @@ function util.comma(n)
   return (string.gsub(out, "^,", ""))
 end
 function util.copy(value)
-  if type(value) ~= "table" then return value end
+  -- Roblox datatypes are tables in some emulators, but they are values, not
+  -- plain configuration maps. Copying Color3/Font/Instance objects field by
+  -- field strips their metatables and breaks profile reloads.
+  if type(value) ~= "table" or typeof(value) ~= "table" then return value end
   local out = {}
   for k, v in pairs(value) do out[k] = util.copy(v) end
   return out
@@ -3331,7 +3334,16 @@ function Controls.slider(section, spec)
   local row = makeRow(section, spec, wide + 12)
   row.frame.Name = "Slider"
   local suffix = spec.suffix or ""
-  local function text(v) return (spec.format and spec.format(v)) or (util.format(v, decimals) .. suffix) end
+  local function text(v)
+    local formatted = spec.format and spec.format(v) or util.format(v, decimals)
+    -- Legacy cakeware sliders allow Suffix to be a callback. Accept it here as
+    -- well as in the adapter so every slider row has a string label.
+    if type(suffix) == "function" then
+      local tail = suffix(v)
+      return formatted .. (tail and ` {tail}` or "")
+    end
+    return formatted .. suffix
+  end
 
   local field = UI.new("TextBox", { Name = "Value", Size = UDim2.fromOffset(wide, 24), BackgroundTransparency = 1, Text = text(value), FontFace = B.F.mono400,
     TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, ClearTextOnFocus = true, LayoutOrder = 2, Theme = { TextColor3 = "sub" },

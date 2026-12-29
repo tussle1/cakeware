@@ -23,17 +23,53 @@ mod:CreateTextBox({ Name = "HarnessText", Placeholder = "text" })
 mod:CreateButton({ Name = "HarnessButton", Function = function() fired[#fired + 1] = "button" end })
 check("module rows made", #mod.Options == 5, #mod.Options)
 
+-- The direct CreateTwoSlider/CreateButton/CreateBind/CreateDivider paths used to
+-- queue under the module name instead of the category. Keep one card per module,
+-- including when a feature registers another module after this tab has built.
+local routing = CAKEWARE_RESULT.Categories.Combat:CreateModule({ Name = "RoutingModule" })
+routing:CreateTwoSlider({ Name = "Range", Min = 1, Max = 10, DefaultMin = 2, DefaultMax = 8 })
+routing:CreateButton({ Name = "RunButton" })
+routing:CreateBind({ Name = "RangeBind" })
+routing:CreateDivider({ Text = "DividerText" })
+
 local loadOk, loadErr = pcall(function() CAKEWARE_RESULT:Load() end)
 check("Load builds the window", loadOk and B.Window.root ~= nil, loadErr)
 check("menu is on screen after Load", B.Window.open == true)
 
--- a module made after Load (as every game file is) must inherit its default/saved state
-local late = CAKEWARE_RESULT.Categories.Combat:CreateModule({ Name = "LateModule", Default = true })
-check("late module picks up its default", late.Enabled == true)
+local function rowExists(pageName, sectionName, label)
+	for _, entry in ipairs(B.Window.index) do
+		if entry.page and entry.page.id == pageName and entry.section == sectionName and entry.label == label then
+			return true
+		end
+	end
+	return false
+end
+
+local navOk, navErr = pcall(function() B.Window.go("Combat", true) end)
+check("combat page builds through navigation", navOk, navErr)
 local page = B.Window.pages.Combat
 check("combat page exists", page ~= nil)
-local ok, err = pcall(function() page.build(page) end)
-check("combat page builds", ok, err)
+check("module name does not become a page", B.Window.pages.RoutingModule == nil)
+check("two-slider minimum is in category card", rowExists("Combat", "RoutingModule", "Range min"))
+check("two-slider maximum is in category card", rowExists("Combat", "RoutingModule", "Range max"))
+check("button is in category card", rowExists("Combat", "RoutingModule", "RunButton"))
+check("bind is in category card", rowExists("Combat", "RoutingModule", "RangeBind"))
+
+-- a module made after Load (as every game file is) must inherit its default/saved state
+local sectionsBeforeLate = page.sectionCount
+local lateRouting = CAKEWARE_RESULT.Categories.Combat:CreateModule({ Name = "LateRoutingModule" })
+lateRouting:CreateToggle({ Name = "LateToggle", Default = true })
+lateRouting:CreateTwoSlider({ Name = "LateRange", Min = 1, Max = 10, DefaultMin = 2, DefaultMax = 8 })
+lateRouting:CreateButton({ Name = "LateButton" })
+lateRouting:CreateBind({ Name = "LateBind" })
+lateRouting:CreateDivider({ Text = "LateDivider" })
+check("late module adds exactly one card", page.sectionCount == sectionsBeforeLate + 1, page.sectionCount)
+check("late button is in category card", rowExists("Combat", "LateRoutingModule", "LateButton"))
+check("late bind is in category card", rowExists("Combat", "LateRoutingModule", "LateBind"))
+check("late module name does not become a page", B.Window.pages.LateRoutingModule == nil)
+
+local late = CAKEWARE_RESULT.Categories.Combat:CreateModule({ Name = "LateModule", Default = true })
+check("late module picks up its default", late.Enabled == true)
 
 mod:Toggle()
 check("module enables", mod.Enabled == true)
@@ -88,6 +124,43 @@ do
 		if ok and control ~= nil then made += 1 else nilCount += 1 end
 	end
 	check("all 13 option kinds return a control", made == #kinds, made .. " made, " .. nilCount .. " nil")
+end
+
+-- Feature-defined components are installed both when assigned and when a module
+-- is constructed later. BedWars relies on this for its HotbarList component.
+do
+	local C = CAKEWARE_RESULT
+	local existing = C.Categories.Combat:CreateModule({ Name = "ExistingComponentModule" })
+	C.Components.HarnessComponent = function(Props, Children, Api)
+		local Result = { Selected = 1 }
+		function Result:Save(Data)
+			Data.HarnessComponent = { Selected = self.Selected }
+		end
+		function Result:Load(Data)
+			self.Selected = Data and Data.Selected or 1
+		end
+		Api.Options.HarnessComponent = Result
+		return Result
+	end
+	local existingOk, existingResult = pcall(function() return existing:CreateHarnessComponent({}) end)
+	check("late component on existing module", existingOk and existingResult ~= nil, existingResult)
+	local later = C.Categories.Combat:CreateModule({ Name = "LaterComponentModule" })
+	local laterOk, laterResult = pcall(function() return later:CreateHarnessComponent({}) end)
+	check("component on later module", laterOk and laterResult ~= nil, laterResult)
+	if existingResult then
+		existingResult.Selected = 4
+		local data = C:SaveOptions(existing)
+		existingResult.Selected = 1
+		C:LoadOptions(existing, data)
+		check("feature component save/load", existingResult.Selected == 4)
+	end
+	local target = C.Categories["Target Info"]
+	check("target info compatibility overlay", target and target == C.Modules["Target Info"] and C.Libraries.targetinfo.Object ~= nil)
+	local categoriesValid = true
+	for _, category in pairs(C.Categories) do
+		if type(category.Modules) ~= "table" then categoriesValid = false end
+	end
+	check("category module lists remain valid", categoriesValid)
 end
 
 print(fails == 0 and "HARNESS PASS" or ("HARNESS FAIL " .. fails))
