@@ -63,14 +63,47 @@ local function FinishLoading()
 	end
 end
 
-pcall(function() ls(readfile(Directory .. "/games/universal.lua"), "universal")(License) end)
-pcall(function() ls(readfile(Directory .. "/games/" .. game.PlaceId .. ".lua"), tostring(game.PlaceId))(License) end)
-pcall(function() ls(readfile(Directory .. "/libraries/main.lua"), "main")(License) end)
-pcall(function() ls(readfile(Directory .. "/games/extras.lua"), "extras")() end)
-pcall(function() ls(readfile(Directory .. "/games/staffdetector.lua"), "staff")() end)
-pcall(function() ls(readfile(Directory .. "/games/spectatordetector.lua"), "spectator")() end)
-pcall(function() ls(readfile(Directory .. "/games/cheatwatcher.lua"), "cheatwatcher")() end)
-pcall(function() ls(readfile(Directory .. "/games/ghostfix.lua"), "ghostfix")() end)
-pcall(function() ls(readfile(Directory .. "/games/aar.lua"), "aar")() end)
-pcall(function() ls(readfile(Directory .. "/games/playui.lua"), "playui")() end)
+-- one failing feature file used to be swallowed whole; say which one and why
+local function LoadFeature(Relative, Name, Argument)
+	local Path = Directory .. "/" .. Relative
+	if not isfile(Path) then
+		return
+	end
+	local Chunk = ls(readfile(Path), Name)
+	if not Chunk then
+		warn("[cakeware] " .. Name .. " did not compile")
+		return
+	end
+	local Ok, Error = pcall(Chunk, Argument)
+	if not Ok then
+		warn("[cakeware] " .. Name .. " stopped: " .. tostring(Error))
+	end
+end
+
+LoadFeature("games/universal.lua", "universal", License)
+LoadFeature("games/" .. game.PlaceId .. ".lua", tostring(game.PlaceId), License)
+LoadFeature("libraries/main.lua", "main", License)
+LoadFeature("games/extras.lua", "extras")
+LoadFeature("games/staffdetector.lua", "staff")
+LoadFeature("games/spectatordetector.lua", "spectator")
+LoadFeature("games/cheatwatcher.lua", "cheatwatcher")
+LoadFeature("games/ghostfix.lua", "ghostfix")
+LoadFeature("games/aar.lua", "aar")
+LoadFeature("games/playui.lua", "playui")
+
+do
+	local Total, Tabs = 0, 0
+	for _, Category in pairs(cakeware.Categories or {}) do
+		local Count = #Category.Modules
+		Total += Count
+		if Count > 0 then
+			Tabs += 1
+		end
+	end
+	print(`[cakeware] {Total} modules across {Tabs} tabs`)
+	if Total == 0 then
+		warn("[cakeware] nothing registered: the feature files did not run, the console above says which")
+	end
+end
+
 FinishLoading()

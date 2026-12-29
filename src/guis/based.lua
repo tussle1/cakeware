@@ -679,7 +679,7 @@ function CategoryMethods:CreateModule(Properties: any)
                 min = Properties2.Min,
                 max = Properties2.Max,
                 step = Properties2.Decimal or 1,
-                options = Properties2.List,
+                options = Properties2.List or {},
                 placeholder = Properties2.Placeholder,
                 run = function(Value: any)
                     Config.set(id, Value)

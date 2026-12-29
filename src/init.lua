@@ -76,9 +76,37 @@ local function FinishLoading()
 	cakeware:CreateNotification("cakeware", "loaded", 5)
 end
 
-ls(readfile(`{Directory}/games/universal.lua`), "universal")(License)
-if isfile(`{Directory}/games/{game.PlaceId}.lua`) then
-	ls(readfile(`{Directory}/games/{game.PlaceId}.lua`), tostring(game.PlaceId))(License)
+local function LoadFeature(Relative: string, Name: string, Argument: any)
+	local Path = `{Directory}/{Relative}`
+	if not isfile(Path) then
+		return
+	end
+	local Chunk = ls(readfile(Path), Name)
+	if not Chunk then
+		warn(`[cakeware] {Name} did not compile`)
+		return
+	end
+	local Ok, Error = pcall(Chunk, Argument)
+	if not Ok then
+		warn(`[cakeware] {Name} stopped: {Error}`)
+	end
 end
-ls(readfile(`{Directory}/libraries/main.lua`), "main")(License)
+
+LoadFeature("games/universal.lua", "universal", License)
+LoadFeature(`games/{game.PlaceId}.lua`, tostring(game.PlaceId), License)
+LoadFeature("libraries/main.lua", "main", License)
+do
+	local Total, Tabs = 0, 0
+	for _, Category in pairs(cakeware.Categories or {}) do
+		local Count = #Category.Modules
+		Total += Count
+		if Count > 0 then
+			Tabs += 1
+		end
+	end
+	print(`[cakeware] {Total} modules across {Tabs} tabs`)
+	if Total == 0 then
+		warn("[cakeware] nothing registered: the feature files did not run, the console above says which")
+	end
+end
 FinishLoading()
