@@ -461,6 +461,59 @@ assert(calls.gives[1].Folder == NearFolder, "a 21-stud crate must be skipped wit
 assert(calls.gives[1].Folder ~= FarFolder, "range must be capped at the native chest distance")
 '''
 
+item_aliases = r'''
+local Crate, Folder = make_crate(1, 10)
+table.insert(tagged["team-crate"], Crate)
+observed_value.Value = Folder
+local ItemTypes = {"iron", "emerald", "pie", "golden_apple", "apple"}
+Store.inventory.inventory.items = {}
+for _, ItemType in ItemTypes do
+    local Tool = Instance.new("Tool", ItemType)
+    Tool.Parent = {}
+    table.insert(Store.inventory.inventory.items, {tool = Tool, itemType = ItemType, amount = 1})
+end
+controls["AutoFeed.Range"].Value = 20
+controls["AutoFeed.Delay"].Value = 0
+controls["AutoFeed.Minimum"].Value = 1
+controls["AutoFeed.Notify"].Enabled = false
+behavior.on_give = function(_, GivenTool)
+    GivenTool.Parent = nil
+end
+start_module("AutoFeed", 12)
+assert_equal(#calls.gives, 5, "all five native item ids should feed through the friendly defaults")
+local fed = {}
+for _, Call in calls.gives do fed[Call.Tool.Name] = true end
+for _, ItemType in ItemTypes do
+    assert(fed[ItemType], "missing direct transfer for " .. ItemType)
+end
+'''
+
+health_alias = r'''
+local Crate, Folder = make_crate(1, 10)
+table.insert(tagged["team-crate"], Crate)
+observed_value.Value = Folder
+local HealthTool = Instance.new("Tool", "apple")
+HealthTool.Parent = {}
+local GoldenTool = Instance.new("Tool", "golden_apple")
+GoldenTool.Parent = {}
+Store.inventory.inventory.items = {
+    {tool = HealthTool, itemType = "apple", amount = 1},
+    {tool = GoldenTool, itemType = "golden_apple", amount = 1},
+}
+controls["AutoFeed.Items"].ListEnabled = {"health_apple"}
+controls["AutoFeed.Range"].Value = 20
+controls["AutoFeed.Delay"].Value = 0
+controls["AutoFeed.Minimum"].Value = 1
+controls["AutoFeed.Notify"].Enabled = false
+behavior.on_give = function(_, GivenTool)
+    GivenTool.Parent = nil
+end
+start_module("AutoFeed", 12)
+assert_equal(#calls.gives, 1, "health_apple must not select golden apples")
+assert(calls.gives[1].Tool == HealthTool, "health_apple should select the native apple item")
+assert(GoldenTool.Parent ~= nil, "golden apple must remain in inventory")
+'''
+
 bee_scan = r'''
 controls["AutoBeekeeper.Collect Range"].Value = 500
 controls["AutoBeekeeper.Collect delay"].Value = 0
@@ -530,6 +583,8 @@ SCENARIOS = {
     "different": ("local AutoFeed", different_observation),
     "nested": ("local AutoFeed", nested_folder),
     "range-cap": ("local AutoFeed", range_cap),
+    "item-aliases": ("local AutoFeed", item_aliases),
+    "health-alias": ("local AutoFeed", health_alias),
     "bee": ("local AutoBee", bee_scan),
     "bee-fallback": ("local AutoBee", bee_fallback),
     "bee-send-fallback": ("local AutoBee", bee_send_fallback),

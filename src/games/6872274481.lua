@@ -33557,16 +33557,28 @@ Run(function()
 	    return (Name:lower():gsub("[%s%-%.]+", "_"))
 	end
 
-	-- "speed pie", "speed_pie" and "speedpie" all land on the same item
+	local function CanonicalItemName(Name: string): string
+	    local Normalized: string = Normalize(Name):gsub("_", "")
+	    -- Native BedWars uses pie/apple; retain the friendly AutoFeed aliases.
+	    if Normalized == "speedpie" then
+	        return "pie"
+	    elseif Normalized == "healthapple" then
+	        return "apple"
+	    end
+	    return Normalized
+	end
+
 	local function SameItem(Entry: string, ItemType: string, ToolName: string): boolean
-	    local Wanted: string = Normalize(Entry):gsub("_", "")
+	    local RawWanted: string = Normalize(Entry):gsub("_", "")
+	    local Wanted: string = CanonicalItemName(Entry)
 	    if Wanted == "" then
 	        return false
 	    end
+	    local ExactAlias = RawWanted == "speedpie" or RawWanted == "healthapple"
 
 	    for _, Candidate: string in {ItemType or "", ToolName or ""} do
-	        local Name: string = Normalize(Candidate):gsub("_", "")
-	        if Name ~= "" and Name:find(Wanted, 1, true) then
+	        local Name: string = CanonicalItemName(Candidate)
+	        if Name ~= "" and ((ExactAlias and Name == Wanted) or (not ExactAlias and Name:find(Wanted, 1, true))) then
 	            return true
 	        end
 	    end
