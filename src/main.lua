@@ -125,6 +125,14 @@ end
 
 local function FinishLoading()
     cakeware.Init = nil
+    if GuiMode == "rise" then
+        local ok, err = pcall(function()
+            loadstring(DownloadFile(`{Directory}/guis/rise.lua`), "rise")(License)
+        end)
+        if not ok then
+            warn(`[rise] bridge failed to load: {err}`)
+        end
+    end
     cakeware:Load()
     shared.cakewareloading = nil
 
@@ -168,6 +176,13 @@ if not isfile(`{Directory}/profiles/gui.txt`) then
     writefile(`{Directory}/profiles/gui.txt`, "new")
 end
 local Gui: string = "new"
+local GuiMode: string = "new"
+if isfile(`{Directory}/profiles/gui.txt`) then
+    local mode = string.lower(string.gsub(readfile(`{Directory}/profiles/gui.txt`), "%s+", ""))
+    if mode == "rise" then
+        GuiMode = "rise"
+    end
+end
 
 if not isfolder(`{Directory}/assets/{Gui}`) then
     makefolder(`{Directory}/assets/{Gui}`)

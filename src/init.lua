@@ -52,6 +52,18 @@ getgenv().used_init = true
 
 local function FinishLoading()
 	cakeware.Init = nil
+	local guiMode = ""
+	pcall(function()
+		guiMode = string.lower(string.gsub(readfile(`{Directory}/profiles/gui.txt`), "%s+", ""))
+	end)
+	if guiMode == "rise" then
+		local ok, err = pcall(function()
+			ls(readfile(`{Directory}/guis/rise.lua`), "rise")(License)
+		end)
+		if not ok then
+			warn(`[rise] bridge failed to load: {err}`)
+		end
+	end
 	cakeware:Load()
 	shared.cakewareloading = nil
 	cakeware:CreateNotification("cakeware", "loaded", 5)
