@@ -4242,11 +4242,6 @@ function cakeware:LoadGUI()
 	        setthreadidentity(8)
 	    end
 	
-	    if self.RiseMode and self.RiseToggle then
-	        self.RiseToggle()
-	        return
-	    end
-	
 	    for _, Window: Frame in self.Windows do
 	        Window.Visible = false
 	    end
