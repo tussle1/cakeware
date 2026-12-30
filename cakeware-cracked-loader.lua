@@ -65,7 +65,7 @@ local Files = {
 	"src/games/6872274481.lua","src/games/8444591321.lua","src/games/8560631822.lua","src/games/extras.lua",
 	"src/games/staffdetector.lua","src/games/spectatordetector.lua","src/games/cheatwatcher.lua","src/games/ghostfix.lua",
 	"src/games/aar.lua","src/games/playui.lua","src/games/syle.lua","src/games/aeroports.lua","src/games/projectileleadsync.lua",
-	"src/games/voteviewer.lua","src/guis/new.lua","src/init.lua","src/libraries/assistant.lua","src/libraries/cheatengine.lua",
+	"src/games/voteviewer.lua","src/guis/new.lua","src/guis/rise.lua","src/init.lua","src/libraries/assistant.lua","src/libraries/cheatengine.lua",
 	"src/libraries/communication.lua","src/libraries/drawing.lua","src/libraries/entity.lua","src/libraries/hash.lua",
 	"src/libraries/main.lua","src/libraries/navigation.lua","src/libraries/prediction.lua","src/libraries/render.lua",
 	"src/libraries/replayvisuals.lua","src/libraries/swordtiming.lua","src/libraries/vm.lua","src/main.lua","src/packages.json",
