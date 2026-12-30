@@ -7584,7 +7584,7 @@ Run(function()
 	                                        Deadline = math.max(SwingCooldown + HitDelay, LastHit + GapMin, Deadline)
 	                                    end
 	                                end
-	                                local Tracked: boolean = Hitreg.Value ~= "Burst" and type(v.Character:GetAttribute("LastDamageTakenTime")) == "number"
+	                                local Tracked: boolean = Hitreg.Value ~= "Burst" and not (HitregTiming.ExactToggle and HitregTiming.ExactToggle.Enabled) and type(v.Character:GetAttribute("LastDamageTakenTime")) == "number"
 	                                local LatencyGuard, Waiting = Tracked and Stock and HighHitreg.Enabled and LocalPlayer:GetNetworkPing() >= 0.12, false
 	                                if Tracked then
 	                                    Deadline = math.max(Deadline, HitDeadline)
@@ -7967,6 +7967,11 @@ Run(function()
 	    Data[self.Name].Version = 1
 	end
 	Hitreg = {Value = "Stable"}
+	HitregTiming.ExactToggle = Killaura:CreateToggle({
+	    Name = "Exact hitreg",
+	    Default = true,
+	    Tooltip = "Fires at the exact Hitreg spacing, skips the adaptive transit and ghost slowdown"
+	})
 	MaxTargets = Killaura:CreateSlider({
 	    Name = "Max targets",
 	    Min = 1,
