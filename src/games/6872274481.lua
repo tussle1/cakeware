@@ -33640,10 +33640,12 @@ Run(function()
 	        local Value: Instance? = v:FindFirstChild("ChestFolderValue")
 	        local Folder = Value and (Value :: ObjectValue).Value
 	        local FolderTeam = Folder and Folder:GetAttribute("Team")
+	        -- Placed chests (training room) have no Team on their folder, so accept ones you placed yourself.
+	        local Owned = FolderTeam == nil and v:GetAttribute("PlacedByUserId") == LocalPlayer.UserId
 	        -- Match the game's team-crate map: it uses ChestFolderValue.Value
 	        -- and compares that folder's Team attribute.
 	        -- ChestConstants.MAX_DISTANCE_FROM_CHEST is 20 in the native client.
-	        if Part and FolderTeam == Team and (Part.Position - Position).Magnitude <= math.min(Range.Value, 20) then
+	        if Part and (FolderTeam == Team or Owned) and (Part.Position - Position).Magnitude <= math.min(Range.Value, 20) then
 	            return v
 	        end
 	    end
@@ -34890,7 +34892,7 @@ Run(function()
 	                    local Team = LocalPlayer:GetAttribute("Team")
 	
 	                    for _, v: BasePart in Crates do
-	                        if v:GetAttribute("Team") ~= Team and (LocalPosition - v.Position).Magnitude <= Range.Value then
+	                        if v:GetAttribute("Team") ~= Team and v:GetAttribute("PlacedByUserId") ~= LocalPlayer.UserId and (LocalPosition - v.Position).Magnitude <= Range.Value then
 	                            StealCrate(v)
 	                        end
 	                    end
